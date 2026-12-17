@@ -1,0 +1,92 @@
+.root {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.root[data-axis="vertical"],
+.root[data-axis="both"] {
+  flex: 1 1 auto;
+}
+
+/* Native scrolling with platform scrollbars suppressed; ghost ScrollThumb renders on top. */
+.viewport {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.viewport::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
+.root[data-axis="vertical"] > .viewport {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.root[data-axis="horizontal"] > .viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.root[data-axis="both"] > .viewport {
+  overflow: auto;
+}
+
+/* Ghost floating scroll thumb: zero track chrome, hidden at rest, fades in on hover/scroll. */
+.thumb {
+  position: absolute;
+  z-index: 10;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--foreground) 22%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  will-change: transform, opacity;
+  transition:
+    opacity 150ms var(--ease-standard),
+    background-color 150ms var(--ease-standard);
+}
+
+.thumb[data-axis="vertical"] {
+  top: 2px;
+  right: 2px;
+  width: 6px;
+}
+
+.thumb[data-axis="horizontal"] {
+  bottom: 2px;
+  left: 2px;
+  height: 6px;
+}
+
+.thumb[data-visible="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.thumb[data-dragging="true"] {
+  background: color-mix(in oklab, var(--foreground) 38%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 38%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+}

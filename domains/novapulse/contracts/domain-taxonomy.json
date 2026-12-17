@@ -1,0 +1,2276 @@
+{
+  "schemaVersion": "1.0.0",
+  "domainId": "novapulse",
+  "status": "calibrated",
+  "departments": {
+    "businessUnits": [
+      {
+        "key": "east_delivery",
+        "canonicalId": "DEPT_EAST_DELIVERY",
+        "sandboxDeptId": "DEPT_EAST_DELIVERY",
+        "labelZh": "华东交付部",
+        "labelEn": "East China Delivery",
+        "sandboxLabelZh": "华东交付部",
+        "sandboxLabelEn": "East China Delivery",
+        "parentOrgZh": "星澜数智科技",
+        "parentOrgEn": "NovaPulse Technologies",
+        "sourceAliases": [
+          "east_delivery",
+          "dept_east_delivery",
+          "DEPT_EAST_DELIVERY",
+          "华东交付部",
+          "华东大区",
+          "East China Delivery"
+        ]
+      },
+      {
+        "key": "south_solutions",
+        "canonicalId": "DEPT_SOUTH_SOLUTIONS",
+        "sandboxDeptId": "DEPT_SOUTH_SOLUTIONS",
+        "labelZh": "华南方案部",
+        "labelEn": "South China Solutions",
+        "sandboxLabelZh": "华南方案部",
+        "sandboxLabelEn": "South China Solutions",
+        "parentOrgZh": "星澜数智科技",
+        "parentOrgEn": "NovaPulse Technologies",
+        "sourceAliases": [
+          "south_solutions",
+          "dept_south_solutions",
+          "DEPT_SOUTH_SOLUTIONS",
+          "华南方案部",
+          "华南大区",
+          "South China Solutions"
+        ]
+      },
+      {
+        "key": "north_gov",
+        "canonicalId": "DEPT_NORTH_GOV",
+        "sandboxDeptId": "DEPT_NORTH_GOV",
+        "labelZh": "华北政务部",
+        "labelEn": "North China Public Sector",
+        "sandboxLabelZh": "华北政务部",
+        "sandboxLabelEn": "North China Public Sector",
+        "parentOrgZh": "星澜数智科技",
+        "parentOrgEn": "NovaPulse Technologies",
+        "sourceAliases": [
+          "north_gov",
+          "dept_north_gov",
+          "DEPT_NORTH_GOV",
+          "华北政务部",
+          "华北大区",
+          "North China Public Sector"
+        ]
+      },
+      {
+        "key": "southwest_ind",
+        "canonicalId": "DEPT_SOUTHWEST_IND",
+        "sandboxDeptId": "DEPT_SOUTHWEST_IND",
+        "labelZh": "西南行业部",
+        "labelEn": "Southwest Industry",
+        "sandboxLabelZh": "西南行业部",
+        "sandboxLabelEn": "Southwest Industry",
+        "parentOrgZh": "星澜数智科技",
+        "parentOrgEn": "NovaPulse Technologies",
+        "sourceAliases": [
+          "southwest_ind",
+          "dept_southwest_ind",
+          "DEPT_SOUTHWEST_IND",
+          "西南行业部",
+          "西南大区",
+          "Southwest Industry"
+        ]
+      },
+      {
+        "key": "product_rd",
+        "canonicalId": "DEPT_PRODUCT_RD",
+        "sandboxDeptId": "DEPT_PRODUCT_RD",
+        "labelZh": "产品研发部",
+        "labelEn": "Product & R&D",
+        "sandboxLabelZh": "产品研发部",
+        "sandboxLabelEn": "Product & R&D",
+        "parentOrgZh": "星澜数智科技",
+        "parentOrgEn": "NovaPulse Technologies",
+        "sourceAliases": [
+          "product_rd",
+          "dept_product_rd",
+          "DEPT_PRODUCT_RD",
+          "产品研发部",
+          "产研部",
+          "Product & R&D"
+        ]
+      },
+      {
+        "key": "finance_ops",
+        "canonicalId": "DEPT_FINANCE_OPS",
+        "sandboxDeptId": "DEPT_FINANCE_OPS",
+        "labelZh": "经营财务部",
+        "labelEn": "Finance & Operations",
+        "sandboxLabelZh": "经营财务部",
+        "sandboxLabelEn": "Finance & Operations",
+        "parentOrgZh": "星澜数智科技",
+        "parentOrgEn": "NovaPulse Technologies",
+        "sourceAliases": [
+          "finance_ops",
+          "dept_finance_ops",
+          "DEPT_FINANCE_OPS",
+          "经营财务部",
+          "财经部",
+          "Finance & Operations"
+        ]
+      }
+    ],
+    "rdSourceOrg": {
+      "key": "rd_source_org",
+      "canonicalId": "DEPT_RD_CENTER",
+      "sandboxDeptId": "DEPT_RD_CENTER",
+      "labelZh": "产研中心",
+      "labelEn": "R&D Center",
+      "sandboxLabelZh": "产研中心",
+      "sandboxLabelEn": "R&D Center",
+      "sourceAliases": [
+        "rd_source_org",
+        "rd_center",
+        "dept_rd_center",
+        "DEPT_RD_CENTER",
+        "产研中心",
+        "产研大区",
+        "R&D Center"
+      ],
+      "eligibleRdRegionAliases": [
+        "产研大区",
+        "产研中心"
+      ]
+    },
+    "periodExpensePool": {
+      "key": "rd_period_pool",
+      "canonicalId": "DEPT_GROUP_RD_PERIOD",
+      "sandboxDeptId": "DEPT_GROUP_RD_PERIOD",
+      "labelZh": "研发期间费用归集",
+      "labelEn": "R&D Period Expense Pool",
+      "sourceAliases": [
+        "rd_period_pool",
+        "DEPT_GROUP_RD_PERIOD",
+        "研发期间费用归集",
+        "产研期间费用归集",
+        "R&D Period Expense Pool"
+      ]
+    },
+    "l2Departments": [
+      {
+        "key": "east_finance_team",
+        "canonicalId": "DEPT_EAST_FINANCE",
+        "l1Key": "east_delivery",
+        "l1DeptId": "DEPT_EAST_DELIVERY",
+        "labelZh": "华东金融交付组",
+        "labelEn": "East Finance Delivery",
+        "sourceAliases": [
+          "east_finance_team",
+          "DEPT_EAST_FINANCE",
+          "华东金融交付组",
+          "East Finance Delivery"
+        ]
+      },
+      {
+        "key": "east_mfg_team",
+        "canonicalId": "DEPT_EAST_MFG",
+        "l1Key": "east_delivery",
+        "l1DeptId": "DEPT_EAST_DELIVERY",
+        "labelZh": "华东制造交付组",
+        "labelEn": "East Mfg Delivery",
+        "sourceAliases": [
+          "east_mfg_team",
+          "DEPT_EAST_MFG",
+          "华东制造交付组",
+          "East Mfg Delivery"
+        ]
+      },
+      {
+        "key": "south_energy_team",
+        "canonicalId": "DEPT_SOUTH_ENERGY",
+        "l1Key": "south_solutions",
+        "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
+        "labelZh": "华南能源方案组",
+        "labelEn": "South Energy Solutions",
+        "sourceAliases": [
+          "south_energy_team",
+          "DEPT_SOUTH_ENERGY",
+          "华南能源方案组",
+          "South Energy Solutions"
+        ]
+      },
+      {
+        "key": "south_retail_team",
+        "canonicalId": "DEPT_SOUTH_RETAIL",
+        "l1Key": "south_solutions",
+        "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
+        "labelZh": "华南零售方案组",
+        "labelEn": "South Retail Solutions",
+        "sourceAliases": [
+          "south_retail_team",
+          "DEPT_SOUTH_RETAIL",
+          "华南零售方案组",
+          "South Retail Solutions"
+        ]
+      },
+      {
+        "key": "north_digital_gov",
+        "canonicalId": "DEPT_NORTH_DIGIGOV",
+        "l1Key": "north_gov",
+        "l1DeptId": "DEPT_NORTH_GOV",
+        "labelZh": "华北智慧政务组",
+        "labelEn": "North Smart Gov",
+        "sourceAliases": [
+          "north_digital_gov",
+          "DEPT_NORTH_DIGIGOV",
+          "华北智慧政务组",
+          "North Smart Gov"
+        ]
+      },
+      {
+        "key": "north_soe_team",
+        "canonicalId": "DEPT_NORTH_SOE",
+        "l1Key": "north_gov",
+        "l1DeptId": "DEPT_NORTH_GOV",
+        "labelZh": "华北央企服务组",
+        "labelEn": "North Enterprise Services",
+        "sourceAliases": [
+          "north_soe_team",
+          "DEPT_NORTH_SOE",
+          "华北央企服务组",
+          "North Enterprise Services"
+        ]
+      },
+      {
+        "key": "sw_smart_mfg",
+        "canonicalId": "DEPT_SW_MFG",
+        "l1Key": "southwest_ind",
+        "l1DeptId": "DEPT_SOUTHWEST_IND",
+        "labelZh": "西南智造行业组",
+        "labelEn": "SW Smart Mfg",
+        "sourceAliases": [
+          "sw_smart_mfg",
+          "DEPT_SW_MFG",
+          "西南智造行业组",
+          "SW Smart Mfg"
+        ]
+      },
+      {
+        "key": "sw_healthcare",
+        "canonicalId": "DEPT_SW_HEALTH",
+        "l1Key": "southwest_ind",
+        "l1DeptId": "DEPT_SOUTHWEST_IND",
+        "labelZh": "西南医疗行业组",
+        "labelEn": "SW Healthcare",
+        "sourceAliases": [
+          "sw_healthcare",
+          "DEPT_SW_HEALTH",
+          "西南医疗行业组",
+          "SW Healthcare"
+        ]
+      },
+      {
+        "key": "rd_platform_core",
+        "canonicalId": "DEPT_RD_PLATFORM",
+        "l1Key": "product_rd",
+        "l1DeptId": "DEPT_PRODUCT_RD",
+        "labelZh": "核心平台研发组",
+        "labelEn": "Core Platform R&D",
+        "sourceAliases": [
+          "rd_platform_core",
+          "DEPT_RD_PLATFORM",
+          "核心平台研发组",
+          "Core Platform R&D"
+        ]
+      },
+      {
+        "key": "rd_data_intel",
+        "canonicalId": "DEPT_RD_DATA",
+        "l1Key": "product_rd",
+        "l1DeptId": "DEPT_PRODUCT_RD",
+        "labelZh": "数据智能研发组",
+        "labelEn": "Data Intelligence R&D",
+        "sourceAliases": [
+          "rd_data_intel",
+          "DEPT_RD_DATA",
+          "数据智能研发组",
+          "Data Intelligence R&D"
+        ]
+      },
+      {
+        "key": "fin_fpna_team",
+        "canonicalId": "DEPT_FIN_FPNA",
+        "l1Key": "finance_ops",
+        "l1DeptId": "DEPT_FINANCE_OPS",
+        "labelZh": "财经运营分析组",
+        "labelEn": "FP&A Operations",
+        "sourceAliases": [
+          "fin_fpna_team",
+          "DEPT_FIN_FPNA",
+          "财经运营分析组",
+          "FP&A Operations"
+        ]
+      },
+      {
+        "key": "fin_compliance",
+        "canonicalId": "DEPT_FIN_COMPLIANCE",
+        "l1Key": "finance_ops",
+        "l1DeptId": "DEPT_FINANCE_OPS",
+        "labelZh": "商业合规核算组",
+        "labelEn": "Commercial Compliance",
+        "sourceAliases": [
+          "fin_compliance",
+          "DEPT_FIN_COMPLIANCE",
+          "商业合规核算组",
+          "Commercial Compliance"
+        ]
+      }
+    ],
+    "l3Departments": []
+  },
+  "regions": [
+    {
+      "key": "mainland",
+      "code": "REG_MAINLAND",
+      "labelZh": "大陆",
+      "labelEn": "Mainland China",
+      "sourceAliases": [
+        "mainland",
+        "REG_MAINLAND",
+        "大陆",
+        "中国大陆",
+        "Mainland China"
+      ]
+    },
+    {
+      "key": "southeast_asia",
+      "code": "REG_SEA",
+      "labelZh": "东南亚",
+      "labelEn": "Southeast Asia",
+      "sourceAliases": [
+        "southeast_asia",
+        "REG_SEA",
+        "东南亚",
+        "Southeast Asia"
+      ]
+    },
+    {
+      "key": "middle_east_africa",
+      "code": "REG_MEA",
+      "labelZh": "中东与非洲",
+      "labelEn": "Middle East & Africa",
+      "sourceAliases": [
+        "middle_east_africa",
+        "REG_MEA",
+        "中东与非洲",
+        "Middle East & Africa"
+      ]
+    },
+    {
+      "key": "hk_macau_tw",
+      "code": "REG_HK_MO_TW",
+      "labelZh": "港澳台",
+      "labelEn": "Hong Kong, Macau & Taiwan",
+      "sourceAliases": [
+        "hk_macau_tw",
+        "REG_HK_MO_TW",
+        "港澳台",
+        "Hong Kong, Macau & Taiwan"
+      ]
+    },
+    {
+      "key": "north_america",
+      "code": "REG_NA",
+      "labelZh": "北美",
+      "labelEn": "North America",
+      "sourceAliases": [
+        "north_america",
+        "REG_NA",
+        "北美",
+        "North America"
+      ]
+    },
+    {
+      "key": "latin_america",
+      "code": "REG_LATAM",
+      "labelZh": "拉丁美洲",
+      "labelEn": "Latin America",
+      "sourceAliases": [
+        "latin_america",
+        "REG_LATAM",
+        "拉丁美洲",
+        "Latin America"
+      ]
+    },
+    {
+      "key": "europe",
+      "code": "REG_EU",
+      "labelZh": "欧洲",
+      "labelEn": "Europe",
+      "sourceAliases": [
+        "europe",
+        "REG_EU",
+        "欧洲",
+        "Europe"
+      ]
+    },
+    {
+      "key": "oceania",
+      "code": "REG_OCEANIA",
+      "labelZh": "大洋洲",
+      "labelEn": "Oceania",
+      "sourceAliases": [
+        "oceania",
+        "REG_OCEANIA",
+        "大洋洲",
+        "Oceania"
+      ]
+    },
+    {
+      "key": "japan_korea",
+      "code": "REG_JP_KR",
+      "labelZh": "日韩",
+      "labelEn": "Japan & Korea",
+      "sourceAliases": [
+        "japan_korea",
+        "REG_JP_KR",
+        "日韩",
+        "Japan & Korea"
+      ]
+    }
+  ],
+  "cities": [
+    {
+      "key": "beijing",
+      "labelZh": "北京",
+      "labelEn": "Beijing HQ",
+      "regionKey": "mainland",
+      "countryZh": "中国",
+      "countryEn": "China",
+      "lat": 39.9,
+      "lon": 116.41,
+      "tzOffsetHours": 8,
+      "isHq": true,
+      "sourceAliases": [
+        "beijing",
+        "北京",
+        "Beijing",
+        "Beijing HQ"
+      ]
+    },
+    {
+      "key": "shanghai",
+      "labelZh": "上海",
+      "labelEn": "Shanghai",
+      "regionKey": "mainland",
+      "countryZh": "中国",
+      "countryEn": "China",
+      "lat": 31.23,
+      "lon": 121.47,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "shanghai",
+        "上海",
+        "Shanghai"
+      ]
+    },
+    {
+      "key": "shenzhen",
+      "labelZh": "深圳",
+      "labelEn": "Shenzhen",
+      "regionKey": "mainland",
+      "countryZh": "中国",
+      "countryEn": "China",
+      "lat": 22.54,
+      "lon": 114.06,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "shenzhen",
+        "深圳",
+        "Shenzhen"
+      ]
+    },
+    {
+      "key": "hangzhou",
+      "labelZh": "杭州",
+      "labelEn": "Hangzhou",
+      "regionKey": "mainland",
+      "countryZh": "中国",
+      "countryEn": "China",
+      "lat": 30.27,
+      "lon": 120.15,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "hangzhou",
+        "杭州",
+        "Hangzhou"
+      ]
+    },
+    {
+      "key": "chengdu",
+      "labelZh": "成都",
+      "labelEn": "Chengdu",
+      "regionKey": "mainland",
+      "countryZh": "中国",
+      "countryEn": "China",
+      "lat": 30.57,
+      "lon": 104.07,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "chengdu",
+        "成都",
+        "Chengdu"
+      ]
+    },
+    {
+      "key": "guangzhou",
+      "labelZh": "广州",
+      "labelEn": "Guangzhou",
+      "regionKey": "mainland",
+      "countryZh": "中国",
+      "countryEn": "China",
+      "lat": 23.13,
+      "lon": 113.26,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "guangzhou",
+        "广州",
+        "Guangzhou"
+      ]
+    },
+    {
+      "key": "singapore",
+      "labelZh": "新加坡",
+      "labelEn": "Singapore",
+      "regionKey": "southeast_asia",
+      "countryZh": "新加坡",
+      "countryEn": "Singapore",
+      "lat": 1.35,
+      "lon": 103.82,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "singapore",
+        "新加坡",
+        "Singapore"
+      ]
+    },
+    {
+      "key": "jakarta",
+      "labelZh": "雅加达",
+      "labelEn": "Jakarta",
+      "regionKey": "southeast_asia",
+      "countryZh": "印度尼西亚",
+      "countryEn": "Indonesia",
+      "lat": -6.21,
+      "lon": 106.85,
+      "tzOffsetHours": 7,
+      "sourceAliases": [
+        "jakarta",
+        "雅加达",
+        "Jakarta"
+      ]
+    },
+    {
+      "key": "kuala_lumpur",
+      "labelZh": "吉隆坡",
+      "labelEn": "Kuala Lumpur",
+      "regionKey": "southeast_asia",
+      "countryZh": "马来西亚",
+      "countryEn": "Malaysia",
+      "lat": 3.14,
+      "lon": 101.69,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "kuala_lumpur",
+        "吉隆坡",
+        "Kuala Lumpur"
+      ]
+    },
+    {
+      "key": "bangkok",
+      "labelZh": "曼谷",
+      "labelEn": "Bangkok",
+      "regionKey": "southeast_asia",
+      "countryZh": "泰国",
+      "countryEn": "Thailand",
+      "lat": 13.76,
+      "lon": 100.5,
+      "tzOffsetHours": 7,
+      "sourceAliases": [
+        "bangkok",
+        "曼谷",
+        "Bangkok"
+      ]
+    },
+    {
+      "key": "dubai",
+      "labelZh": "迪拜",
+      "labelEn": "Dubai",
+      "regionKey": "middle_east_africa",
+      "countryZh": "阿联酋",
+      "countryEn": "UAE",
+      "lat": 25.2,
+      "lon": 55.27,
+      "tzOffsetHours": 4,
+      "sourceAliases": [
+        "dubai",
+        "迪拜",
+        "Dubai"
+      ]
+    },
+    {
+      "key": "riyadh",
+      "labelZh": "利雅得",
+      "labelEn": "Riyadh",
+      "regionKey": "middle_east_africa",
+      "countryZh": "沙特阿拉伯",
+      "countryEn": "Saudi Arabia",
+      "lat": 24.71,
+      "lon": 46.68,
+      "tzOffsetHours": 3,
+      "sourceAliases": [
+        "riyadh",
+        "利雅得",
+        "Riyadh"
+      ]
+    },
+    {
+      "key": "cairo",
+      "labelZh": "开罗",
+      "labelEn": "Cairo",
+      "regionKey": "middle_east_africa",
+      "countryZh": "埃及",
+      "countryEn": "Egypt",
+      "lat": 30.04,
+      "lon": 31.24,
+      "tzOffsetHours": 2,
+      "sourceAliases": [
+        "cairo",
+        "开罗",
+        "Cairo"
+      ]
+    },
+    {
+      "key": "johannesburg",
+      "labelZh": "约翰内斯堡",
+      "labelEn": "Johannesburg",
+      "regionKey": "middle_east_africa",
+      "countryZh": "南非",
+      "countryEn": "South Africa",
+      "lat": -26.2,
+      "lon": 28.05,
+      "tzOffsetHours": 2,
+      "sourceAliases": [
+        "johannesburg",
+        "约翰内斯堡",
+        "Johannesburg"
+      ]
+    },
+    {
+      "key": "hong_kong",
+      "labelZh": "中国香港",
+      "labelEn": "Hong Kong",
+      "regionKey": "hk_macau_tw",
+      "countryZh": "中国香港",
+      "countryEn": "Hong Kong",
+      "lat": 22.32,
+      "lon": 114.17,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "hong_kong",
+        "中国香港",
+        "香港",
+        "Hong Kong"
+      ]
+    },
+    {
+      "key": "taipei",
+      "labelZh": "中国台北",
+      "labelEn": "Taipei",
+      "regionKey": "hk_macau_tw",
+      "countryZh": "中国台湾",
+      "countryEn": "Taiwan",
+      "lat": 25.03,
+      "lon": 121.57,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "taipei",
+        "中国台北",
+        "台北",
+        "Taipei"
+      ]
+    },
+    {
+      "key": "macau",
+      "labelZh": "中国澳门",
+      "labelEn": "Macau",
+      "regionKey": "hk_macau_tw",
+      "countryZh": "中国澳门",
+      "countryEn": "Macau",
+      "lat": 22.2,
+      "lon": 113.54,
+      "tzOffsetHours": 8,
+      "sourceAliases": [
+        "macau",
+        "中国澳门",
+        "澳门",
+        "Macau"
+      ]
+    },
+    {
+      "key": "san_francisco",
+      "labelZh": "旧金山",
+      "labelEn": "San Francisco",
+      "regionKey": "north_america",
+      "countryZh": "美国",
+      "countryEn": "United States",
+      "lat": 37.77,
+      "lon": -122.42,
+      "tzOffsetHours": -8,
+      "sourceAliases": [
+        "san_francisco",
+        "旧金山",
+        "San Francisco"
+      ]
+    },
+    {
+      "key": "new_york",
+      "labelZh": "纽约",
+      "labelEn": "New York",
+      "regionKey": "north_america",
+      "countryZh": "美国",
+      "countryEn": "United States",
+      "lat": 40.71,
+      "lon": -74.01,
+      "tzOffsetHours": -5,
+      "sourceAliases": [
+        "new_york",
+        "纽约",
+        "New York"
+      ]
+    },
+    {
+      "key": "toronto",
+      "labelZh": "多伦多",
+      "labelEn": "Toronto",
+      "regionKey": "north_america",
+      "countryZh": "加拿大",
+      "countryEn": "Canada",
+      "lat": 43.65,
+      "lon": -79.38,
+      "tzOffsetHours": -5,
+      "sourceAliases": [
+        "toronto",
+        "多伦多",
+        "Toronto"
+      ]
+    },
+    {
+      "key": "sao_paulo",
+      "labelZh": "圣保罗",
+      "labelEn": "Sao Paulo",
+      "regionKey": "latin_america",
+      "countryZh": "巴西",
+      "countryEn": "Brazil",
+      "lat": -23.55,
+      "lon": -46.63,
+      "tzOffsetHours": -3,
+      "sourceAliases": [
+        "sao_paulo",
+        "圣保罗",
+        "Sao Paulo",
+        "São Paulo"
+      ]
+    },
+    {
+      "key": "mexico_city",
+      "labelZh": "墨西哥城",
+      "labelEn": "Mexico City",
+      "regionKey": "latin_america",
+      "countryZh": "墨西哥",
+      "countryEn": "Mexico",
+      "lat": 19.43,
+      "lon": -99.13,
+      "tzOffsetHours": -6,
+      "sourceAliases": [
+        "mexico_city",
+        "墨西哥城",
+        "Mexico City"
+      ]
+    },
+    {
+      "key": "santiago",
+      "labelZh": "圣地亚哥",
+      "labelEn": "Santiago",
+      "regionKey": "latin_america",
+      "countryZh": "智利",
+      "countryEn": "Chile",
+      "lat": -33.45,
+      "lon": -70.67,
+      "tzOffsetHours": -4,
+      "sourceAliases": [
+        "santiago",
+        "圣地亚哥",
+        "Santiago"
+      ]
+    },
+    {
+      "key": "london",
+      "labelZh": "伦敦",
+      "labelEn": "London",
+      "regionKey": "europe",
+      "countryZh": "英国",
+      "countryEn": "United Kingdom",
+      "lat": 51.51,
+      "lon": -0.13,
+      "tzOffsetHours": 0,
+      "sourceAliases": [
+        "london",
+        "伦敦",
+        "London"
+      ]
+    },
+    {
+      "key": "frankfurt",
+      "labelZh": "法兰克福",
+      "labelEn": "Frankfurt",
+      "regionKey": "europe",
+      "countryZh": "德国",
+      "countryEn": "Germany",
+      "lat": 50.11,
+      "lon": 8.68,
+      "tzOffsetHours": 1,
+      "sourceAliases": [
+        "frankfurt",
+        "法兰克福",
+        "Frankfurt"
+      ]
+    },
+    {
+      "key": "paris",
+      "labelZh": "巴黎",
+      "labelEn": "Paris",
+      "regionKey": "europe",
+      "countryZh": "法国",
+      "countryEn": "France",
+      "lat": 48.86,
+      "lon": 2.35,
+      "tzOffsetHours": 1,
+      "sourceAliases": [
+        "paris",
+        "巴黎",
+        "Paris"
+      ]
+    },
+    {
+      "key": "amsterdam",
+      "labelZh": "阿姆斯特丹",
+      "labelEn": "Amsterdam",
+      "regionKey": "europe",
+      "countryZh": "荷兰",
+      "countryEn": "Netherlands",
+      "lat": 52.37,
+      "lon": 4.9,
+      "tzOffsetHours": 1,
+      "sourceAliases": [
+        "amsterdam",
+        "阿姆斯特丹",
+        "Amsterdam"
+      ]
+    },
+    {
+      "key": "sydney",
+      "labelZh": "悉尼",
+      "labelEn": "Sydney",
+      "regionKey": "oceania",
+      "countryZh": "澳大利亚",
+      "countryEn": "Australia",
+      "lat": -33.87,
+      "lon": 151.21,
+      "tzOffsetHours": 10,
+      "sourceAliases": [
+        "sydney",
+        "悉尼",
+        "Sydney"
+      ]
+    },
+    {
+      "key": "melbourne",
+      "labelZh": "墨尔本",
+      "labelEn": "Melbourne",
+      "regionKey": "oceania",
+      "countryZh": "澳大利亚",
+      "countryEn": "Australia",
+      "lat": -37.81,
+      "lon": 144.96,
+      "tzOffsetHours": 10,
+      "sourceAliases": [
+        "melbourne",
+        "墨尔本",
+        "Melbourne"
+      ]
+    },
+    {
+      "key": "auckland",
+      "labelZh": "奥克兰",
+      "labelEn": "Auckland",
+      "regionKey": "oceania",
+      "countryZh": "新西兰",
+      "countryEn": "New Zealand",
+      "lat": -36.85,
+      "lon": 174.76,
+      "tzOffsetHours": 12,
+      "sourceAliases": [
+        "auckland",
+        "奥克兰",
+        "Auckland"
+      ]
+    },
+    {
+      "key": "tokyo",
+      "labelZh": "东京",
+      "labelEn": "Tokyo",
+      "regionKey": "japan_korea",
+      "countryZh": "日本",
+      "countryEn": "Japan",
+      "lat": 35.68,
+      "lon": 139.69,
+      "tzOffsetHours": 9,
+      "sourceAliases": [
+        "tokyo",
+        "东京",
+        "Tokyo"
+      ]
+    },
+    {
+      "key": "seoul",
+      "labelZh": "首尔",
+      "labelEn": "Seoul",
+      "regionKey": "japan_korea",
+      "countryZh": "韩国",
+      "countryEn": "South Korea",
+      "lat": 37.57,
+      "lon": 126.98,
+      "tzOffsetHours": 9,
+      "sourceAliases": [
+        "seoul",
+        "首尔",
+        "Seoul"
+      ]
+    },
+    {
+      "key": "osaka",
+      "labelZh": "大阪",
+      "labelEn": "Osaka",
+      "regionKey": "japan_korea",
+      "countryZh": "日本",
+      "countryEn": "Japan",
+      "lat": 34.69,
+      "lon": 135.5,
+      "tzOffsetHours": 9,
+      "sourceAliases": [
+        "osaka",
+        "大阪",
+        "Osaka"
+      ]
+    }
+  ],
+  "outflowBuckets": [
+    {
+      "code": "exp_labor",
+      "summaryColumnZh": "用工成本",
+      "labelZh": "用工成本",
+      "labelEn": "Labor Cost"
+    },
+    {
+      "code": "exp_reimb",
+      "summaryColumnZh": "报销直付",
+      "labelZh": "报销直付",
+      "labelEn": "Travel & Reimbursement"
+    },
+    {
+      "code": "exp_proc",
+      "summaryColumnZh": "采购支出",
+      "labelZh": "采购支出",
+      "labelEn": "Procurement"
+    },
+    {
+      "code": "exp_outsource",
+      "summaryColumnZh": "外包工时",
+      "labelZh": "外包工时",
+      "labelEn": "Outsource & R&D Hours"
+    },
+    {
+      "code": "exp_tax_amort",
+      "summaryColumnZh": "税费与摊销",
+      "labelZh": "税费与摊销",
+      "labelEn": "Tax & Office Amortization"
+    }
+  ],
+  "cashflowItems": [
+    {
+      "code": "COLL_ACTUAL",
+      "webCategoryKey": "actual_collection",
+      "direction": "INFLOW",
+      "sign": 1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": null,
+      "costGroup": "inflow",
+      "subjectToRdCapitalization": false,
+      "labelZh": "实际回款",
+      "labelEn": "Actual Collection",
+      "shortLabelZh": "实际回款",
+      "shortLabelEn": "Collected",
+      "majorCategories": [],
+      "sourceAliases": [
+        "COLL_ACTUAL",
+        "actual_collection",
+        "实际回款",
+        "已回款"
+      ]
+    },
+    {
+      "code": "COLL_PLANNED_YEAR",
+      "webCategoryKey": "planned_collection",
+      "direction": "INFLOW",
+      "sign": 1,
+      "operatingClassification": "operating_plan",
+      "includedInNetCashflow": false,
+      "outflowBucket": null,
+      "costGroup": "inflow_plan",
+      "subjectToRdCapitalization": false,
+      "labelZh": "年内有效回款计划",
+      "labelEn": "Planned Collection (YTD)",
+      "shortLabelZh": "在途计划",
+      "shortLabelEn": "Planned AR",
+      "majorCategories": [],
+      "sourceAliases": [
+        "COLL_PLANNED_YEAR",
+        "planned_collection",
+        "年内有效回款计划",
+        "年内计划",
+        "年内计划回款",
+        "在途回款",
+        "在途/储备回款"
+      ]
+    },
+    {
+      "code": "EXP_LABOR_COST",
+      "webCategoryKey": "labor",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_labor",
+      "costGroup": "labor",
+      "subjectToRdCapitalization": true,
+      "labelZh": "用工成本 / 离职补偿金",
+      "labelEn": "Labor & Severance Cost",
+      "shortLabelZh": "用工",
+      "shortLabelEn": "Labor",
+      "majorCategories": [
+        "用工成本"
+      ],
+      "sourceAliases": [
+        "EXP_LABOR_COST",
+        "labor",
+        "severance",
+        "用工成本 / 离职补偿金",
+        "用工成本",
+        "用工薪酬",
+        "离职补偿金"
+      ]
+    },
+    {
+      "code": "EXP_MEITUAN_DIRECT",
+      "webCategoryKey": "direct_pay",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_reimb",
+      "costGroup": "reimbursement",
+      "subjectToRdCapitalization": true,
+      "labelZh": "商旅平台直付",
+      "labelEn": "Corporate Travel Direct Pay",
+      "shortLabelZh": "商旅直付",
+      "shortLabelEn": "Travel Direct",
+      "majorCategories": [
+        "报销直付"
+      ],
+      "sourceAliases": [
+        "EXP_MEITUAN_DIRECT",
+        "direct_pay",
+        "商旅平台直付",
+        "商旅直付"
+      ]
+    },
+    {
+      "code": "EXP_REIMB_DOMESTIC",
+      "webCategoryKey": "employee_reimb",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_reimb",
+      "costGroup": "reimbursement",
+      "subjectToRdCapitalization": true,
+      "labelZh": "员工报销（国内）",
+      "labelEn": "Employee Reimbursement (Domestic)",
+      "shortLabelZh": "国内报销",
+      "shortLabelEn": "Dom. Reimb",
+      "majorCategories": [
+        "报销直付"
+      ],
+      "sourceAliases": [
+        "EXP_REIMB_DOMESTIC",
+        "employee_reimb",
+        "员工报销（国内）",
+        "员工国内报销",
+        "员工报销"
+      ]
+    },
+    {
+      "code": "EXP_REIMB_OVERSEAS",
+      "webCategoryKey": "reimb_overseas",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_reimb",
+      "costGroup": "reimbursement",
+      "subjectToRdCapitalization": true,
+      "labelZh": "员工报销（海外）",
+      "labelEn": "Employee Reimbursement (Overseas)",
+      "shortLabelZh": "海外报销",
+      "shortLabelEn": "Intl. Reimb",
+      "majorCategories": [
+        "报销直付"
+      ],
+      "sourceAliases": [
+        "EXP_REIMB_OVERSEAS",
+        "reimb_overseas",
+        "员工报销（海外）",
+        "员工海外报销",
+        "海外报销"
+      ]
+    },
+    {
+      "code": "EXP_PROJ_PROC",
+      "webCategoryKey": "project_procurement",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_proc",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": true,
+      "labelZh": "项目采购 / 采购03",
+      "labelEn": "Project Procurement / PO-03",
+      "shortLabelZh": "项目采购",
+      "shortLabelEn": "Proj Proc",
+      "majorCategories": [
+        "采购支出"
+      ],
+      "sourceAliases": [
+        "EXP_PROJ_PROC",
+        "project_procurement",
+        "procurement_03",
+        "项目采购 / 采购03",
+        "项目采购",
+        "采购03",
+        "服务外采03"
+      ]
+    },
+    {
+      "code": "EXP_NON_PROJ_PROC",
+      "webCategoryKey": "non_project_procurement",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_proc",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": false,
+      "labelZh": "非项目日常采购",
+      "labelEn": "Non-Project Procurement",
+      "shortLabelZh": "非项目采购",
+      "shortLabelEn": "Non-Proj Proc",
+      "majorCategories": [
+        "采购支出"
+      ],
+      "sourceAliases": [
+        "EXP_NON_PROJ_PROC",
+        "non_project_procurement",
+        "非项目日常采购",
+        "非项目采购"
+      ]
+    },
+    {
+      "code": "EXP_OUTSOURCE_CN_Q1",
+      "webCategoryKey": "outsource_cn_q1",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_outsource",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": true,
+      "labelZh": "大区交付外包（Q1）",
+      "labelEn": "Regional Delivery Outsource (Q1)",
+      "shortLabelZh": "Q1 外包",
+      "shortLabelEn": "Q1 Outsource",
+      "majorCategories": [
+        "外包工时"
+      ],
+      "sourceAliases": [
+        "EXP_OUTSOURCE_CN_Q1",
+        "outsource_cn_q1",
+        "大区交付外包（Q1）",
+        "Q1外包"
+      ]
+    },
+    {
+      "code": "EXP_OUTSOURCE_CN_Q2PLUS",
+      "webCategoryKey": "outsource_cn_q2plus",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_outsource",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": true,
+      "labelZh": "大区交付外包（Q2+）",
+      "labelEn": "Regional Delivery Outsource (Q2+)",
+      "shortLabelZh": "Q2+ 外包",
+      "shortLabelEn": "Q2+ Outsource",
+      "majorCategories": [
+        "外包工时"
+      ],
+      "sourceAliases": [
+        "EXP_OUTSOURCE_CN_Q2PLUS",
+        "outsource_cn_q2plus",
+        "大区交付外包（Q2+）",
+        "Q2+外包"
+      ]
+    },
+    {
+      "code": "EXP_OUTSOURCE_IBG",
+      "webCategoryKey": "outsource_ibg",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_outsource",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": true,
+      "labelZh": "专项技术外包",
+      "labelEn": "Specialized Outsourcing",
+      "shortLabelZh": "专项外包",
+      "shortLabelEn": "Spec Outsource",
+      "majorCategories": [
+        "外包工时"
+      ],
+      "sourceAliases": [
+        "EXP_OUTSOURCE_IBG",
+        "outsource_ibg",
+        "channel_outsource",
+        "专项技术外包",
+        "外包服务"
+      ]
+    },
+    {
+      "code": "EXP_OUTSOURCE_RD_POOL",
+      "webCategoryKey": "outsource_rd_pool",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_outsource",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": true,
+      "labelZh": "研发资源池外包",
+      "labelEn": "R&D Resource Pool Outsource",
+      "shortLabelZh": "研发外包",
+      "shortLabelEn": "R&D Outsource",
+      "majorCategories": [
+        "外包工时"
+      ],
+      "sourceAliases": [
+        "EXP_OUTSOURCE_RD_POOL",
+        "outsource_rd_pool",
+        "研发资源池外包",
+        "产研资源池外包"
+      ]
+    },
+    {
+      "code": "EXP_OUTPUT_VAT",
+      "webCategoryKey": "output_vat",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_tax_amort",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": false,
+      "labelZh": "销项税额",
+      "labelEn": "Output VAT",
+      "shortLabelZh": "销项税",
+      "shortLabelEn": "VAT",
+      "majorCategories": [
+        "销项税费"
+      ],
+      "sourceAliases": [
+        "EXP_OUTPUT_VAT",
+        "output_vat",
+        "销项税额",
+        "销项增值税",
+        "销项税费"
+      ]
+    },
+    {
+      "code": "EXP_RD_WORKHOUR",
+      "webCategoryKey": "rd_manhour",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_outsource",
+      "costGroup": "labor",
+      "subjectToRdCapitalization": true,
+      "labelZh": "研发工时成本",
+      "labelEn": "R&D Man-Hours Cost",
+      "shortLabelZh": "研发工时",
+      "shortLabelEn": "R&D Hours",
+      "majorCategories": [
+        "外包工时",
+        "用工成本"
+      ],
+      "sourceAliases": [
+        "EXP_RD_WORKHOUR",
+        "rd_manhour",
+        "研发工时成本",
+        "研发工时"
+      ]
+    },
+    {
+      "code": "EXP_OFFICE_AMORT",
+      "webCategoryKey": "office_amort",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_tax_amort",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": false,
+      "labelZh": "办公摊销",
+      "labelEn": "Office Overhead Allocation",
+      "shortLabelZh": "办公摊销",
+      "shortLabelEn": "Office Alloc",
+      "majorCategories": [
+        "办公摊销"
+      ],
+      "sourceAliases": [
+        "EXP_OFFICE_AMORT",
+        "office_amort",
+        "办公摊销",
+        "办公费用摊销"
+      ]
+    },
+    {
+      "code": "EXP_CORP_ADVANCE_OTHER",
+      "webCategoryKey": "corp_advance_other",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "operating",
+      "includedInNetCashflow": true,
+      "outflowBucket": "exp_reimb",
+      "costGroup": "reimbursement",
+      "subjectToRdCapitalization": true,
+      "labelZh": "公司垫付报销（其他）",
+      "labelEn": "Corporate Advance Reimbursement (Other)",
+      "shortLabelZh": "其他垫付",
+      "shortLabelEn": "Corp Adv",
+      "majorCategories": [
+        "报销直付"
+      ],
+      "sourceAliases": [
+        "EXP_CORP_ADVANCE_OTHER",
+        "corp_advance_other",
+        "公司垫付报销（其他）",
+        "公司垫付报销"
+      ]
+    },
+    {
+      "code": "EXP_CORP_RESERVED",
+      "webCategoryKey": "corp_reserved",
+      "direction": "OUTFLOW",
+      "sign": -1,
+      "operatingClassification": "non_operating",
+      "includedInNetCashflow": false,
+      "outflowBucket": "exp_tax_amort",
+      "costGroup": "direct_project",
+      "subjectToRdCapitalization": false,
+      "labelZh": "预留调整项（专项抵扣/冲红）",
+      "labelEn": "Reserved Adjustment (Deduction/Reversal)",
+      "shortLabelZh": "专项调整",
+      "shortLabelEn": "Reserved Adj",
+      "majorCategories": [
+        "办公摊销",
+        "销项税费"
+      ],
+      "sourceAliases": [
+        "EXP_CORP_RESERVED",
+        "corp_reserved",
+        "预留调整项（专项抵扣/冲红）",
+        "预留调整项"
+      ]
+    }
+  ],
+  "legacyWebCategoryAliases": {
+    "severance": "EXP_LABOR_COST",
+    "procurement_03": "EXP_PROJ_PROC",
+    "channel_outsource": "EXP_OUTSOURCE_IBG"
+  },
+  "officeOverheadAllocation": {
+    "cashflowItemCode": "EXP_OFFICE_AMORT",
+    "webCategoryKey": "office_amort",
+    "outflowBucket": "exp_tax_amort",
+    "operatingClassification": "operating",
+    "includedInNetCashflow": true,
+    "projectAllocationRequired": false,
+    "subjectToRdCapitalization": false,
+    "allocationBasis": "headcount_and_monthly_finance_schedule",
+    "eligibleTargetBusinessUnits": [
+      "east_delivery",
+      "south_solutions",
+      "north_gov",
+      "southwest_ind",
+      "product_rd",
+      "finance_ops"
+    ],
+    "scopeDescriptionZh": "按各业务部门当月在岗人数占比分摊办公场地与基础设施费用。",
+    "scopeDescriptionEn": "Allocates office & infrastructure overhead proportionally by active headcount per department."
+  },
+  "rdPeriodExpensePolicy": {
+    "eligibleRdRegionAliases": [
+      "产研大区",
+      "产研集团"
+    ],
+    "opportunityTriggerStatuses": [
+      "有效",
+      "无效",
+      "VALID",
+      "INVALID"
+    ],
+    "contractCompletedStatuses": [
+      "已完成",
+      "COMPLETED"
+    ],
+    "attributionPoolKey": "rd_period_pool",
+    "attributionPoolLabelZh": "产研期间费用归集",
+    "attributionPoolLabelEn": "R&D Period Expense Pool",
+    "rules": [
+      "RULE_OPPORTUNITY",
+      "RULE_CONTRACT",
+      "NONE"
+    ],
+    "ruleSummaryZh": "仅当人员大区属于产研大区/产研集团时触发：1) 商机状态为有效或无效（RULE_OPPORTUNITY，不受提前入场豁免）；2) 商机状态为已完成且存在合同归档日期，审批日期早于合同归档日期且非提前入场（RULE_CONTRACT）。命中后划归集团产研期间费用归集，不计入业务部项目交付成本；未命中（含提前入场或归档后审批）保持归属业务部门并作为项目交付成本核算。",
+    "ruleSummaryEn": "Evaluated only when deptRegion belongs to R&D Group/Region: (1) RULE_OPPORTUNITY if opportunityStatus is active/invalid (not bypassed by early-entry); (2) RULE_CONTRACT if opportunityStatus is completed, contractArchivedDate is present, approvedDate < contractArchivedDate, and isEarlyEntry is false. Matched expenses route to R&D Period Expense Pool; unmatched expenses (including early-entry or post-archive approvals) remain capitalized/project-allocated delivery cost under the owning business unit."
+  },
+  "documentStatuses": {
+    "collection": {
+      "active": [
+        "已回款"
+      ],
+      "excluded": [
+        "年内计划",
+        "在途回款"
+      ]
+    },
+    "expenseApproval": {
+      "active": [
+        "已通过"
+      ],
+      "excluded": [
+        "审批中",
+        "已作废"
+      ]
+    }
+  },
+  "bitableEnums": {
+    "budgetReviewStatuses": [
+      {
+        "key": "approved",
+        "code": "APPROVED",
+        "labelZh": "已通过",
+        "labelEn": "Approved",
+        "group": "approved",
+        "sourceAliases": [
+          "approved",
+          "APPROVED",
+          "已通过",
+          "Approved"
+        ]
+      },
+      {
+        "key": "in_review",
+        "code": "IN_REVIEW",
+        "labelZh": "评审中",
+        "labelEn": "In Review",
+        "group": "pending",
+        "sourceAliases": [
+          "in_review",
+          "IN_REVIEW",
+          "评审中",
+          "In Review"
+        ]
+      },
+      {
+        "key": "pending_submit",
+        "code": "PENDING_SUBMIT",
+        "labelZh": "待提交",
+        "labelEn": "Pending Submission",
+        "group": "pending",
+        "sourceAliases": [
+          "pending_submit",
+          "PENDING_SUBMIT",
+          "待提交",
+          "Pending Submission"
+        ]
+      },
+      {
+        "key": "rejected",
+        "code": "REJECTED",
+        "labelZh": "已驳回",
+        "labelEn": "Rejected",
+        "group": "rejected",
+        "sourceAliases": [
+          "rejected",
+          "REJECTED",
+          "已驳回",
+          "Rejected"
+        ]
+      }
+    ],
+    "opportunityStatuses": [
+      {
+        "key": "valid",
+        "code": "VALID",
+        "labelZh": "有效",
+        "labelEn": "Valid",
+        "group": "open",
+        "sourceAliases": [
+          "valid",
+          "VALID",
+          "有效",
+          "Valid"
+        ]
+      },
+      {
+        "key": "invalid",
+        "code": "INVALID",
+        "labelZh": "无效",
+        "labelEn": "Invalid",
+        "group": "closed",
+        "sourceAliases": [
+          "invalid",
+          "INVALID",
+          "无效",
+          "Invalid"
+        ]
+      },
+      {
+        "key": "completed",
+        "code": "COMPLETED",
+        "labelZh": "已完成",
+        "labelEn": "Completed",
+        "group": "closed",
+        "sourceAliases": [
+          "completed",
+          "COMPLETED",
+          "已完成",
+          "Completed"
+        ]
+      }
+    ],
+    "contractStatuses": [
+      {
+        "key": "archived",
+        "code": "ARCHIVED",
+        "labelZh": "已归档",
+        "labelEn": "Archived",
+        "group": "signed",
+        "sourceAliases": [
+          "archived",
+          "ARCHIVED",
+          "已归档",
+          "Archived",
+          "已签约",
+          "SIGNED",
+          "signed"
+        ]
+      },
+      {
+        "key": "signing",
+        "code": "SIGNING",
+        "labelZh": "签署中",
+        "labelEn": "Signing",
+        "group": "in_progress",
+        "sourceAliases": [
+          "signing",
+          "SIGNING",
+          "签署中",
+          "Signing"
+        ]
+      },
+      {
+        "key": "unsigned",
+        "code": "UNSIGNED",
+        "labelZh": "未签约",
+        "labelEn": "Unsigned",
+        "group": "unsigned",
+        "sourceAliases": [
+          "unsigned",
+          "UNSIGNED",
+          "未签约",
+          "Unsigned"
+        ]
+      }
+    ],
+    "projectTags": [
+      {
+        "key": "key_project",
+        "code": "KEY_PROJECT",
+        "labelZh": "重点项目",
+        "labelEn": "Key Project",
+        "group": "tag",
+        "sourceAliases": [
+          "key_project",
+          "KEY_PROJECT",
+          "重点项目",
+          "Key Project"
+        ]
+      },
+      {
+        "key": "cross_dept",
+        "code": "CROSS_DEPT",
+        "labelZh": "跨部门",
+        "labelEn": "Cross-Department",
+        "group": "tag",
+        "sourceAliases": [
+          "cross_dept",
+          "CROSS_DEPT",
+          "跨部门",
+          "Cross-Department"
+        ]
+      },
+      {
+        "key": "advance_funding_risk",
+        "code": "ADVANCE_FUNDING_RISK",
+        "labelZh": "垫资预警",
+        "labelEn": "Advance Funding Risk",
+        "group": "tag",
+        "sourceAliases": [
+          "advance_funding_risk",
+          "ADVANCE_FUNDING_RISK",
+          "垫资预警",
+          "Advance Funding Risk"
+        ]
+      },
+      {
+        "key": "long_term_maintenance",
+        "code": "LONG_TERM_MAINTENANCE",
+        "labelZh": "长期维保",
+        "labelEn": "Long-Term Maintenance",
+        "group": "tag",
+        "sourceAliases": [
+          "long_term_maintenance",
+          "LONG_TERM_MAINTENANCE",
+          "长期维保",
+          "Long-Term Maintenance"
+        ]
+      }
+    ],
+    "collectionStatuses": [
+      {
+        "key": "collected",
+        "code": "COLLECTED",
+        "labelZh": "已回款",
+        "labelEn": "Collected",
+        "group": "active",
+        "sourceAliases": [
+          "collected",
+          "COLLECTED",
+          "已回款",
+          "实际回款",
+          "received",
+          "Collected"
+        ]
+      },
+      {
+        "key": "planned_year",
+        "code": "PLANNED_YEAR",
+        "labelZh": "年内计划",
+        "labelEn": "Planned (YTD)",
+        "group": "excluded",
+        "sourceAliases": [
+          "planned_year",
+          "PLANNED_YEAR",
+          "年内计划",
+          "年内计划回款",
+          "Planned (YTD)"
+        ]
+      },
+      {
+        "key": "in_transit",
+        "code": "IN_TRANSIT",
+        "labelZh": "在途回款",
+        "labelEn": "In Transit",
+        "group": "excluded",
+        "sourceAliases": [
+          "in_transit",
+          "IN_TRANSIT",
+          "在途回款",
+          "In Transit"
+        ]
+      }
+    ],
+    "riskLevels": [
+      {
+        "key": "none",
+        "code": "NO_RISK",
+        "labelZh": "无风险",
+        "labelEn": "No Risk",
+        "group": "normal",
+        "sourceAliases": [
+          "none",
+          "low",
+          "no_risk",
+          "NO_RISK",
+          "无风险",
+          "No Risk"
+        ]
+      },
+      {
+        "key": "watch",
+        "code": "WATCH",
+        "labelZh": "关注",
+        "labelEn": "Watch",
+        "group": "warning",
+        "sourceAliases": [
+          "watch",
+          "medium",
+          "WATCH",
+          "关注",
+          "Watch"
+        ]
+      },
+      {
+        "key": "high",
+        "code": "HIGH_RISK",
+        "labelZh": "高风险",
+        "labelEn": "High Risk",
+        "group": "critical",
+        "sourceAliases": [
+          "high",
+          "high_risk",
+          "HIGH_RISK",
+          "高风险",
+          "High Risk",
+          "unachievable",
+          "无法达成"
+        ]
+      }
+    ],
+    "expenseCategories": [
+      {
+        "key": "exp_labor",
+        "code": "EXP_LABOR",
+        "labelZh": "用工成本",
+        "labelEn": "Labor Cost",
+        "group": "outflow",
+        "sourceAliases": [
+          "exp_labor",
+          "EXP_LABOR",
+          "用工成本",
+          "Labor Cost"
+        ]
+      },
+      {
+        "key": "exp_reimb",
+        "code": "EXP_REIMB",
+        "labelZh": "报销直付",
+        "labelEn": "Travel & Reimbursement",
+        "group": "outflow",
+        "sourceAliases": [
+          "exp_reimb",
+          "EXP_REIMB",
+          "报销直付",
+          "Travel & Reimbursement"
+        ]
+      },
+      {
+        "key": "exp_proc",
+        "code": "EXP_PROC",
+        "labelZh": "采购支出",
+        "labelEn": "Procurement",
+        "group": "outflow",
+        "sourceAliases": [
+          "exp_proc",
+          "EXP_PROC",
+          "采购支出",
+          "Procurement"
+        ]
+      },
+      {
+        "key": "exp_outsource",
+        "code": "EXP_OUTSOURCE",
+        "labelZh": "外包工时",
+        "labelEn": "Outsource & R&D Hours",
+        "group": "outflow",
+        "sourceAliases": [
+          "exp_outsource",
+          "EXP_OUTSOURCE",
+          "外包工时",
+          "Outsource & R&D Hours"
+        ]
+      },
+      {
+        "key": "exp_tax",
+        "code": "EXP_TAX",
+        "labelZh": "销项税费",
+        "labelEn": "Output VAT & Tax",
+        "group": "outflow",
+        "sourceAliases": [
+          "exp_tax",
+          "EXP_TAX",
+          "销项税费",
+          "Output VAT & Tax"
+        ]
+      },
+      {
+        "key": "exp_office",
+        "code": "EXP_OFFICE",
+        "labelZh": "办公摊销",
+        "labelEn": "Office Amortization",
+        "group": "outflow",
+        "sourceAliases": [
+          "exp_office",
+          "EXP_OFFICE",
+          "办公摊销",
+          "Office Amortization"
+        ]
+      }
+    ],
+    "expenseApprovalStatuses": [
+      {
+        "key": "approved",
+        "code": "APPROVED",
+        "labelZh": "已通过",
+        "labelEn": "Approved",
+        "group": "active",
+        "sourceAliases": [
+          "approved",
+          "APPROVED",
+          "已通过",
+          "Approved"
+        ]
+      },
+      {
+        "key": "pending",
+        "code": "PENDING",
+        "labelZh": "审批中",
+        "labelEn": "Pending Approval",
+        "group": "excluded",
+        "sourceAliases": [
+          "pending",
+          "PENDING",
+          "审批中",
+          "Pending Approval"
+        ]
+      },
+      {
+        "key": "voided",
+        "code": "VOIDED",
+        "labelZh": "已作废",
+        "labelEn": "Voided",
+        "group": "excluded",
+        "sourceAliases": [
+          "voided",
+          "VOIDED",
+          "已作废",
+          "Voided"
+        ]
+      }
+    ],
+    "deptRegions": [
+      {
+        "key": "business_region",
+        "code": "DEPT_REGION_BIZ",
+        "labelZh": "业务大区",
+        "labelEn": "Business Region",
+        "group": "dept_region",
+        "sourceAliases": [
+          "business_region",
+          "DEPT_REGION_BIZ",
+          "业务大区",
+          "Business Region"
+        ]
+      },
+      {
+        "key": "rd_region",
+        "code": "DEPT_REGION_RD",
+        "labelZh": "产研大区",
+        "labelEn": "R&D Region",
+        "group": "dept_region",
+        "sourceAliases": [
+          "rd_region",
+          "DEPT_REGION_RD",
+          "产研大区",
+          "R&D Region"
+        ]
+      },
+      {
+        "key": "hq_function",
+        "code": "DEPT_REGION_HQ",
+        "labelZh": "总部职能",
+        "labelEn": "HQ Functions",
+        "group": "dept_region",
+        "sourceAliases": [
+          "hq_function",
+          "DEPT_REGION_HQ",
+          "总部职能",
+          "HQ Functions"
+        ]
+      }
+    ]
+  },
+  "projectStates": [
+    {
+      "key": "no_contract_delivery",
+      "code": "NO_CONTRACT_DELIVERY",
+      "labelZh": "无合同交付",
+      "labelEn": "Pre-Contract Delivery",
+      "bucketKey": "in_progress",
+      "stageGroup": "active_delivery",
+      "isActive": true,
+      "isCompleted": false,
+      "isAtRisk": true,
+      "isBitableCanonical": false,
+      "feishuHue": "Red",
+      "feishuLightness": "Dark",
+      "tone": "rose",
+      "descriptionZh": "无合同提前入场的情况",
+      "descriptionEn": "Early delivery started prior to signed contract archive",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "no_contract_delivery",
+        "NO_CONTRACT_DELIVERY",
+        "无合同交付"
+      ]
+    },
+    {
+      "key": "in_progress",
+      "code": "IN_PROGRESS",
+      "labelZh": "交付中",
+      "labelEn": "In Progress",
+      "bucketKey": "in_progress",
+      "stageGroup": "active_delivery",
+      "isActive": true,
+      "isCompleted": false,
+      "isAtRisk": false,
+      "isBitableCanonical": true,
+      "feishuHue": "Lime",
+      "feishuLightness": "Standard",
+      "tone": "sky",
+      "descriptionZh": "正常交付的项目",
+      "descriptionEn": "Active project in normal delivery execution",
+      "csvProjectCount": 7,
+      "sourceAliases": [
+        "in_progress",
+        "IN_PROGRESS",
+        "交付中",
+        "进行中"
+      ]
+    },
+    {
+      "key": "initial_acceptance",
+      "code": "INITIAL_ACCEPTANCE",
+      "labelZh": "已初验",
+      "labelEn": "Initial Acceptance",
+      "bucketKey": "in_progress",
+      "stageGroup": "active_delivery",
+      "isActive": true,
+      "isCompleted": false,
+      "isAtRisk": false,
+      "isBitableCanonical": false,
+      "feishuHue": "Green",
+      "feishuLightness": "Dark",
+      "tone": "teal",
+      "descriptionZh": "项目进行中，已经完成初验",
+      "descriptionEn": "Active delivery with initial acceptance signed",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "initial_acceptance",
+        "INITIAL_ACCEPTANCE",
+        "已初验"
+      ]
+    },
+    {
+      "key": "saas_active",
+      "code": "SAAS_ACTIVE",
+      "labelZh": "SAAS-Active",
+      "labelEn": "SAAS-Active",
+      "bucketKey": "ongoing_service",
+      "stageGroup": "service_maintenance",
+      "isActive": true,
+      "isCompleted": false,
+      "isAtRisk": false,
+      "isBitableCanonical": false,
+      "feishuHue": "Wathet",
+      "feishuLightness": "Lighter",
+      "tone": "sky",
+      "descriptionZh": "SaaS 订阅处于有效激活期",
+      "descriptionEn": "Active SaaS subscription term in service",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "saas_active",
+        "SAAS_ACTIVE",
+        "SAAS-Active"
+      ]
+    },
+    {
+      "key": "pending_final_acceptance",
+      "code": "PENDING_FINAL_ACCEPTANCE",
+      "labelZh": "待终验",
+      "labelEn": "Pending Final Acceptance",
+      "bucketKey": "in_progress",
+      "stageGroup": "active_delivery",
+      "isActive": true,
+      "isCompleted": false,
+      "isAtRisk": false,
+      "isBitableCanonical": false,
+      "feishuHue": "Green",
+      "feishuLightness": "Darker",
+      "tone": "teal",
+      "descriptionZh": "项目处于待验收状态，正在走验收流程",
+      "descriptionEn": "Delivery complete and awaiting final acceptance sign-off",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "pending_final_acceptance",
+        "PENDING_FINAL_ACCEPTANCE",
+        "待终验"
+      ]
+    },
+    {
+      "key": "ongoing_service",
+      "code": "ONGOING_SERVICE",
+      "labelZh": "持续服务",
+      "labelEn": "Ongoing Service",
+      "bucketKey": "ongoing_service",
+      "stageGroup": "service_maintenance",
+      "isActive": true,
+      "isCompleted": false,
+      "isAtRisk": false,
+      "isBitableCanonical": true,
+      "feishuHue": "Lime",
+      "feishuLightness": "Darker",
+      "tone": "green",
+      "descriptionZh": "处于售后期、维保尚未结束",
+      "descriptionEn": "Post-acceptance warranty and continuous service phase",
+      "csvProjectCount": 5,
+      "sourceAliases": [
+        "ongoing_service",
+        "ONGOING_SERVICE",
+        "持续服务",
+        "持续服务阶段"
+      ]
+    },
+    {
+      "key": "not_started",
+      "code": "NOT_STARTED",
+      "labelZh": "未启动",
+      "labelEn": "Not Started",
+      "bucketKey": "not_started",
+      "stageGroup": "pre_delivery",
+      "isActive": false,
+      "isCompleted": false,
+      "isAtRisk": false,
+      "isBitableCanonical": true,
+      "feishuHue": "Orange",
+      "feishuLightness": "Lighter",
+      "tone": "violet",
+      "descriptionZh": "合同已签约，但无法确认具体的入场时间",
+      "descriptionEn": "Contract signed but delivery kickoff date not yet scheduled",
+      "csvProjectCount": 3,
+      "sourceAliases": [
+        "not_started",
+        "NOT_STARTED",
+        "未启动"
+      ]
+    },
+    {
+      "key": "maintenance_contract",
+      "code": "MAINTENANCE_CONTRACT",
+      "labelZh": "维保合同",
+      "labelEn": "Maintenance Contract",
+      "bucketKey": "ongoing_service",
+      "stageGroup": "service_maintenance",
+      "isActive": true,
+      "isCompleted": false,
+      "isAtRisk": false,
+      "isBitableCanonical": false,
+      "feishuHue": "Carmine",
+      "feishuLightness": "Dark",
+      "tone": "green",
+      "descriptionZh": "纯维保合同",
+      "descriptionEn": "Standalone annual maintenance contract in service",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "maintenance_contract",
+        "MAINTENANCE_CONTRACT",
+        "维保合同"
+      ]
+    },
+    {
+      "key": "completed",
+      "code": "COMPLETED",
+      "labelZh": "已完成",
+      "labelEn": "Completed",
+      "bucketKey": "ongoing_service",
+      "stageGroup": "completed",
+      "isActive": false,
+      "isCompleted": true,
+      "isAtRisk": false,
+      "isBitableCanonical": false,
+      "feishuHue": "Gray",
+      "feishuLightness": "Dark",
+      "tone": "neutral",
+      "descriptionZh": "维保结束",
+      "descriptionEn": "Delivery and warranty obligations fully completed",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "completed",
+        "COMPLETED",
+        "已完成"
+      ]
+    },
+    {
+      "key": "on_hold",
+      "code": "ON_HOLD",
+      "labelZh": "已搁置",
+      "labelEn": "On Hold",
+      "bucketKey": "on_hold",
+      "stageGroup": "at_risk_hold",
+      "isActive": false,
+      "isCompleted": false,
+      "isAtRisk": true,
+      "isBitableCanonical": true,
+      "feishuHue": "Red",
+      "feishuLightness": "Dark",
+      "tone": "amber",
+      "descriptionZh": "入场后长达一个月因客户侧、不可抗力等原因无任何投入，由PMO更新为搁置状态",
+      "descriptionEn": "Paused by PMO after >= 1 month of inactivity due to client or external blockers",
+      "csvProjectCount": 1,
+      "sourceAliases": [
+        "on_hold",
+        "ON_HOLD",
+        "已搁置",
+        "搁置"
+      ]
+    },
+    {
+      "key": "no_contract_on_hold",
+      "code": "NO_CONTRACT_ON_HOLD",
+      "labelZh": "无合同+搁置",
+      "labelEn": "No Contract + On Hold",
+      "bucketKey": "on_hold",
+      "stageGroup": "at_risk_hold",
+      "isActive": false,
+      "isCompleted": false,
+      "isAtRisk": true,
+      "isBitableCanonical": false,
+      "feishuHue": "Carmine",
+      "feishuLightness": "Darker",
+      "tone": "amber",
+      "descriptionZh": "既无合同、发起《搁置流程》后，销售侧干系人判定为搁置",
+      "descriptionEn": "Pre-contract engagement formally placed on hold via sales review",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "no_contract_on_hold",
+        "NO_CONTRACT_ON_HOLD",
+        "无合同+搁置"
+      ]
+    },
+    {
+      "key": "on_hold_abandoned",
+      "code": "ON_HOLD_ABANDONED",
+      "labelZh": "搁置-放弃",
+      "labelEn": "On Hold - Abandoned",
+      "bucketKey": "terminated",
+      "stageGroup": "closed_terminated",
+      "isActive": false,
+      "isCompleted": false,
+      "isAtRisk": true,
+      "isBitableCanonical": false,
+      "feishuHue": "Gray",
+      "feishuLightness": "Dark",
+      "tone": "rose",
+      "descriptionZh": "发起搁置流程后，销售侧干系人判定为放弃",
+      "descriptionEn": "Abandoned by sales stakeholders following formal hold review",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "on_hold_abandoned",
+        "ON_HOLD_ABANDONED",
+        "搁置-放弃"
+      ]
+    },
+    {
+      "key": "terminated",
+      "code": "TERMINATED",
+      "labelZh": "已终止",
+      "labelEn": "Terminated",
+      "bucketKey": "terminated",
+      "stageGroup": "closed_terminated",
+      "isActive": false,
+      "isCompleted": false,
+      "isAtRisk": true,
+      "isBitableCanonical": true,
+      "feishuHue": "Blue",
+      "feishuLightness": "Lighter",
+      "tone": "rose",
+      "descriptionZh": "各种原因项目取消、终止",
+      "descriptionEn": "Project formally cancelled or terminated",
+      "csvProjectCount": 1,
+      "sourceAliases": [
+        "terminated",
+        "TERMINATED",
+        "已终止"
+      ]
+    },
+    {
+      "key": "not_started_on_hold",
+      "code": "NOT_STARTED_ON_HOLD",
+      "labelZh": "未启动-搁置",
+      "labelEn": "Not Started - On Hold",
+      "bucketKey": "on_hold",
+      "stageGroup": "at_risk_hold",
+      "isActive": false,
+      "isCompleted": false,
+      "isAtRisk": true,
+      "isBitableCanonical": false,
+      "feishuHue": "Orange",
+      "feishuLightness": "Lighter",
+      "tone": "amber",
+      "descriptionZh": "合同签署后超过6个月仍无法入场实施，经GM审批变更为未启动-搁置",
+      "descriptionEn": "Signed contract unable to kick off for > 6 months, approved on hold by GM",
+      "csvProjectCount": 0,
+      "sourceAliases": [
+        "not_started_on_hold",
+        "NOT_STARTED_ON_HOLD",
+        "未启动-搁置"
+      ]
+    }
+  ]
+}

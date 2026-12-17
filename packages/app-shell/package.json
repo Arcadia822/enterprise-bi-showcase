@@ -1,0 +1,45 @@
+{
+  "name": "@local-bi/app-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "./src/shell.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./shell": "./src/shell.ts",
+    "./workbench": "./src/workbench.ts",
+    "./reports": "./src/reports.ts",
+    "./permissions": "./src/permissions.ts",
+    "./permissions-studio": "./src/permissions-studio.ts",
+    "./permissions-simulator": "./src/permissions-simulator.ts",
+    "./permissions-org-modal": "./src/permissions-org-modal.ts",
+    "./favorites-store": "./src/favorites-store.ts",
+    "./remembered-account": "./src/remembered-account.ts",
+    "./permissions-utils": "./src/permissions-utils.ts",
+    "./avatar-url": "./src/avatar-url.ts",
+    "./reports-client": "./src/reports-client.ts",
+    "./reports-pdf": "./src/reports-pdf.ts",
+    "./shell.css": "./src/shell.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@local-bi/bi-shell": "workspace:*",
+    "@local-bi/contracts": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.8.0"
+  }
+}

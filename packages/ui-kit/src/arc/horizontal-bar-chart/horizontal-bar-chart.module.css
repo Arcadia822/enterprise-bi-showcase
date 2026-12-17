@@ -1,0 +1,310 @@
+.figure {
+  --hbar-default-label-width: 92px;
+  --hbar-min-label-width: 64px;
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-body);
+  letter-spacing: var(--tracking-body);
+}
+
+.figure[data-has-leading='true'] {
+  --hbar-default-label-width: 108px;
+  --hbar-min-label-width: 76px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.avgSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.avgRuleKey {
+  display: inline-block;
+  width: 12px;
+  height: 0;
+  border-top: 1.5px dashed var(--text-muted);
+}
+
+.avgValue {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.period {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.list {
+  --hbar-row-pad-x: 8px;
+  --hbar-resolved-label-width: var(--hbar-label-width, var(--hbar-default-label-width, 92px));
+  display: grid;
+  grid-template-columns:
+    minmax(
+      calc(min(var(--hbar-min-label-width, 64px), var(--hbar-resolved-label-width)) + var(--hbar-row-pad-x)),
+      calc(var(--hbar-resolved-label-width) + var(--hbar-row-pad-x))
+    )
+    minmax(84px, 1fr)
+    max-content;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.item {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  min-width: 0;
+}
+
+.row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px var(--hbar-row-pad-x);
+  margin: 0;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 4px);
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.row[data-interactive='true'] {
+  cursor: pointer;
+}
+
+.row[data-interactive='true']:focus-visible {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  }
+}
+
+.labelCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.leading {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.labelText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+
+.trackCell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  min-width: 0;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--foreground) 5.5%, transparent);
+  overflow: hidden;
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-pill);
+  background: var(--hbar-fill, color-mix(in oklab, var(--accent) 68%, var(--surface)));
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.bar[data-tone='positive'] {
+  background: var(--success);
+}
+
+.bar[data-tone='warning'] {
+  background: var(--warning);
+}
+
+.bar[data-tone='danger'] {
+  background: var(--danger);
+}
+
+.list[data-hovering='true'] .row:not([data-active='true']) .bar {
+  opacity: 0.45;
+}
+
+.row[data-active='true'] .bar:not([data-tone]) {
+  background: var(--hbar-fill, var(--accent));
+}
+
+:global([data-theme='dark']) .track {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+:global([data-theme='dark']) .bar:not([data-tone]) {
+  background: var(--hbar-fill, color-mix(in oklab, var(--accent) 78%, var(--surface)));
+}
+
+:global([data-theme='dark']) .row[data-active='true'] .bar:not([data-tone]) {
+  background: var(--hbar-fill, var(--accent));
+}
+
+.zeroLine {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--border-strong);
+  pointer-events: none;
+}
+
+.avgLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed var(--text-muted);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.valueCell {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.primaryValue {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.metaSep {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.metaText {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-6) 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (max-width: 480px) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .item {
+    grid-column: auto;
+    display: block;
+    grid-template-columns: none;
+  }
+
+  .row {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label value'
+      'track track';
+    column-gap: var(--space-3);
+    row-gap: 4px;
+    padding: 6px 4px;
+  }
+
+  .labelCell {
+    grid-area: label;
+  }
+
+  .valueCell {
+    grid-area: value;
+  }
+
+  .trackCell {
+    grid-area: track;
+    height: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .bar {
+    transition: none;
+  }
+}

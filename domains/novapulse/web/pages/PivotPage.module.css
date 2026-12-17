@@ -1,0 +1,80 @@
+.page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  gap: var(--space-3);
+  padding: 0 var(--shell-pad-x, 20px);
+  color: var(--foreground);
+  font-family: var(--font-body);
+}
+
+.tableTabsRow {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.viewsRow {
+  flex: none;
+}
+
+.tableTabsRight {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  min-width: 0;
+}
+
+.builder {
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: none;
+  margin-inline: 0;
+}
+
+@keyframes pivotPanelFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.panelFade {
+  animation: pivotPanelFadeIn 160ms var(--ease-standard) both;
+}
+
+.emptySurface {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+}
+
+:global(:root[data-reduce-motion="true"]) .panelFade {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panelFade {
+    animation: none;
+  }
+}

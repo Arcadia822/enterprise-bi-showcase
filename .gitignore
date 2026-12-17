@@ -1,0 +1,11 @@
+node_modules/
+dist/
+apps/web/dist/
+.vite/
+.vercel/
+*.tsbuildinfo
+.DS_Store
+*.log
+__pycache__/
+.venv/
+tmp/

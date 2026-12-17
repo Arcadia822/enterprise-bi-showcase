@@ -1,0 +1,32 @@
+{
+  "name": "@local-bi/domain-novapulse",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./web": "./web/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@local-bi/analytics-core": "workspace:*",
+    "@local-bi/app-shell": "workspace:*",
+    "@local-bi/contracts": "workspace:*",
+    "@local-bi/platform-core": "workspace:*",
+    "@local-bi/ui-kit": "workspace:*",
+    "@radix-ui/react-dropdown-menu": "^2.1.0",
+    "lucide-react": "^0.511.0",
+    "motion": "^12.0.0"
+  },
+  "devDependencies": {
+    "@local-bi/bi-shell": "workspace:*",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.8.0"
+  }
+}

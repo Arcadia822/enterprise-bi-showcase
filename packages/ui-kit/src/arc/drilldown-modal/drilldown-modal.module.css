@@ -1,0 +1,383 @@
+.modal {
+  width: min(calc(100% - var(--space-6)), 1080px);
+  max-height: calc(100dvh - var(--space-8));
+  display: flex;
+  flex-direction: column;
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.customHeader {
+  min-width: 0;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.searchWrap {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.toolbarActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.toolTrigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) - calc(var(--space-1) / 2));
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.toolTrigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.toolTrigger[data-state="open"],
+.toolTrigger:focus-visible {
+  border-color: var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.toolTrigger[data-active="true"] {
+  color: var(--foreground);
+}
+
+.triggerDirIcon {
+  color: var(--text-muted);
+}
+
+.countBadge {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sortPopover {
+  width: 232px;
+  max-width: calc(100vw - var(--space-4));
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) - calc(var(--space-1) / 2));
+  background: var(--popover, var(--surface-raised));
+  color: var(--foreground);
+  box-shadow: var(--shadow-floating);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: auto;
+}
+
+.columnsPopover {
+  width: 260px;
+  max-width: calc(100vw - var(--space-4));
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) - calc(var(--space-1) / 2));
+  background: var(--popover, var(--surface-raised));
+  color: var(--foreground);
+  box-shadow: var(--shadow-floating);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  pointer-events: auto;
+}
+
+.popoverHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: calc(var(--space-1) / 2) var(--space-2) var(--space-1);
+}
+
+.popoverTitle {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.headerActionBtn {
+  position: relative;
+  border: 0;
+  border-radius: calc(var(--radius-control) - var(--space-2));
+  padding: calc(var(--space-1) / 2) var(--space-2);
+  background: transparent;
+  color: var(--accent-strong);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.headerActionBtn:focus-visible {
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+}
+
+.popoverSectionRow {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  padding: 0 calc(var(--space-1) / 2);
+}
+
+.sortDirGroup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius-control) - calc(var(--space-1) / 2));
+  background: var(--surface-muted);
+}
+
+.sortDirBtn {
+  height: calc(var(--control-height-sm) - 4px);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-control) - var(--space-1));
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.sortDirBtn:focus-visible {
+  background: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+  color: var(--foreground);
+}
+
+.sortDirBtn[data-active="true"] {
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.popoverDivider {
+  height: 1px;
+  margin: 0 calc(var(--space-2) * -1);
+  background: var(--border-subtle);
+}
+
+.popoverScroll {
+  max-height: 240px;
+}
+
+.optionList {
+  display: grid;
+  gap: 1px;
+}
+
+.optionItem {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: var(--control-height-sm);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: calc(var(--radius-control) / 2);
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.optionItem:focus-visible {
+  background: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+}
+
+.optionItem[data-active="true"] {
+  font-weight: 500;
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionCheck {
+  flex: none;
+  color: var(--accent-strong);
+}
+
+.columnsList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.columnItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  border-radius: calc(var(--radius-control) / 2);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.columnItem[data-primary="true"] {
+  cursor: default;
+}
+
+.columnLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--foreground);
+}
+
+.rowSwitch {
+  min-height: var(--control-height-sm);
+  gap: 0;
+  flex: none;
+  transform: scale(0.84);
+  transform-origin: right center;
+}
+
+.tableCard {
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.tableScrollArea {
+  max-height: 50dvh;
+}
+
+.tableScroll {
+  max-height: 50dvh;
+}
+
+.tableScroll > div {
+  border: 0;
+  border-radius: 0;
+}
+
+.paginationBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-muted);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.paginationActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .toolTrigger:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+
+  .headerActionBtn:hover {
+    background: color-mix(in oklab, var(--accent) 10%, transparent);
+  }
+
+  .optionItem:hover {
+    background: color-mix(in oklab, var(--foreground) 5.5%, transparent);
+  }
+
+  .columnItem:hover {
+    background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  }
+}
+
+@media (pointer: coarse) {
+  .toolTrigger::after,
+  .optionItem::after {
+    position: absolute;
+    inset: calc((44px - var(--control-height-sm)) / -2) 0;
+    content: "";
+  }
+}
+
+@media (max-width: 640px) {
+  .modal {
+    width: calc(100% - var(--space-4));
+    max-height: calc(100dvh - var(--space-4));
+  }
+
+  .tableScrollArea,
+  .tableScroll {
+    max-height: 42dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolTrigger,
+  .sortDirBtn,
+  .optionItem,
+  .columnItem {
+    transition: none;
+  }
+}

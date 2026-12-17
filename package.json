@@ -1,0 +1,21 @@
+{
+  "name": "novapulse-bi-showcase",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @local-bi/web dev",
+    "build": "pnpm --filter @local-bi/web build",
+    "preview": "pnpm --filter @local-bi/web preview",
+    "typecheck": "pnpm --filter \"@local-bi/*\" typecheck",
+    "test": "bun test test",
+    "generate:data": "uv run --with pyarrow --with duckdb python3 scripts/generate-showcase-data.py",
+    "lint:scrollbars": "node scripts/check-standard-scrollbars.mjs",
+    "audit:anonymization": "node scripts/audit-anonymization.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.3.0"
+  }
+}

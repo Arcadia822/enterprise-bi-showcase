@@ -1,0 +1,60 @@
+@import '@local-bi/ui-kit/arc/foundation.css';
+@import '@local-bi/ui-kit/theme/factory-themes.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+:root {
+  --font-display: "Geist Variable", "Inter Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body: "Inter Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-reduce-motion="true"] {
+  --duration-fast: 80ms;
+  --duration-standard: 100ms;
+  --duration-considered: 100ms;
+  --duration-slow: 120ms;
+  scroll-behavior: auto;
+}
+
+@keyframes appShellSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.app-shell-spinner {
+  animation: appShellSpin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell-spinner {
+    animation: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .app-shell-spinner {
+  animation: none;
+}

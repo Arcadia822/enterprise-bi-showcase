@@ -1,0 +1,163 @@
+.button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 2px);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.button:focus-visible {
+  outline: var(--focus-outline-width, 2px) solid var(--focus-outline, var(--accent-strong));
+  outline-offset: var(--focus-outline-offset, 2px);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.button[aria-busy="true"] {
+  cursor: progress;
+}
+
+.sm {
+  width: 28px;
+  height: 28px;
+}
+
+.md {
+  width: 32px;
+  height: 32px;
+}
+
+.ghost {
+  color: var(--text-secondary);
+  background: transparent;
+  border-color: transparent;
+}
+
+.secondary {
+  color: var(--foreground);
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.danger {
+  color: var(--danger);
+  background: transparent;
+  border-color: transparent;
+}
+
+.ghost:disabled {
+  opacity: 1;
+  color: var(--text-muted);
+}
+
+.secondary:disabled {
+  opacity: 1;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  border-color: var(--border);
+}
+
+.danger:disabled {
+  opacity: 1;
+  color: color-mix(in oklab, var(--danger) 55%, var(--surface-muted));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ghost:hover:not(:disabled):not([aria-busy="true"]) {
+    color: var(--foreground);
+    background: var(--surface-muted);
+  }
+
+  .secondary:hover:not(:disabled):not([aria-busy="true"]) {
+    background: var(--surface-muted);
+    box-shadow: var(--shadow-resting);
+  }
+
+  .danger:hover:not(:disabled):not([aria-busy="true"]) {
+    color: var(--danger);
+    border-color: color-mix(in oklab, var(--danger) 28%, var(--border));
+    background: color-mix(in oklab, var(--danger) 9%, var(--surface-muted));
+  }
+}
+
+.ghost:active:not(:disabled):not([aria-busy="true"]),
+.secondary:active:not(:disabled):not([aria-busy="true"]) {
+  color: var(--foreground);
+  background: var(--surface-muted);
+}
+
+.danger:active:not(:disabled):not([aria-busy="true"]) {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 14%, var(--surface-muted));
+}
+
+.iconSlot {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.iconSlot svg {
+  flex: none;
+}
+
+.iconHidden {
+  opacity: 0;
+}
+
+.spinner {
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: icon-button-spin 0.7s linear infinite;
+}
+
+@keyframes icon-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (pointer: coarse) {
+  .button::after {
+    position: absolute;
+    inset: -6px;
+    content: "";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .iconSlot {
+    transition: none;
+  }
+
+  .spinner {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

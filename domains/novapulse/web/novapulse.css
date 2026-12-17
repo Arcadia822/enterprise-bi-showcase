@@ -1,0 +1,109 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+:root {
+  --font-display: "Geist Variable", "Inter Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-body: "Inter Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-reduce-motion="true"] {
+  --duration-fast: 80ms;
+  --duration-standard: 100ms;
+  --duration-considered: 100ms;
+  --duration-slow: 120ms;
+  scroll-behavior: auto;
+}
+
+:root[data-privacy-mask="true"] [data-pii],
+:root[data-privacy-mask="true"] [data-pii-blur="true"],
+.cw-pii {
+  filter: blur(4.5px);
+  opacity: 0.62;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root[data-privacy-masking="true"] [data-pii],
+:root[data-privacy-masking="true"] [data-pii-blur="true"],
+:root[data-privacy-masking="true"] .cw-pii {
+  animation: cwPiiBlurIn 0.35s ease-out backwards;
+}
+
+@keyframes cwPiiBlurIn {
+  from {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+@keyframes cwSessionSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cw-session-spinner {
+  animation: cwSessionSpin 0.9s linear infinite;
+}
+
+.cw-entity-link {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-block;
+  max-width: 100%;
+  text-align: left;
+  border-radius: 3px;
+  transition: color 120ms ease;
+}
+
+.cw-entity-link:focus-visible {
+  outline: 2px solid var(--accent-strong, var(--foreground));
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cw-entity-link:hover {
+    color: color-mix(in oklab, var(--tone-sky, #0284c7) 78%, var(--foreground));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-session-spinner {
+    animation: none;
+  }
+  :root[data-privacy-masking="true"] [data-pii],
+  :root[data-privacy-masking="true"] [data-pii-blur="true"],
+  :root[data-privacy-masking="true"] .cw-pii {
+    animation: none;
+  }
+}

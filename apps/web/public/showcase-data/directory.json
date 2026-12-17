@@ -1,0 +1,1653 @@
+{
+  "schemaVersion": 1,
+  "dataVersion": "2026.12.17-showcase.1",
+  "generatedAt": "2026-12-17T11:00:00.000Z",
+  "departments": [
+    {
+      "deptId": "DEPT_ROOT",
+      "parentDeptId": null,
+      "name": "星澜数智科技",
+      "nameEn": "NovaPulse Technologies",
+      "ancestorDeptIds": [],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_root",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_EAST_DELIVERY",
+      "parentDeptId": "DEPT_ROOT",
+      "name": "华东交付部",
+      "nameEn": "East China Delivery",
+      "ancestorDeptIds": [
+        "DEPT_ROOT"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_east_delivery",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_SOUTH_SOLUTIONS",
+      "parentDeptId": "DEPT_ROOT",
+      "name": "华南方案部",
+      "nameEn": "South China Solutions",
+      "ancestorDeptIds": [
+        "DEPT_ROOT"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_south_solutions",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_NORTH_GOV",
+      "parentDeptId": "DEPT_ROOT",
+      "name": "华北政务部",
+      "nameEn": "North China Public Sector",
+      "ancestorDeptIds": [
+        "DEPT_ROOT"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_north_gov",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_SOUTHWEST_IND",
+      "parentDeptId": "DEPT_ROOT",
+      "name": "西南行业部",
+      "nameEn": "Southwest Industry",
+      "ancestorDeptIds": [
+        "DEPT_ROOT"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_southwest_ind",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_PRODUCT_RD",
+      "parentDeptId": "DEPT_ROOT",
+      "name": "产品研发部",
+      "nameEn": "Product & R&D",
+      "ancestorDeptIds": [
+        "DEPT_ROOT"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_product_rd",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_FINANCE_OPS",
+      "parentDeptId": "DEPT_ROOT",
+      "name": "经营财务部",
+      "nameEn": "Finance & Operations",
+      "ancestorDeptIds": [
+        "DEPT_ROOT"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_finance_ops",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_EAST_FINANCE",
+      "parentDeptId": "DEPT_EAST_DELIVERY",
+      "name": "华东金融交付组",
+      "nameEn": "East Finance Delivery",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_east_finance_team",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_EAST_MFG",
+      "parentDeptId": "DEPT_EAST_DELIVERY",
+      "name": "华东制造交付组",
+      "nameEn": "East Mfg Delivery",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_east_mfg_team",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_SOUTH_ENERGY",
+      "parentDeptId": "DEPT_SOUTH_SOLUTIONS",
+      "name": "华南能源方案组",
+      "nameEn": "South Energy Solutions",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_south_energy_team",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_SOUTH_RETAIL",
+      "parentDeptId": "DEPT_SOUTH_SOLUTIONS",
+      "name": "华南零售方案组",
+      "nameEn": "South Retail Solutions",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_south_retail_team",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_NORTH_DIGIGOV",
+      "parentDeptId": "DEPT_NORTH_GOV",
+      "name": "华北智慧政务组",
+      "nameEn": "North Smart Gov",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_NORTH_GOV"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_north_digital_gov",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_NORTH_SOE",
+      "parentDeptId": "DEPT_NORTH_GOV",
+      "name": "华北央企服务组",
+      "nameEn": "North Enterprise Services",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_NORTH_GOV"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_north_soe_team",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_SW_MFG",
+      "parentDeptId": "DEPT_SOUTHWEST_IND",
+      "name": "西南智造行业组",
+      "nameEn": "SW Smart Mfg",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_sw_smart_mfg",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_SW_HEALTH",
+      "parentDeptId": "DEPT_SOUTHWEST_IND",
+      "name": "西南医疗行业组",
+      "nameEn": "SW Healthcare",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_sw_healthcare",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_RD_PLATFORM",
+      "parentDeptId": "DEPT_PRODUCT_RD",
+      "name": "核心平台研发组",
+      "nameEn": "Core Platform R&D",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_PRODUCT_RD"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_rd_platform_core",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_RD_DATA",
+      "parentDeptId": "DEPT_PRODUCT_RD",
+      "name": "数据智能研发组",
+      "nameEn": "Data Intelligence R&D",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_PRODUCT_RD"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_rd_data_intel",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_FIN_FPNA",
+      "parentDeptId": "DEPT_FINANCE_OPS",
+      "name": "财经运营分析组",
+      "nameEn": "FP&A Operations",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_FINANCE_OPS"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_fin_fpna_team",
+      "unresolvedParent": false
+    },
+    {
+      "deptId": "DEPT_FIN_COMPLIANCE",
+      "parentDeptId": "DEPT_FINANCE_OPS",
+      "name": "商业合规核算组",
+      "nameEn": "Commercial Compliance",
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_FINANCE_OPS"
+      ],
+      "externalProvider": "mock",
+      "isDeleted": false,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_fin_compliance",
+      "unresolvedParent": false
+    }
+  ],
+  "users": [
+    {
+      "userId": "np_u01",
+      "displayName": "林致远",
+      "name": "林致远",
+      "nameEn": "Zhiyuan Lin",
+      "email": "zhiyuan.lin@novapulse.demo",
+      "jobTitle": "超级管理员 · 经营分析总监",
+      "jobTitleEn": "SuperAdmin · VP of BI",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZL%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_RD_PLATFORM",
+      "deptIds": [
+        "DEPT_RD_PLATFORM",
+        "DEPT_PRODUCT_RD"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_PRODUCT_RD"
+      ],
+      "l1DeptId": "DEPT_PRODUCT_RD",
+      "l1DeptName": "产品研发部",
+      "l2DeptId": "DEPT_RD_PLATFORM",
+      "l2DeptName": "核心平台研发组",
+      "departmentPath": [
+        "星澜数智科技",
+        "产品研发部",
+        "核心平台研发组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_admin"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u01",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u01",
+      "attributes": {
+        "email": "zhiyuan.lin@novapulse.demo",
+        "jobTitle": "超级管理员 · 经营分析总监",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZL%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_RD_PLATFORM",
+          "DEPT_PRODUCT_RD"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_PRODUCT_RD"
+        ],
+        "roles": [
+          "platform_admin"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": "platform_admin"
+    },
+    {
+      "userId": "np_u02",
+      "displayName": "苏明月",
+      "name": "苏明月",
+      "nameEn": "Mingyue Su",
+      "email": "mingyue.su@novapulse.demo",
+      "jobTitle": "华东大区总监",
+      "jobTitleEn": "East China Regional Director",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMS%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_EAST_FINANCE",
+      "deptIds": [
+        "DEPT_EAST_FINANCE",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "l1DeptId": "DEPT_EAST_DELIVERY",
+      "l1DeptName": "华东交付部",
+      "l2DeptId": "DEPT_EAST_FINANCE",
+      "l2DeptName": "华东金融交付组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华东交付部",
+        "华东金融交付组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u02",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u02",
+      "attributes": {
+        "email": "mingyue.su@novapulse.demo",
+        "jobTitle": "华东大区总监",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMS%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_EAST_FINANCE",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": "role_east_director"
+    },
+    {
+      "userId": "np_u03",
+      "displayName": "陈景行",
+      "name": "陈景行",
+      "nameEn": "Jingxing Chen",
+      "email": "jingxing.chen@novapulse.demo",
+      "jobTitle": "高级项目交付经理",
+      "jobTitleEn": "Senior Delivery Manager",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SOUTH_ENERGY",
+      "deptIds": [
+        "DEPT_SOUTH_ENERGY",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
+      "l1DeptName": "华南方案部",
+      "l2DeptId": "DEPT_SOUTH_ENERGY",
+      "l2DeptName": "华南能源方案组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华南方案部",
+        "华南能源方案组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u03",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u03",
+      "attributes": {
+        "email": "jingxing.chen@novapulse.demo",
+        "jobTitle": "高级项目交付经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SOUTH_ENERGY",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": "role_project_manager"
+    },
+    {
+      "userId": "np_u04",
+      "displayName": "周安宁",
+      "name": "周安宁",
+      "nameEn": "Anning Zhou",
+      "email": "anning.zhou@novapulse.demo",
+      "jobTitle": "高级财务分析师",
+      "jobTitleEn": "Senior Finance Analyst",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EAZ%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_FIN_FPNA",
+      "deptIds": [
+        "DEPT_FIN_FPNA",
+        "DEPT_FINANCE_OPS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_FINANCE_OPS"
+      ],
+      "l1DeptId": "DEPT_FINANCE_OPS",
+      "l1DeptName": "经营财务部",
+      "l2DeptId": "DEPT_FIN_FPNA",
+      "l2DeptName": "财经运营分析组",
+      "departmentPath": [
+        "星澜数智科技",
+        "经营财务部",
+        "财经运营分析组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u04",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u04",
+      "attributes": {
+        "email": "anning.zhou@novapulse.demo",
+        "jobTitle": "高级财务分析师",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EAZ%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_FIN_FPNA",
+          "DEPT_FINANCE_OPS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_FINANCE_OPS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": "role_finance_analyst"
+    },
+    {
+      "userId": "np_u05",
+      "displayName": "顾晓禾",
+      "name": "顾晓禾",
+      "nameEn": "Xiaohe Gu",
+      "email": "xiaohe.gu@novapulse.demo",
+      "jobTitle": "行业运营专员（受限访客）",
+      "jobTitleEn": "Operations Specialist (Viewer)",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXG%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SW_MFG",
+      "deptIds": [
+        "DEPT_SW_MFG",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "l1DeptId": "DEPT_SOUTHWEST_IND",
+      "l1DeptName": "西南行业部",
+      "l2DeptId": "DEPT_SW_MFG",
+      "l2DeptName": "西南智造行业组",
+      "departmentPath": [
+        "星澜数智科技",
+        "西南行业部",
+        "西南智造行业组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u05",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u05",
+      "attributes": {
+        "email": "xiaohe.gu@novapulse.demo",
+        "jobTitle": "行业运营专员（受限访客）",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXG%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SW_MFG",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": "role_restricted_viewer"
+    },
+    {
+      "userId": "np_u06",
+      "displayName": "沈知行",
+      "name": "沈知行",
+      "nameEn": "Zhixing Shen",
+      "email": "zhixing.shen@novapulse.demo",
+      "jobTitle": "华东大客户经理",
+      "jobTitleEn": "East Key Account Manager",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZS%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_EAST_FINANCE",
+      "deptIds": [
+        "DEPT_EAST_FINANCE",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "l1DeptId": "DEPT_EAST_DELIVERY",
+      "l1DeptName": "华东交付部",
+      "l2DeptId": "DEPT_EAST_FINANCE",
+      "l2DeptName": "华东金融交付组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华东交付部",
+        "华东金融交付组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u06",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u06",
+      "attributes": {
+        "email": "zhixing.shen@novapulse.demo",
+        "jobTitle": "华东大客户经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZS%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_EAST_FINANCE",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u07",
+      "displayName": "许清扬",
+      "name": "许清扬",
+      "nameEn": "Qingyang Xu",
+      "email": "qingyang.xu@novapulse.demo",
+      "jobTitle": "华东制造交付经理",
+      "jobTitleEn": "East Mfg Delivery Lead",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EQX%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_EAST_MFG",
+      "deptIds": [
+        "DEPT_EAST_MFG",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "l1DeptId": "DEPT_EAST_DELIVERY",
+      "l1DeptName": "华东交付部",
+      "l2DeptId": "DEPT_EAST_MFG",
+      "l2DeptName": "华东制造交付组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华东交付部",
+        "华东制造交付组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u07",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u07",
+      "attributes": {
+        "email": "qingyang.xu@novapulse.demo",
+        "jobTitle": "华东制造交付经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EQX%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_EAST_MFG",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u08",
+      "displayName": "陆星河",
+      "name": "陆星河",
+      "nameEn": "Xinghe Lu",
+      "email": "xinghe.lu@novapulse.demo",
+      "jobTitle": "制造行业客户总监",
+      "jobTitleEn": "Manufacturing Account Director",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXL%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_EAST_MFG",
+      "deptIds": [
+        "DEPT_EAST_MFG",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_EAST_DELIVERY"
+      ],
+      "l1DeptId": "DEPT_EAST_DELIVERY",
+      "l1DeptName": "华东交付部",
+      "l2DeptId": "DEPT_EAST_MFG",
+      "l2DeptName": "华东制造交付组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华东交付部",
+        "华东制造交付组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u08",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u08",
+      "attributes": {
+        "email": "xinghe.lu@novapulse.demo",
+        "jobTitle": "制造行业客户总监",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXL%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_EAST_MFG",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_EAST_DELIVERY"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u09",
+      "displayName": "江晚晴",
+      "name": "江晚晴",
+      "nameEn": "Wanqing Jiang",
+      "email": "wanqing.jiang@novapulse.demo",
+      "jobTitle": "华南方案架构总监",
+      "jobTitleEn": "South Solutions Director",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWJ%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SOUTH_ENERGY",
+      "deptIds": [
+        "DEPT_SOUTH_ENERGY",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
+      "l1DeptName": "华南方案部",
+      "l2DeptId": "DEPT_SOUTH_ENERGY",
+      "l2DeptName": "华南能源方案组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华南方案部",
+        "华南能源方案组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u09",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u09",
+      "attributes": {
+        "email": "wanqing.jiang@novapulse.demo",
+        "jobTitle": "华南方案架构总监",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWJ%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SOUTH_ENERGY",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u10",
+      "displayName": "宋泊言",
+      "name": "宋泊言",
+      "nameEn": "Boyan Song",
+      "email": "boyan.song@novapulse.demo",
+      "jobTitle": "零售行业客户经理",
+      "jobTitleEn": "Retail Account Manager",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EBS%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SOUTH_RETAIL",
+      "deptIds": [
+        "DEPT_SOUTH_RETAIL",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
+      "l1DeptName": "华南方案部",
+      "l2DeptId": "DEPT_SOUTH_RETAIL",
+      "l2DeptName": "华南零售方案组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华南方案部",
+        "华南零售方案组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u10",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u10",
+      "attributes": {
+        "email": "boyan.song@novapulse.demo",
+        "jobTitle": "零售行业客户经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EBS%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SOUTH_RETAIL",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u11",
+      "displayName": "何沐辰",
+      "name": "何沐辰",
+      "nameEn": "Muchen He",
+      "email": "muchen.he@novapulse.demo",
+      "jobTitle": "零售交付项目经理",
+      "jobTitleEn": "Retail Project Manager",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMH%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SOUTH_RETAIL",
+      "deptIds": [
+        "DEPT_SOUTH_RETAIL",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTH_SOLUTIONS"
+      ],
+      "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
+      "l1DeptName": "华南方案部",
+      "l2DeptId": "DEPT_SOUTH_RETAIL",
+      "l2DeptName": "华南零售方案组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华南方案部",
+        "华南零售方案组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u11",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u11",
+      "attributes": {
+        "email": "muchen.he@novapulse.demo",
+        "jobTitle": "零售交付项目经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMH%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SOUTH_RETAIL",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTH_SOLUTIONS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u12",
+      "displayName": "唐砚书",
+      "name": "唐砚书",
+      "nameEn": "Yanshu Tang",
+      "email": "yanshu.tang@novapulse.demo",
+      "jobTitle": "华北政务业务总监",
+      "jobTitleEn": "North Public Sector Director",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYT%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_NORTH_DIGIGOV",
+      "deptIds": [
+        "DEPT_NORTH_DIGIGOV",
+        "DEPT_NORTH_GOV"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_NORTH_GOV"
+      ],
+      "l1DeptId": "DEPT_NORTH_GOV",
+      "l1DeptName": "华北政务部",
+      "l2DeptId": "DEPT_NORTH_DIGIGOV",
+      "l2DeptName": "华北智慧政务组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华北政务部",
+        "华北智慧政务组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u12",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u12",
+      "attributes": {
+        "email": "yanshu.tang@novapulse.demo",
+        "jobTitle": "华北政务业务总监",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYT%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_NORTH_DIGIGOV",
+          "DEPT_NORTH_GOV"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_NORTH_GOV"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u13",
+      "displayName": "韩思齐",
+      "name": "韩思齐",
+      "nameEn": "Siqi Han",
+      "email": "siqi.han@novapulse.demo",
+      "jobTitle": "政务交付项目经理",
+      "jobTitleEn": "Public Sector PM",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESH%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_NORTH_DIGIGOV",
+      "deptIds": [
+        "DEPT_NORTH_DIGIGOV",
+        "DEPT_NORTH_GOV"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_NORTH_GOV"
+      ],
+      "l1DeptId": "DEPT_NORTH_GOV",
+      "l1DeptName": "华北政务部",
+      "l2DeptId": "DEPT_NORTH_DIGIGOV",
+      "l2DeptName": "华北智慧政务组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华北政务部",
+        "华北智慧政务组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u13",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u13",
+      "attributes": {
+        "email": "siqi.han@novapulse.demo",
+        "jobTitle": "政务交付项目经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESH%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_NORTH_DIGIGOV",
+          "DEPT_NORTH_GOV"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_NORTH_GOV"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u14",
+      "displayName": "裴书瑶",
+      "name": "裴书瑶",
+      "nameEn": "Shuyao Pei",
+      "email": "shuyao.pei@novapulse.demo",
+      "jobTitle": "央企大客户经理",
+      "jobTitleEn": "Enterprise Account Manager",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESP%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_NORTH_SOE",
+      "deptIds": [
+        "DEPT_NORTH_SOE",
+        "DEPT_NORTH_GOV"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_NORTH_GOV"
+      ],
+      "l1DeptId": "DEPT_NORTH_GOV",
+      "l1DeptName": "华北政务部",
+      "l2DeptId": "DEPT_NORTH_SOE",
+      "l2DeptName": "华北央企服务组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华北政务部",
+        "华北央企服务组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u14",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u14",
+      "attributes": {
+        "email": "shuyao.pei@novapulse.demo",
+        "jobTitle": "央企大客户经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESP%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_NORTH_SOE",
+          "DEPT_NORTH_GOV"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_NORTH_GOV"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u15",
+      "displayName": "秦川柏",
+      "name": "秦川柏",
+      "nameEn": "Chuanbai Qin",
+      "email": "chuanbai.qin@novapulse.demo",
+      "jobTitle": "央企交付项目经理",
+      "jobTitleEn": "Enterprise Delivery PM",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECQ%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_NORTH_SOE",
+      "deptIds": [
+        "DEPT_NORTH_SOE",
+        "DEPT_NORTH_GOV"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_NORTH_GOV"
+      ],
+      "l1DeptId": "DEPT_NORTH_GOV",
+      "l1DeptName": "华北政务部",
+      "l2DeptId": "DEPT_NORTH_SOE",
+      "l2DeptName": "华北央企服务组",
+      "departmentPath": [
+        "星澜数智科技",
+        "华北政务部",
+        "华北央企服务组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u15",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u15",
+      "attributes": {
+        "email": "chuanbai.qin@novapulse.demo",
+        "jobTitle": "央企交付项目经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECQ%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_NORTH_SOE",
+          "DEPT_NORTH_GOV"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_NORTH_GOV"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u16",
+      "displayName": "梁语棠",
+      "name": "梁语棠",
+      "nameEn": "Yutang Liang",
+      "email": "yutang.liang@novapulse.demo",
+      "jobTitle": "西南行业客户总监",
+      "jobTitleEn": "SW Industry Account Director",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYL%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SW_MFG",
+      "deptIds": [
+        "DEPT_SW_MFG",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "l1DeptId": "DEPT_SOUTHWEST_IND",
+      "l1DeptName": "西南行业部",
+      "l2DeptId": "DEPT_SW_MFG",
+      "l2DeptName": "西南智造行业组",
+      "departmentPath": [
+        "星澜数智科技",
+        "西南行业部",
+        "西南智造行业组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u16",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u16",
+      "attributes": {
+        "email": "yutang.liang@novapulse.demo",
+        "jobTitle": "西南行业客户总监",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYL%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SW_MFG",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u17",
+      "displayName": "谢闻舟",
+      "name": "谢闻舟",
+      "nameEn": "Wenzhou Xie",
+      "email": "wenzhou.xie@novapulse.demo",
+      "jobTitle": "西南智造项目经理",
+      "jobTitleEn": "SW Smart Mfg PM",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWX%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SW_MFG",
+      "deptIds": [
+        "DEPT_SW_MFG",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "l1DeptId": "DEPT_SOUTHWEST_IND",
+      "l1DeptName": "西南行业部",
+      "l2DeptId": "DEPT_SW_MFG",
+      "l2DeptName": "西南智造行业组",
+      "departmentPath": [
+        "星澜数智科技",
+        "西南行业部",
+        "西南智造行业组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u17",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u17",
+      "attributes": {
+        "email": "wenzhou.xie@novapulse.demo",
+        "jobTitle": "西南智造项目经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWX%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SW_MFG",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u18",
+      "displayName": "温若汐",
+      "name": "温若汐",
+      "nameEn": "Ruoxi Wen",
+      "email": "ruoxi.wen@novapulse.demo",
+      "jobTitle": "医疗行业客户经理",
+      "jobTitleEn": "Healthcare Account Manager",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ERW%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SW_HEALTH",
+      "deptIds": [
+        "DEPT_SW_HEALTH",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "l1DeptId": "DEPT_SOUTHWEST_IND",
+      "l1DeptName": "西南行业部",
+      "l2DeptId": "DEPT_SW_HEALTH",
+      "l2DeptName": "西南医疗行业组",
+      "departmentPath": [
+        "星澜数智科技",
+        "西南行业部",
+        "西南医疗行业组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u18",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u18",
+      "attributes": {
+        "email": "ruoxi.wen@novapulse.demo",
+        "jobTitle": "医疗行业客户经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ERW%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SW_HEALTH",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u19",
+      "displayName": "孟长青",
+      "name": "孟长青",
+      "nameEn": "Changqing Meng",
+      "email": "changqing.meng@novapulse.demo",
+      "jobTitle": "医疗交付项目经理",
+      "jobTitleEn": "Healthcare Delivery PM",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECM%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_SW_HEALTH",
+      "deptIds": [
+        "DEPT_SW_HEALTH",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_SOUTHWEST_IND"
+      ],
+      "l1DeptId": "DEPT_SOUTHWEST_IND",
+      "l1DeptName": "西南行业部",
+      "l2DeptId": "DEPT_SW_HEALTH",
+      "l2DeptName": "西南医疗行业组",
+      "departmentPath": [
+        "星澜数智科技",
+        "西南行业部",
+        "西南医疗行业组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u19",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u19",
+      "attributes": {
+        "email": "changqing.meng@novapulse.demo",
+        "jobTitle": "医疗交付项目经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECM%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_SW_HEALTH",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_SOUTHWEST_IND"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u20",
+      "displayName": "叶云深",
+      "name": "叶云深",
+      "nameEn": "Yunshen Ye",
+      "email": "yunshen.ye@novapulse.demo",
+      "jobTitle": "平台架构首席工程师",
+      "jobTitleEn": "Principal Platform Architect",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYY%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_RD_PLATFORM",
+      "deptIds": [
+        "DEPT_RD_PLATFORM",
+        "DEPT_PRODUCT_RD"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_PRODUCT_RD"
+      ],
+      "l1DeptId": "DEPT_PRODUCT_RD",
+      "l1DeptName": "产品研发部",
+      "l2DeptId": "DEPT_RD_PLATFORM",
+      "l2DeptName": "核心平台研发组",
+      "departmentPath": [
+        "星澜数智科技",
+        "产品研发部",
+        "核心平台研发组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u20",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u20",
+      "attributes": {
+        "email": "yunshen.ye@novapulse.demo",
+        "jobTitle": "平台架构首席工程师",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYY%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_RD_PLATFORM",
+          "DEPT_PRODUCT_RD"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_PRODUCT_RD"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u21",
+      "displayName": "程景澄",
+      "name": "程景澄",
+      "nameEn": "Jingcheng Cheng",
+      "email": "jingcheng.cheng@novapulse.demo",
+      "jobTitle": "数据智能研发经理",
+      "jobTitleEn": "Data Intelligence R&D Lead",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_RD_DATA",
+      "deptIds": [
+        "DEPT_RD_DATA",
+        "DEPT_PRODUCT_RD"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_PRODUCT_RD"
+      ],
+      "l1DeptId": "DEPT_PRODUCT_RD",
+      "l1DeptName": "产品研发部",
+      "l2DeptId": "DEPT_RD_DATA",
+      "l2DeptName": "数据智能研发组",
+      "departmentPath": [
+        "星澜数智科技",
+        "产品研发部",
+        "数据智能研发组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u21",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u21",
+      "attributes": {
+        "email": "jingcheng.cheng@novapulse.demo",
+        "jobTitle": "数据智能研发经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_RD_DATA",
+          "DEPT_PRODUCT_RD"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_PRODUCT_RD"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u22",
+      "displayName": "方知微",
+      "name": "方知微",
+      "nameEn": "Zhiwei Fang",
+      "email": "zhiwei.fang@novapulse.demo",
+      "jobTitle": "资深预算评审专员",
+      "jobTitleEn": "Budget Review Specialist",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZF%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_FIN_FPNA",
+      "deptIds": [
+        "DEPT_FIN_FPNA",
+        "DEPT_FINANCE_OPS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_FINANCE_OPS"
+      ],
+      "l1DeptId": "DEPT_FINANCE_OPS",
+      "l1DeptName": "经营财务部",
+      "l2DeptId": "DEPT_FIN_FPNA",
+      "l2DeptName": "财经运营分析组",
+      "departmentPath": [
+        "星澜数智科技",
+        "经营财务部",
+        "财经运营分析组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u22",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u22",
+      "attributes": {
+        "email": "zhiwei.fang@novapulse.demo",
+        "jobTitle": "资深预算评审专员",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZF%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_FIN_FPNA",
+          "DEPT_FINANCE_OPS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_FINANCE_OPS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u23",
+      "displayName": "傅嘉禾",
+      "name": "傅嘉禾",
+      "nameEn": "Jiahe Fu",
+      "email": "jiahe.fu@novapulse.demo",
+      "jobTitle": "商业合规经理",
+      "jobTitleEn": "Commercial Compliance Manager",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJF%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_FIN_COMPLIANCE",
+      "deptIds": [
+        "DEPT_FIN_COMPLIANCE",
+        "DEPT_FINANCE_OPS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_FINANCE_OPS"
+      ],
+      "l1DeptId": "DEPT_FINANCE_OPS",
+      "l1DeptName": "经营财务部",
+      "l2DeptId": "DEPT_FIN_COMPLIANCE",
+      "l2DeptName": "商业合规核算组",
+      "departmentPath": [
+        "星澜数智科技",
+        "经营财务部",
+        "商业合规核算组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u23",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u23",
+      "attributes": {
+        "email": "jiahe.fu@novapulse.demo",
+        "jobTitle": "商业合规经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJF%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_FIN_COMPLIANCE",
+          "DEPT_FINANCE_OPS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_FINANCE_OPS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    },
+    {
+      "userId": "np_u24",
+      "displayName": "杜临风",
+      "name": "杜临风",
+      "nameEn": "Linfeng Du",
+      "email": "linfeng.du@novapulse.demo",
+      "jobTitle": "财务核算项目经理",
+      "jobTitleEn": "Finance Operations PM",
+      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ELD%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "primaryDeptId": "DEPT_FIN_COMPLIANCE",
+      "deptIds": [
+        "DEPT_FIN_COMPLIANCE",
+        "DEPT_FINANCE_OPS"
+      ],
+      "ancestorDeptIds": [
+        "DEPT_ROOT",
+        "DEPT_FINANCE_OPS"
+      ],
+      "l1DeptId": "DEPT_FINANCE_OPS",
+      "l1DeptName": "经营财务部",
+      "l2DeptId": "DEPT_FIN_COMPLIANCE",
+      "l2DeptName": "商业合规核算组",
+      "departmentPath": [
+        "星澜数智科技",
+        "经营财务部",
+        "商业合规核算组"
+      ],
+      "status": "active",
+      "roles": [
+        "platform_user"
+      ],
+      "permVersion": 1,
+      "isDemoData": true,
+      "lastEventTs": 1765965600000,
+      "lastEventId": "evt_np_np_u24",
+      "externalProvider": "mock",
+      "externalSubjectId": "np_acct_np_u24",
+      "attributes": {
+        "email": "linfeng.du@novapulse.demo",
+        "jobTitle": "财务核算项目经理",
+        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ELD%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "deptIds": [
+          "DEPT_FIN_COMPLIANCE",
+          "DEPT_FINANCE_OPS"
+        ],
+        "ancestorDeptIds": [
+          "DEPT_ROOT",
+          "DEPT_FINANCE_OPS"
+        ],
+        "roles": [
+          "platform_user"
+        ],
+        "permVersion": 1,
+        "isDemoData": true
+      },
+      "personaRole": null
+    }
+  ]
+}

@@ -1,0 +1,277 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.builtInBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 160ms var(--ease-standard),
+    color 160ms var(--ease-standard),
+    opacity 160ms var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .builtInBtn:hover:not([data-active='true']) {
+    background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.builtInBtn:active {
+  color: var(--foreground);
+}
+
+.builtInBtn[data-active='true'] {
+  background: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+.builtInBtn:focus-visible {
+  outline: 2px solid var(--ring, var(--accent-strong));
+  outline-offset: -2px;
+}
+
+.customPill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+  transition:
+    background-color 160ms var(--ease-standard),
+    color 160ms var(--ease-standard),
+    opacity 160ms var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .customPill:hover:not([data-active='true']) {
+    background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.customPill[data-active='true'] {
+  background: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+.customPill[data-dragging='true'] {
+  opacity: 0.45;
+}
+
+.customPill[data-drop-target='true'] {
+  box-shadow: -2px 0 0 0 var(--accent-strong);
+}
+
+.dragHandle {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  color: var(--text-muted);
+  cursor: grab;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 160ms var(--ease-standard),
+    color 160ms var(--ease-standard);
+}
+
+.dragHandle:active {
+  cursor: grabbing;
+}
+
+.customSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms var(--ease-standard);
+}
+
+.customPill[data-has-drag='true'] .customSelect {
+  padding-left: 22px;
+}
+
+.customPill[data-has-delete='true'] .customSelect {
+  padding-right: 24px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .customSelect:hover {
+    color: var(--foreground);
+  }
+}
+
+.customPill[data-active='true'] .customSelect {
+  color: var(--foreground);
+}
+
+.customSelect:focus-visible {
+  outline: 2px solid var(--ring, var(--accent-strong));
+  outline-offset: -2px;
+}
+
+.dirtyIndicator {
+  color: var(--accent-strong);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.deleteBtn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 160ms var(--ease-standard),
+    background-color 160ms var(--ease-standard),
+    color 160ms var(--ease-standard);
+}
+
+.customPill:hover .dragHandle,
+.customPill:focus-within .dragHandle,
+.customPill[data-dragging='true'] .dragHandle {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.customPill:hover .deleteBtn,
+.customPill:focus-within .deleteBtn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .deleteBtn:hover {
+    background: color-mix(in oklab, var(--danger) 12%, transparent);
+    color: var(--danger);
+  }
+}
+
+.deleteBtn:focus-visible {
+  outline: 2px solid var(--ring, var(--accent-strong));
+  outline-offset: 1px;
+}
+
+:global(:root[data-theme="dark"]) .builtInBtn[data-active='true'],
+:global(:root[data-theme="dark"]) .customPill[data-active='true'] {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global(:root[data-theme="dark"]) .builtInBtn:hover:not([data-active='true']),
+  :global(:root[data-theme="dark"]) .customPill:hover:not([data-active='true']) {
+    background: color-mix(in oklab, var(--foreground) 6%, transparent);
+    color: var(--foreground);
+  }
+}
+
+:global(:root[data-contrast="high"]) .builtInBtn[data-active='true'],
+:global(:root[data-contrast="high"]) .customPill[data-active='true'] {
+  background: color-mix(in oklab, var(--foreground) 13%, transparent);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global(:root[data-contrast="high"]) .builtInBtn:hover:not([data-active='true']),
+  :global(:root[data-contrast="high"]) .customPill:hover:not([data-active='true']) {
+    background: color-mix(in oklab, var(--foreground) 7%, transparent);
+    color: var(--foreground);
+  }
+}
+
+:global(:root[data-reduce-motion="true"]) .builtInBtn,
+:global(:root[data-reduce-motion="true"]) .customPill,
+:global(:root[data-reduce-motion="true"]) .customSelect,
+:global(:root[data-reduce-motion="true"]) .dragHandle,
+:global(:root[data-reduce-motion="true"]) .deleteBtn {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .builtInBtn,
+  .customPill,
+  .customSelect,
+  .dragHandle,
+  .deleteBtn {
+    transition: none;
+  }
+}

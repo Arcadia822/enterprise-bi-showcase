@@ -1,0 +1,161 @@
+.inlineLink {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+  text-decoration: none;
+  border-radius: 3px;
+  vertical-align: middle;
+  transition: color var(--duration-fast, 120ms) ease;
+}
+
+.inlinePlain {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.blockLink {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+  text-decoration: none;
+  border-radius: 6px;
+  transition:
+    color var(--duration-fast, 120ms) ease,
+    background-color var(--duration-fast, 120ms) ease;
+}
+
+.blockPlain {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.unstyledLink {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  border-radius: 3px;
+  transition: color var(--duration-fast, 120ms) ease;
+}
+
+.unstyledPlain {
+  min-width: 0;
+}
+
+.inlinePlain[data-entity-relation-state],
+.blockPlain[data-entity-relation-state],
+.unstyledPlain[data-entity-relation-state] {
+  cursor: default;
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .inlinePlain[data-entity-relation-state]:hover,
+  .blockPlain[data-entity-relation-state]:hover,
+  .unstyledPlain[data-entity-relation-state]:hover {
+    background: transparent;
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.content {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.contentTruncate {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trailing {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.inlineLink:focus-visible,
+.blockLink:focus-visible,
+.unstyledLink:focus-visible {
+  outline: 2px solid var(--accent-strong, var(--foreground));
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .inlineLink:hover {
+    color: color-mix(in oklab, var(--tone-sky, #0284c7) 78%, var(--foreground));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .unstyledLink:hover {
+    color: color-mix(in oklab, var(--tone-sky, #0284c7) 78%, var(--foreground));
+  }
+}
+
+:global(:root[data-contrast="high"]) .inlineLink:focus-visible,
+:global(:root[data-contrast="high"]) .blockLink:focus-visible,
+:global(:root[data-contrast="high"]) .unstyledLink:focus-visible {
+  outline-width: 2px;
+}
+
+:global(:root[data-reduce-motion="true"]) .inlineLink,
+:global(:root[data-reduce-motion="true"]) .blockLink,
+:global(:root[data-reduce-motion="true"]) .unstyledLink {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inlineLink,
+  .blockLink,
+  .unstyledLink {
+    transition: none;
+  }
+}

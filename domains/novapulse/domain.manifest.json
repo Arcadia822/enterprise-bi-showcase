@@ -1,0 +1,79 @@
+{
+  "domainId": "novapulse",
+  "status": "calibrated",
+  "displayName": {
+    "zh": "星澜经营驾驶舱 · NovaPulse BI",
+    "en": "NovaPulse BI"
+  },
+  "defaultRoute": "overview-today",
+  "slices": [
+    "monthly_cube",
+    "current_month_daily",
+    "project_board",
+    "calendar_milestones",
+    "latest_day_detail",
+    "entity_drilldown",
+    "budget_reviews",
+    "projects",
+    "collections",
+    "expenses",
+    "account_managers",
+    "dept_monthly_summary",
+    "daily_cashflow_summary"
+  ],
+  "warmup": {
+    "schemaVersion": 1,
+    "defaultConcurrency": 4,
+    "defaultRetryAttempts": 2,
+    "tiers": [
+      {
+        "slice": "monthly_cube",
+        "tier": 1,
+        "priority": 1,
+        "artifact": "ads/monthly_cube.parquet",
+        "edgeCacheable": true,
+        "formats": ["parquet"]
+      },
+      {
+        "slice": "project_board",
+        "tier": 1,
+        "priority": 2,
+        "artifact": "ads/project_board.parquet",
+        "edgeCacheable": true,
+        "formats": ["parquet"]
+      },
+      {
+        "slice": "calendar_milestones",
+        "tier": 2,
+        "priority": 1,
+        "artifact": "ads/calendar_milestones.parquet",
+        "edgeCacheable": true,
+        "formats": ["parquet"]
+      },
+      {
+        "slice": "current_month_daily",
+        "tier": 2,
+        "priority": 2,
+        "artifact": "ads/current_month_daily.parquet",
+        "edgeCacheable": false,
+        "formats": ["parquet"]
+      },
+      {
+        "slice": "latest_day_detail",
+        "tier": 3,
+        "priority": 1,
+        "artifact": "dwd/active_rows.parquet",
+        "edgeCacheable": false,
+        "formats": ["parquet"]
+      },
+      {
+        "slice": "entity_drilldown",
+        "tier": 3,
+        "priority": 2,
+        "artifact": "dwd/active_rows.parquet",
+        "edgeCacheable": false,
+        "formats": ["parquet"]
+      }
+    ]
+  }
+}
