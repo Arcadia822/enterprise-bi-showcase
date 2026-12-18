@@ -323,20 +323,10 @@ export function resolveVendorChunk(id: string): string | undefined {
     return 'analytics-core';
   }
 
-  if (
-    /\/domains\/[^/]+\/web\/components\/workbench\/(?:SettingsModal|DrilldownModal|AiAssistantPanel)\.tsx$/.test(
-      normalizedId,
-    ) ||
-    /\/packages\/bi-shell\/src\/components\/(?:SettingsModal|AgentAccessDialog)\.tsx$/.test(
-      normalizedId,
-    ) ||
-    /\/packages\/ui-kit\/src\/arc\/(?:blocks\/ai-chat|ai-mascot|command-palette|drilldown-modal|sortable-data-table)\//.test(
-      normalizedId,
-    )
-  ) {
-    return 'workbench-overlays';
-  }
-
+  // Keep lazy workbench overlays (AiAssistantPanel, DrilldownModal, SettingsModal,
+  // CommandPalette, ai-chat) unpinned from manualChunks so Rollup splits them into
+  // true on-demand async chunks instead of hoisting shared entry code into an
+  // eagerly modulepreloaded chunk.
   return undefined;
 }
 

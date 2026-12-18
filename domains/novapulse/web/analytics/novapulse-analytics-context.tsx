@@ -80,6 +80,18 @@ import {
   type NovaPulseDrilldownViewName,
   type NovaPulsePivotGroupByColumn,
 } from './novapulse-schemas.ts';
+import {
+  buildAuthorizedBootstrapDataset,
+  loadShowcaseBootstrap,
+} from '../showcase/bootstrap-loader.ts';
+import {
+  SHOWCASE_ANCHOR_DATE,
+  computeShowcaseDeltaDays,
+  computeShowcaseDeltaMonths,
+  shiftLakehouseRowDates,
+  shiftLakehouseRows,
+  unshiftSearchDslDates,
+} from '../showcase/date-shift.ts';
 
 export type NovaPulseAnalyticsStatus =
   | 'idle'
@@ -1149,7 +1161,14 @@ async function readSliceRows<TRow>(
     signal,
     queryKey: `novapulse-scan-${viewName}`,
   });
-  return [...res.rows];
+  const deltaDays = computeShowcaseDeltaDays(SHOWCASE_ANCHOR_DATE);
+  const deltaMonths = computeShowcaseDeltaMonths(SHOWCASE_ANCHOR_DATE);
+  return shiftLakehouseRows(
+    res.rows as readonly (TRow & object)[],
+    deltaDays,
+    deltaMonths,
+    SHOWCASE_ANCHOR_DATE,
+  ) as TRow[];
 }
 
 function filterRowsByPredicate<TRow extends object>(
@@ -1791,17 +1810,13 @@ export function NovaPulseAnalyticsProvider({
       };
     }
 
-    // Defer DuckDB-WASM & SliceCache instantiation completely on non-analytics routes
-    // (/permissions, /login, /device, /status) until the user visits an analytics route!
+    // Defer DuckDB-WASM & SliceCache instantiation completely until after instant JSON
+    // bootstrap first paint (and never on non-analytics routes like /permissions, /login).
     let engine: DuckDbWorkerEngine | null = null;
     let cache: SliceCacheStore | null = null;
     let loader: WaveSliceLoader | null = null;
-    if (shouldBootAnalytics) {
-      engine = engineFactory ? engineFactory() : new DuckDbWorkerEngine();
-      cache = cacheFactory ? cacheFactory() : createTieredSliceCache();
-      engineRef.current = engine;
-      cacheRef.current = cache;
-    }
+    let bgIdleHandle: number | null = null;
+    let bgTimerHandle: ReturnType<typeof setTimeout> | null = null;
     const authzSessionKey = `${userId}|${rolesKey}|${permHashKey}|${reloadSeq}`;
 
     const applyProgress = (progress: SliceLoaderProgress) => {
@@ -1822,9 +1837,11 @@ export function NovaPulseAnalyticsProvider({
         status:
           prev.status === 'purged'
             ? 'purged'
-            : mappedStatus === 'idle'
+            : prev.datasetReady
               ? prev.status
-              : mappedStatus,
+              : mappedStatus === 'idle'
+                ? prev.status
+                : mappedStatus,
         cacheTier: progress.cacheTier ?? prev.cacheTier,
         dataVersion: progress.dataVersion ?? prev.dataVersion,
         wave1Ready:
@@ -1840,15 +1857,26 @@ export function NovaPulseAnalyticsProvider({
       }));
     };
 
-    if (shouldBootAnalytics && engine && cache) {
-      loader = new WaveSliceLoader({
-        engine,
-        cache,
-        fetchImpl: rt.fetchProtected,
-        onProgress: applyProgress,
-      });
-      loaderRef.current = loader;
-    }
+    const ensureDuckDbRuntime = () => {
+      if (!engine) {
+        engine = engineFactory ? engineFactory() : new DuckDbWorkerEngine();
+        engineRef.current = engine;
+      }
+      if (!cache) {
+        cache = cacheFactory ? cacheFactory() : createTieredSliceCache();
+        cacheRef.current = cache;
+      }
+      if (!loader) {
+        loader = new WaveSliceLoader({
+          engine,
+          cache,
+          fetchImpl: rt.fetchProtected!,
+          onProgress: applyProgress,
+        });
+        loaderRef.current = loader;
+      }
+      return { engine, cache, loader };
+    };
 
     const boot = async () => {
       let permissionsSucceeded = false;
@@ -2015,7 +2043,7 @@ export function NovaPulseAnalyticsProvider({
           }));
         }
 
-        if (!shouldBootAnalytics || !engine || !cache || !loader) {
+        if (!shouldBootAnalytics) {
           updateState((prev) => ({
             ...prev,
             status: prev.status === 'purged' ? 'purged' : 'idle',
@@ -2057,51 +2085,150 @@ export function NovaPulseAnalyticsProvider({
         };
 
         const defaultTaxPromise = fetchTaxonomy('/api/datasets/taxonomy');
-        const wave1Progress = await loader.loadManifestAndWaves({
-          manifestUrl: '/api/datasets/manifest?format=parquet',
-          signal: controller.signal,
-          loadWave2InBackground: true,
-          prioritySliceNames: prioritySlices,
-          wave2DelayStrategy: 'idle',
-        });
+        const bootstrapPromise = loadShowcaseBootstrap(rt.fetchProtected!, controller.signal);
 
-        if (
-          typeof wave1Progress.manifest?.policyRevision === 'number' &&
-          wave1Progress.manifest.permHash
-        ) {
-          loadedPolicyRevisionRef.current = Math.max(
-            loadedPolicyRevisionRef.current ?? 0,
-            wave1Progress.manifest.policyRevision,
-          );
-          rt.syncPolicyRevision?.(
-            wave1Progress.manifest.permHash,
-            wave1Progress.manifest.policyRevision,
-          );
-        }
-
-        if (epoch !== bootEpochRef.current) {
-          return;
-        }
-        if (controller.signal.aborted) {
-          updateState((prev) => ({
-            ...prev,
-            status: prev.status === 'purged' ? 'purged' : 'error',
-            dataLoading: false,
-            dataError: 'Session aborted',
-            errorMessage: 'Session aborted',
-          }));
-          return;
-        }
-
-        const manifestTaxUrl = wave1Progress.manifest?.taxonomyUrl ?? '/api/datasets/taxonomy';
-        const taxonomy: DatasetTaxonomyManifest | null =
-          manifestTaxUrl === '/api/datasets/taxonomy'
-            ? await defaultTaxPromise
-            : await fetchTaxonomy(manifestTaxUrl);
-
+        // Instant Wave-0 JSON Bootstrap Hydration (<200ms first paint, 100% V3-permission enforced)
+        const [bootstrapData, initialTaxonomy] = await Promise.all([
+          bootstrapPromise,
+          defaultTaxPromise,
+        ]);
         if (epoch !== bootEpochRef.current || controller.signal.aborted) {
           return;
         }
+
+        const hydrateViaDuckDb = async (silentBackground: boolean) => {
+          const runtimeInst = ensureDuckDbRuntime();
+          const activeEngine = runtimeInst.engine;
+          const activeCache = runtimeInst.cache;
+          const activeLoader = runtimeInst.loader;
+
+          const wave1Progress = await activeLoader.loadManifestAndWaves({
+            manifestUrl: '/api/datasets/manifest?format=parquet',
+            signal: controller.signal,
+            loadWave2InBackground: true,
+            prioritySliceNames: prioritySlices,
+            wave2DelayStrategy: 'idle',
+          });
+
+          if (
+            typeof wave1Progress.manifest?.policyRevision === 'number' &&
+            wave1Progress.manifest.permHash
+          ) {
+            loadedPolicyRevisionRef.current = Math.max(
+              loadedPolicyRevisionRef.current ?? 0,
+              wave1Progress.manifest.policyRevision,
+            );
+            rt.syncPolicyRevision?.(
+              wave1Progress.manifest.permHash,
+              wave1Progress.manifest.policyRevision,
+            );
+          }
+
+          if (epoch !== bootEpochRef.current || controller.signal.aborted) {
+            return;
+          }
+
+          const manifestTaxUrl = wave1Progress.manifest?.taxonomyUrl ?? '/api/datasets/taxonomy';
+          const taxonomy: DatasetTaxonomyManifest | null =
+            manifestTaxUrl === '/api/datasets/taxonomy'
+              ? initialTaxonomy
+              : await fetchTaxonomy(manifestTaxUrl);
+
+          if (epoch !== bootEpochRef.current || controller.signal.aborted) {
+            return;
+          }
+
+          if (silentBackground) {
+            await activeLoader.waitForWave2();
+            if (epoch !== bootEpochRef.current || controller.signal.aborted) {
+              return;
+            }
+            const bgProgress = activeLoader.getProgress();
+            updateState((prev) => ({
+              ...prev,
+              cacheTier: bgProgress.cacheTier ?? activeCache.activeTier(),
+              loadedSlices: bgProgress.loadedSlices,
+              cacheHits: bgProgress.cacheHits,
+              cacheMisses: bgProgress.cacheMisses,
+            }));
+            return;
+          }
+
+          engine = activeEngine;
+          cache = activeCache;
+          loader = activeLoader;
+          return { wave1Progress, taxonomy };
+        };
+
+        if (bootstrapData) {
+          const { dataset: instantDataset } = buildAuthorizedBootstrapDataset({
+            bootstrap: bootstrapData,
+            effectivePermissions: parsedEffective,
+            taxonomy: initialTaxonomy,
+          });
+          const resolvedDeptKeysWithTaxonomy = mapDeptLabelsToKeys(
+            parsedAuthz.allowedDetailDepts,
+            parsedAuthz.detailScope,
+            initialTaxonomy,
+          );
+          const instantOverview: NovaPulseLiveOverviewSummary = {
+            totalInflow: instantDataset.meta.reconciliation.channelYtdCollectionCny,
+            totalOutflow: instantDataset.meta.reconciliation.channelYtdSpendCny,
+            netCashflow: instantDataset.meta.reconciliation.channelYtdNetCashflowCny,
+            rowCount: instantDataset.departments.reduce((s, d) => s + d.monthly.length, 0),
+          };
+          const instantDeptRows: NovaPulseLiveDeptSummaryRow[] = instantDataset.departments.map(
+            (d) => ({
+              attribution_dept: d.nameZh,
+              total_inflow: d.ytdCollectionCny,
+              total_outflow: d.ytdSpendCny,
+              net_cashflow: d.ytdNetCashflowCny,
+              month_count: d.monthly.length,
+            }),
+          );
+
+          updateState((prev) => ({
+            ...prev,
+            status: prev.status === 'purged' ? 'purged' : 'ready',
+            cacheTier: 'memory',
+            dataVersion: bootstrapData.dataVersion,
+            wave1Ready: true,
+            wave2Ready: true,
+            dataset: instantDataset,
+            taxonomy: initialTaxonomy,
+            datasetReady: true,
+            dataLoading: false,
+            dataError: null,
+            allowedDetailDeptKeys: resolvedDeptKeysWithTaxonomy,
+            errorMessage: null,
+            liveOverview: instantOverview,
+            liveDeptRows: instantDeptRows,
+            wave1RowCounts: {
+              monthly_cube: instantOverview.rowCount,
+              project_board: instantDataset.projects.length,
+            },
+          }));
+
+          // Lazily warm up DuckDB-WASM & Parquet slices in the background after first paint!
+          if (hasWorkerRuntime) {
+            const triggerBgWarmup = () => {
+              if (epoch !== bootEpochRef.current || controller.signal.aborted) return;
+              void hydrateViaDuckDb(true).catch(() => undefined);
+            };
+            if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+              bgIdleHandle = window.requestIdleCallback(triggerBgWarmup, { timeout: 2500 });
+            } else {
+              bgTimerHandle = setTimeout(triggerBgWarmup, 1500);
+            }
+          }
+          return;
+        }
+
+        const fallbackBoot = await hydrateViaDuckDb(false);
+        if (!fallbackBoot || !engine || !cache || !loader) {
+          return;
+        }
+        const { wave1Progress, taxonomy } = fallbackBoot;
 
         const resolvedDeptKeysWithTaxonomy = mapDeptLabelsToKeys(
           parsedAuthz.allowedDetailDepts,
@@ -2434,7 +2561,7 @@ export function NovaPulseAnalyticsProvider({
         updateState((prev) => ({
           ...prev,
           status: mapWavePhaseToStatus(latestProgress.phase),
-          cacheTier: latestProgress.cacheTier ?? cache.activeTier(),
+          cacheTier: latestProgress.cacheTier ?? cache?.activeTier() ?? 'memory',
           dataVersion: latestProgress.dataVersion,
           wave1Ready: true,
           wave2Ready:
@@ -2773,6 +2900,12 @@ export function NovaPulseAnalyticsProvider({
     void boot();
 
     return () => {
+      if (bgIdleHandle !== null && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(bgIdleHandle);
+      }
+      if (bgTimerHandle !== null) {
+        clearTimeout(bgTimerHandle);
+      }
       removeSessionListener?.();
       controller.abort(new Error('NovaPulseAnalyticsProvider unmounted'));
       if (bootEpochRef.current === epoch) {
@@ -2923,10 +3056,64 @@ export function NovaPulseAnalyticsProvider({
       const engine = engineRef.current;
       const loader = loaderRef.current;
       if (!engine || !loader || engine.isTerminated()) {
-        throw new AnalyticsEngineError(
-          'ENGINE_TERMINATED',
-          'DuckDB analytics engine is not active',
-        );
+        // Serve instantaneously from V3-filtered in-memory bootstrap dataset while DuckDB warms up
+        const t0 = performance.now();
+        const searchNeedle = options.searchRaw.trim().toLowerCase();
+        const limit = Math.min(Math.max(1, options.limit ?? 200), 1000);
+        const rows: NovaPulseLiveLedgerRow[] = [];
+        for (const rec of currentState.dataset.records) {
+          if (rec.direction === 'in_transit') continue;
+          const dir = rec.direction === 'inflow' ? 'INFLOW' : 'OUTFLOW';
+          if (options.direction && dir !== options.direction) continue;
+          if (!options.includePeriodExpense && rec.isPeriodExpense) continue;
+          if (options.dept && rec.attributionDept !== options.dept && rec.departmentKey !== options.dept) continue;
+          if (options.contractNo && rec.contractNo !== options.contractNo) continue;
+          if (searchNeedle) {
+            const hay = `${rec.id} ${rec.projectName} ${rec.counterparty} ${rec.contractNo ?? ''} ${rec.attributionDept ?? ''} ${rec.subCategory} ${rec.owner}`.toLowerCase();
+            if (!hay.includes(searchNeedle)) continue;
+          }
+          if (!isRecordAllowedByDataSource(rec, currentState.effectivePermissions)) continue;
+          rows.push({
+            source_id: rec.id,
+            direction: dir,
+            cashflow_item: rec.rawCashflowItem || rec.subCategory,
+            outflow_bucket: rec.outflowBucket ?? null,
+            biz_date: rec.date,
+            biz_month: rec.month,
+            raw_dept: rec.rawDept ?? rec.attributionDept ?? rec.departmentKey,
+            attribution_dept: rec.attributionDept ?? rec.departmentKey,
+            is_period_expense: rec.isPeriodExpense,
+            period_rule: rec.periodRuleRaw ?? 'NONE',
+            amount: rec.amountCny,
+            signed_amount: dir === 'OUTFLOW' ? -rec.amountCny : rec.amountCny,
+            contract_no: rec.contractNo,
+            is_demo_data: rec.dataOrigin === 'simulated',
+            l1_dept_id: rec.l1DeptId ?? null,
+            l2_dept_id: rec.l2DeptId ?? null,
+            l2_dept_name: rec.l2DeptName ?? null,
+            region: rec.region ?? null,
+            region_key: rec.regionKey ?? null,
+            user_id: rec.userId ?? null,
+          });
+          if (rows.length >= limit) break;
+        }
+        let inflowCny = 0;
+        let outflowCny = 0;
+        for (const row of rows) {
+          if (row.direction === 'INFLOW') inflowCny += row.amount;
+          else outflowCny += row.amount;
+        }
+        const latencyMs = Math.max(0.1, Math.round((performance.now() - t0) * 10) / 10);
+        return {
+          allowed: true,
+          scopeMode: currentState.detailScope,
+          rows,
+          rowCount: rows.length,
+          inflowCny,
+          outflowCny,
+          netCny: inflowCny - outflowCny,
+          latencyMs,
+        };
       }
 
       let sliceReady = false;
@@ -2972,8 +3159,17 @@ export function NovaPulseAnalyticsProvider({
         currentState.effectivePermissions,
       );
 
+      const deltaDaysForSearch = computeShowcaseDeltaDays(SHOWCASE_ANCHOR_DATE);
+      const deltaMonthsForSearch = computeShowcaseDeltaMonths(SHOWCASE_ANCHOR_DATE);
+      const unshiftedSearchRaw = unshiftSearchDslDates(
+        options.searchRaw,
+        deltaDaysForSearch,
+        SHOWCASE_ANCHOR_DATE,
+        deltaMonthsForSearch,
+      );
+
       const compiled = buildNovaPulseDrilldownQuery({
-        searchRaw: options.searchRaw,
+        searchRaw: unshiftedSearchRaw,
         direction: options.direction,
         dept: options.dept,
         contractNo: options.contractNo,
@@ -3022,7 +3218,10 @@ export function NovaPulseAnalyticsProvider({
         const trimmed = val.trim();
         return trimmed.length > 0 ? trimmed : undefined;
       };
-      const normalizedRows: NovaPulseLiveLedgerRow[] = result.rows.map((r) => {
+      const deltaDays = computeShowcaseDeltaDays(SHOWCASE_ANCHOR_DATE);
+      const deltaMonths = computeShowcaseDeltaMonths(SHOWCASE_ANCHOR_DATE);
+      const normalizedRows: NovaPulseLiveLedgerRow[] = result.rows.map((rawRow) => {
+        const r = shiftLakehouseRowDates(rawRow, deltaDays, deltaMonths, SHOWCASE_ANCHOR_DATE);
         const amount = Number(r.amount ?? 0);
         const dir = String(r.direction ?? '').trim() || defaultDirection;
         return {
@@ -3124,10 +3323,62 @@ export function NovaPulseAnalyticsProvider({
       const engine = engineRef.current;
       const loader = loaderRef.current;
       if (!engine || !loader || engine.isTerminated()) {
-        throw new AnalyticsEngineError(
-          'ENGINE_TERMINATED',
-          'DuckDB analytics engine is not active',
-        );
+        // Serve instantaneously from V3-filtered in-memory dataset while DuckDB warms up
+        const t0 = performance.now();
+        const groupByDept = options.groupBy.includes('attribution_dept');
+        const groupByMonth = options.groupBy.includes('biz_month');
+        const accMap = new Map<string, {
+          attribution_dept?: string;
+          biz_month?: string;
+          total_inflow: number;
+          exp_labor: number;
+          exp_reimb: number;
+          exp_proc: number;
+          exp_outsource: number;
+          exp_tax_amort: number;
+          total_outflow: number;
+          net_cashflow: number;
+          row_count: number;
+        }>();
+        for (const dept of stateRef.current.dataset.departments) {
+          if (options.dept && dept.nameZh !== options.dept && dept.departmentKey !== options.dept) {
+            continue;
+          }
+          for (const m of dept.monthly) {
+            const key = `${groupByDept ? dept.nameZh : '*'}|${groupByMonth ? m.month : '*'}`;
+            const slot = accMap.get(key) ?? {
+              ...(groupByDept ? { attribution_dept: dept.nameZh } : {}),
+              ...(groupByMonth ? { biz_month: m.month } : {}),
+              total_inflow: 0,
+              exp_labor: 0,
+              exp_reimb: 0,
+              exp_proc: 0,
+              exp_outsource: 0,
+              exp_tax_amort: 0,
+              total_outflow: 0,
+              net_cashflow: 0,
+              row_count: 0,
+            };
+            slot.total_inflow += m.collectionCny;
+            slot.exp_labor += m.byCategory.labor ?? 0;
+            slot.exp_reimb += (m.byCategory.employee_reimb ?? 0) + (m.byCategory.direct_pay ?? 0);
+            slot.exp_proc += m.byCategory.project_procurement ?? 0;
+            slot.exp_outsource += m.byCategory.outsource_cn_q2plus ?? 0;
+            slot.exp_tax_amort += (m.byCategory.rd_manhour ?? 0) + (m.byCategory.office_amort ?? 0) + (m.byCategory.output_vat ?? 0);
+            slot.total_outflow += m.spendCny;
+            slot.net_cashflow += m.netCashflowCny;
+            slot.row_count += 1;
+            accMap.set(key, slot);
+          }
+        }
+        const rows = Array.from(accMap.values());
+        return {
+          allowed: true,
+          scopeMode: currentScope,
+          rows,
+          rowCount: rows.length,
+          latencyMs: Math.max(0.1, Math.round((performance.now() - t0) * 10) / 10),
+        };
       }
 
       let sliceReady = false;
@@ -3193,21 +3444,26 @@ export function NovaPulseAnalyticsProvider({
         },
       );
 
-      const normalizedRows: NovaPulseLivePivotRow[] = result.rows.map((r) => ({
-        ...(r.attribution_dept !== undefined
-          ? { attribution_dept: String(r.attribution_dept) }
-          : {}),
-        ...(r.biz_month !== undefined ? { biz_month: String(r.biz_month) } : {}),
-        total_inflow: Number(r.total_inflow ?? 0),
-        exp_labor: Number(r.exp_labor ?? 0),
-        exp_reimb: Number(r.exp_reimb ?? 0),
-        exp_proc: Number(r.exp_proc ?? 0),
-        exp_outsource: Number(r.exp_outsource ?? 0),
-        exp_tax_amort: Number(r.exp_tax_amort ?? 0),
-        total_outflow: Number(r.total_outflow ?? 0),
-        net_cashflow: Number(r.net_cashflow ?? 0),
-        row_count: Number(r.row_count ?? 0),
-      }));
+      const deltaDays = computeShowcaseDeltaDays(SHOWCASE_ANCHOR_DATE);
+      const deltaMonths = computeShowcaseDeltaMonths(SHOWCASE_ANCHOR_DATE);
+      const normalizedRows: NovaPulseLivePivotRow[] = result.rows.map((rawRow) => {
+        const r = shiftLakehouseRowDates(rawRow, deltaDays, deltaMonths, SHOWCASE_ANCHOR_DATE);
+        return {
+          ...(r.attribution_dept !== undefined
+            ? { attribution_dept: String(r.attribution_dept) }
+            : {}),
+          ...(r.biz_month !== undefined ? { biz_month: String(r.biz_month) } : {}),
+          total_inflow: Number(r.total_inflow ?? 0),
+          exp_labor: Number(r.exp_labor ?? 0),
+          exp_reimb: Number(r.exp_reimb ?? 0),
+          exp_proc: Number(r.exp_proc ?? 0),
+          exp_outsource: Number(r.exp_outsource ?? 0),
+          exp_tax_amort: Number(r.exp_tax_amort ?? 0),
+          total_outflow: Number(r.total_outflow ?? 0),
+          net_cashflow: Number(r.net_cashflow ?? 0),
+          row_count: Number(r.row_count ?? 0),
+        };
+      });
 
       updateState((prev) => ({
         ...prev,

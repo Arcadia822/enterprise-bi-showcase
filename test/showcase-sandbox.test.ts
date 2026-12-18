@@ -179,7 +179,7 @@ describe('NovaPulse BI Showcase V3 Permissions Sandbox', () => {
         status: 'active',
         securityEpoch: 1,
         permHash: adminHash,
-        serverTime: Date.now(),
+        dataVersion: '2026.12.17-showcase.2',
       }),
     ).toBe('ok');
 
@@ -194,7 +194,7 @@ describe('NovaPulse BI Showcase V3 Permissions Sandbox', () => {
       status: 'active',
       securityEpoch: 1,
       permHash: eastHash,
-      serverTime: Date.now(),
+      dataVersion: '2026.12.17-showcase.2',
     });
     expect(outcome).toBe('ok');
     expect(purgedCount).toBe(0);

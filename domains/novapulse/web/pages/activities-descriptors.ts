@@ -85,6 +85,98 @@ export interface ActivityRowBadge {
   tone?: BadgeTone;
 }
 
+export interface ActivityStatusTransition {
+  readonly from: string;
+  readonly to: string;
+}
+
+const ARROW_SPLIT_RE = /^(.+?)\s*(?:→|->)\s*(.+)$/;
+
+const STAGE_TRANSITION_FALLBACKS: Readonly<
+  Record<string, { zh: ActivityStatusTransition; en: ActivityStatusTransition }>
+> = {
+  in_progress: {
+    zh: { from: '立项筹备', to: '执行中' },
+    en: { from: 'Kickoff Prep', to: 'In Progress' },
+  },
+  initial_acceptance: {
+    zh: { from: '执行中', to: '初验通过' },
+    en: { from: 'In Progress', to: 'Initial Acceptance' },
+  },
+  pending_final_acceptance: {
+    zh: { from: '初验中', to: '待终验' },
+    en: { from: 'Initial Review', to: 'Pending Final Acceptance' },
+  },
+  completed: {
+    zh: { from: '初验中', to: '终验通过' },
+    en: { from: 'Initial Review', to: 'Final Acceptance' },
+  },
+  ongoing_service: {
+    zh: { from: '终验通过', to: '持续服务' },
+    en: { from: 'Final Acceptance', to: 'Ongoing Service' },
+  },
+  maintenance_contract: {
+    zh: { from: '持续服务', to: '维保续签' },
+    en: { from: 'Ongoing Service', to: 'Maintenance' },
+  },
+  not_started: {
+    zh: { from: '合同归档', to: '待启动' },
+    en: { from: 'Contract Archived', to: 'Not Started' },
+  },
+  no_contract_delivery: {
+    zh: { from: '商机立项', to: '无合同进场' },
+    en: { from: 'Opportunity', to: 'Early Entry Delivery' },
+  },
+  on_hold: {
+    zh: { from: '执行中', to: '挂起' },
+    en: { from: 'In Progress', to: 'On Hold' },
+  },
+  terminated: {
+    zh: { from: '挂起', to: '协议终止' },
+    en: { from: 'On Hold', to: 'Terminated' },
+  },
+};
+
+export function formatMilestoneStatusTransition(transition: ActivityStatusTransition): string {
+  return `${transition.from} → ${transition.to}`;
+}
+
+export function resolveMilestoneStatusTransition(input: {
+  readonly locale: Locale;
+  readonly previousStatusZh?: string | null;
+  readonly nextStatusZh?: string | null;
+  readonly previousStatusEn?: string | null;
+  readonly nextStatusEn?: string | null;
+  readonly rawText?: string | null;
+  readonly stageKey?: string | null;
+}): ActivityStatusTransition | null {
+  const isZh = input.locale === 'zh';
+  const explicitFrom = (isZh ? input.previousStatusZh : input.previousStatusEn)?.trim();
+  const explicitTo = (isZh ? input.nextStatusZh : input.nextStatusEn)?.trim();
+  if (explicitFrom && explicitTo) {
+    return { from: explicitFrom, to: explicitTo };
+  }
+  const fallbackExplicitFrom = (input.previousStatusZh || input.previousStatusEn)?.trim();
+  const fallbackExplicitTo = (input.nextStatusZh || input.nextStatusEn)?.trim();
+  if (fallbackExplicitFrom && fallbackExplicitTo) {
+    return { from: fallbackExplicitFrom, to: fallbackExplicitTo };
+  }
+  if (input.rawText) {
+    const segments = input.rawText.split('·').map((s) => s.trim());
+    for (const seg of segments) {
+      const m = ARROW_SPLIT_RE.exec(seg);
+      if (m && m[1]?.trim() && m[2]?.trim()) {
+        return { from: m[1].trim(), to: m[2].trim() };
+      }
+    }
+  }
+  if (input.stageKey && input.stageKey in STAGE_TRANSITION_FALLBACKS) {
+    const pair = STAGE_TRANSITION_FALLBACKS[input.stageKey]!;
+    return isZh ? pair.zh : pair.en;
+  }
+  return null;
+}
+
 export interface ActivityInboxItem {
   id: string;
   kind: ActivityItemKind;
@@ -117,6 +209,7 @@ export interface ActivityInboxItem {
   notes?: string;
   docNo?: string | null;
   statusLabel?: string;
+  statusTransition?: ActivityStatusTransition | null;
   drilldownFilters?: DrilldownFilterState;
   drilldownTitleZh?: string;
   drilldownTitleEn?: string;
@@ -171,7 +264,7 @@ function buildOptionalSections(
       case 'person':
         return Boolean(item.actorName);
       case 'status':
-        return Boolean(item.statusLabel || item.isHighRisk);
+        return Boolean(item.statusTransition || item.statusLabel || item.isHighRisk);
       case 'docNo':
         return Boolean(item.docNo);
       case 'notes':
@@ -271,10 +364,14 @@ const DEFAULT_MILESTONE_DESCRIPTOR: ActivityItemDescriptor = {
     return locale === 'zh' ? '关键节点' : 'Milestone';
   },
   getCompactSummary(item, locale) {
+    if (item.statusTransition) {
+      return formatMilestoneStatusTransition(item.statusTransition);
+    }
     return item.summaryText || (locale === 'zh' ? '项目节点状态更新' : 'Milestone updated');
   },
   getPreviewSections(item, locale) {
     return buildOptionalSections(item, locale, [
+      'status',
       'date',
       'dept',
       'category',
@@ -283,7 +380,6 @@ const DEFAULT_MILESTONE_DESCRIPTOR: ActivityItemDescriptor = {
       'counterparty',
       'person',
       'docNo',
-      'status',
       'notes',
     ]);
   },

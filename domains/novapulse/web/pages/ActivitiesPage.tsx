@@ -56,14 +56,17 @@ import {
 } from '../components/workbench/SensitiveValue.tsx';
 import {
   ACTIVITY_DESCRIPTOR_REGISTRY,
+  formatMilestoneStatusTransition,
   getActivityDescriptor,
   isDateWithinCap,
   resolveActivityDateCap,
+  resolveMilestoneStatusTransition,
   type ActivityDotTone,
   type ActivityFilterCategory,
   type ActivityInboxItem,
   type ActivityItemKind,
   type ActivityRowBadge,
+  type ActivityStatusTransition,
   type ActivitySummarySegment,
 } from './activities-descriptors.ts';
 import {
@@ -760,6 +763,19 @@ export function ActivitiesPage() {
       const summarySegments: ActivitySummarySegment[] = [];
       let summaryText = '';
 
+      let statusTransition: ActivityStatusTransition | null = null;
+      if (ev.type === 'project_milestone') {
+        statusTransition = resolveMilestoneStatusTransition({
+          locale,
+          previousStatusZh: ev.previousStatusZh,
+          nextStatusZh: ev.nextStatusZh,
+          previousStatusEn: ev.previousStatusEn,
+          nextStatusEn: ev.nextStatusEn,
+          rawText: subText || rawTitle,
+          stageKey: matchedProject?.feishuStatusKey ?? matchedProject?.statusKey ?? null,
+        });
+      }
+
       if (ev.type === 'collection_actual') {
         if (hasAmount) {
           const prefix = txt('收到回款 ', 'Received ');
@@ -813,6 +829,12 @@ export function ActivitiesPage() {
         }
       } else if (ev.type === 'pipeline_sla') {
         summaryText = txt('数据管线同步完成', 'Pipeline sync completed');
+        summarySegments.push({ kind: 'plain', text: summaryText });
+      } else if (statusTransition) {
+        const transitionText = formatMilestoneStatusTransition(statusTransition);
+        summaryText = isZh
+          ? `节点变更：${transitionText}`
+          : `Status: ${transitionText}`;
         summarySegments.push({ kind: 'plain', text: summaryText });
       } else {
         summaryText = txt('项目节点状态更新', 'Project milestone updated');
@@ -895,13 +917,16 @@ export function ActivitiesPage() {
         actorUserId: resolvedActorUserId,
         docNo: matchedRecord?.docNo ?? null,
         notes: subText || undefined,
-        statusLabel: isRisk
-          ? t.risks[ev.riskKey ?? 'high']
-          : ev.riskKey === 'watch'
-            ? t.risks.watch
-            : ev.commitFlag === 'Commit'
-              ? 'Commit'
-              : undefined,
+        statusTransition,
+        statusLabel: statusTransition
+          ? formatMilestoneStatusTransition(statusTransition)
+          : isRisk
+            ? t.risks[ev.riskKey ?? 'high']
+            : ev.riskKey === 'watch'
+              ? t.risks.watch
+              : ev.commitFlag === 'Commit'
+                ? 'Commit'
+                : undefined,
         drilldownFilters:
           ev.type === 'project_milestone' ||
           ev.type === 'budget_review' ||
@@ -1601,6 +1626,22 @@ export function ActivitiesPage() {
                       <Badge size="sm" {...getKindBadgeProps(selectedDescriptor.dotTone)}>
                         {selectedDescriptor.getKindLabel(locale)}
                       </Badge>
+                      {selectedItem.statusTransition && (
+                        <span
+                          className={styles.transitionPill}
+                          data-testid="activity-status-transition"
+                        >
+                          <span className={styles.transitionFrom}>
+                            {selectedItem.statusTransition.from}
+                          </span>
+                          <span className={styles.transitionArrow} aria-hidden="true">
+                            →
+                          </span>
+                          <span className={styles.transitionTo}>
+                            {selectedItem.statusTransition.to}
+                          </span>
+                        </span>
+                      )}
                       {selectedItem.isHighRisk && (
                         <Badge size="sm" color="rose">
                           {txt('高风险', 'High Risk')}
@@ -1785,11 +1826,27 @@ export function ActivitiesPage() {
                         content = <ContractField code={selectedItem.docNo} />;
                         break;
                       case 'status':
-                        content =
+                        content = selectedItem.statusTransition ? (
+                          <span
+                            className={styles.transitionInline}
+                            data-testid="activity-detail-status-transition"
+                          >
+                            <span className={styles.transitionFrom}>
+                              {selectedItem.statusTransition.from}
+                            </span>
+                            <span className={styles.transitionArrow} aria-hidden="true">
+                              →
+                            </span>
+                            <span className={styles.transitionTo}>
+                              {selectedItem.statusTransition.to}
+                            </span>
+                          </span>
+                        ) : (
                           selectedItem.statusLabel ||
                           (selectedItem.isHighRisk
                             ? txt('高风险', 'High Risk')
-                            : txt('正常', 'Normal'));
+                            : txt('正常', 'Normal'))
+                        );
                         break;
                       case 'notes':
                         content = maskText(selectedItem.notes ?? '');

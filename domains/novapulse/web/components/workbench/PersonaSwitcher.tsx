@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, RotateCcw, Users } from 'lucide-react';
+import { Check, RotateCcw, Users } from 'lucide-react';
 import { clearPermissionsSwrCache } from '@local-bi/app-shell/permissions';
 import {
   Popover,
@@ -14,11 +14,7 @@ import {
 } from '../../showcase/sandbox-store.ts';
 import styles from './PersonaSwitcher.module.css';
 
-export function PersonaSwitcher({
-  compact = false,
-}: {
-  readonly compact?: boolean;
-}) {
+export function PersonaSwitcher() {
   const { authUser, route, retryAuthProviders, navigate } = useWorkbench();
   const { locale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -56,41 +52,31 @@ export function PersonaSwitcher({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        {compact ? (
-          <button
-            type="button"
-            className={styles.triggerCompact}
-            data-testid="header-persona-switcher"
-            aria-label={isZh ? '切换演示角色' : 'Switch demo persona'}
-          >
-            <span
-              className={`${styles.statusDot} ${activePersona.isAdmin ? '' : styles.statusDotScoped}`}
-              aria-hidden="true"
-            />
-            <span>{activeLabel}</span>
-            <ChevronDown size={13} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={styles.triggerCard}
-            data-testid="sidebar-persona-switcher"
-            aria-label={isZh ? '一键切换演示身份' : 'Switch demo persona'}
-          >
-            <span className={styles.triggerCardText}>
+        <button
+          type="button"
+          className={styles.triggerCard}
+          data-testid="sidebar-persona-switcher"
+          aria-label={isZh ? '一键切换演示身份' : 'Switch demo persona'}
+        >
+          <span className={styles.triggerCardText}>
+            <span className={styles.triggerCardTitleRow}>
+              <span
+                className={`${styles.statusDot} ${activePersona.isAdmin ? '' : styles.statusDotScoped}`}
+                aria-hidden="true"
+              />
               <span className={styles.triggerCardTitle}>{activeLabel}</span>
-              <span className={styles.triggerCardSub}>
-                {isZh ? '点击一键切换 5 种权限视角' : 'Switch 5 live RBAC/RLS personas'}
-              </span>
             </span>
-            <Users size={14} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        )}
+            <span className={styles.triggerCardSub}>
+              {isZh ? '点击一键切换 5 种权限视角' : 'Switch 5 live RBAC/RLS personas'}
+            </span>
+          </span>
+          <Users size={14} strokeWidth={1.75} className={styles.triggerIcon} aria-hidden="true" />
+        </button>
       </PopoverTrigger>
 
       <PopoverContent
-        side={compact ? 'bottom' : 'top'}
-        align={compact ? 'end' : 'start'}
+        side="top"
+        align="start"
         sideOffset={8}
         className={styles.popover}
         data-testid="persona-switcher-popover"

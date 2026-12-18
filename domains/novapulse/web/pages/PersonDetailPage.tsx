@@ -1405,7 +1405,7 @@ export function PersonDetailPage() {
                           <PersonField name={peer.displayName} userId={peer.userId} showAvatar />
                         </span>
                         <span className={styles.peerMeta}>
-                          {peer.roles.map((r) => t.personDetailPage.roleTags[r]).join(' · ')}
+                          {t.personDetailPage.roleTags[peer.roles[0] ?? 'staff']}
                           {peer.totalCostCny > 0
                             ? ` · ${formatCompactCurrency(peer.totalCostCny)}`
                             : ''}

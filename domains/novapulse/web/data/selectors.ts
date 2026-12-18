@@ -302,6 +302,9 @@ export function getMonthsForTimeRange(
     default: {
       const latestYear = (latestMonth || months[months.length - 1]!).slice(0, 4);
       const yearMonths = months.filter((m) => m.startsWith(latestYear));
+      if (ds.meta.isDemoData && yearMonths.length < 3 && months.length >= 3) {
+        return months.slice(-12);
+      }
       return yearMonths.length > 0 ? yearMonths : months;
     }
   }
@@ -4787,7 +4790,6 @@ function inferPersonRoles(
   rdManhourCostCny: number,
   costCenter: string,
 ): PersonRoleTag[] {
-  const roles: PersonRoleTag[] = [];
   const isPm = ds.projects.some((p) => personTokensMatch(parsePersonTokens(p.pm), tokens));
   const isAm =
     ds.accountManagers.some((am) =>
@@ -4800,11 +4802,10 @@ function inferPersonRoles(
     rdManhourCostCny > 0 ||
     /产研|研发|产品/.test(costCenter);
 
-  if (isPm) roles.push('delivery_pm');
-  if (isAm) roles.push('account_manager');
-  if (isRd) roles.push('rd_staff');
-  if (roles.length === 0) roles.push('staff');
-  return roles;
+  if (isPm) return ['delivery_pm'];
+  if (isAm) return ['account_manager'];
+  if (isRd) return ['rd_staff'];
+  return ['staff'];
 }
 
 export function getAllPersonKeys(ds: BiDataset = EMPTY_BI_DATASET): string[] {
@@ -5090,14 +5091,31 @@ export function getPersonDetail(
     }
   }
 
-  const peerCostMap = new Map<string, { tokens: ParsedPersonTokens; userId: string | null; l2DeptName: string | null; total: number }>();
+  const peerCostMap = new Map<
+    string,
+    {
+      tokens: ParsedPersonTokens;
+      userId: string | null;
+      l2DeptName: string | null;
+      total: number;
+      rdManhour: number;
+      costCenter: string;
+    }
+  >();
   const ensurePeer = (tokens: ParsedPersonTokens, dept: DepartmentKey, userId?: string | null, peerL2?: string | null) => {
     if (dept !== departmentKey || personTokensMatch(tokens, matchedCanonical)) return;
     const existing = Array.from(peerCostMap.values()).find((entry) =>
       personTokensMatch(entry.tokens, tokens),
     );
     if (!existing) {
-      peerCostMap.set(tokens.full, { tokens, userId: userId ?? null, l2DeptName: peerL2 ?? null, total: 0 });
+      peerCostMap.set(tokens.full, {
+        tokens,
+        userId: userId ?? null,
+        l2DeptName: peerL2 ?? null,
+        total: 0,
+        rdManhour: 0,
+        costCenter: '',
+      });
     } else {
       if (!existing.userId && userId) existing.userId = userId;
       if (!existing.l2DeptName && peerL2) existing.l2DeptName = peerL2;
@@ -5120,12 +5138,25 @@ export function getPersonDetail(
       personTokensMatch(entry.tokens, tokens),
     );
     if (!target) {
-      target = { tokens, userId: rec.userId ?? null, l2DeptName: rec.ownerL2DeptName ?? rec.l2DeptName ?? null, total: 0 };
+      target = {
+        tokens,
+        userId: rec.userId ?? null,
+        l2DeptName: rec.ownerL2DeptName ?? rec.l2DeptName ?? null,
+        total: 0,
+        rdManhour: 0,
+        costCenter: '',
+      };
       peerCostMap.set(tokens.full, target);
     }
     if (!target.userId && rec.userId) target.userId = rec.userId;
     if (!target.l2DeptName && (rec.ownerL2DeptName || rec.l2DeptName)) {
       target.l2DeptName = rec.ownerL2DeptName ?? rec.l2DeptName ?? null;
+    }
+    if (!target.costCenter && rec.rawDept) {
+      target.costCenter = rec.rawDept;
+    }
+    if (bucket === 'rd_manhour') {
+      target.rdManhour = r2(target.rdManhour + rec.amountCny);
     }
     target.total = r2(target.total + rec.amountCny);
   }
@@ -5137,7 +5168,12 @@ export function getPersonDetail(
       userId: entry.userId,
       l2DeptName: entry.l2DeptName,
       totalCostCny: entry.total,
-      roles: inferPersonRoles(ds, entry.tokens, 0, ''),
+      roles: inferPersonRoles(
+        ds,
+        entry.tokens,
+        entry.rdManhour,
+        entry.costCenter || (departmentKey === 'product_rd' ? '产品研发部' : ''),
+      ),
     }))
     .sort((a, b) => b.totalCostCny - a.totalCostCny || a.displayName.localeCompare(b.displayName))
     .slice(0, 10);

@@ -54,6 +54,16 @@ import {
   NOVAPULSE_VIEW_SCHEMAS,
   type NovaPulseAnalyticsViewName,
 } from '../analytics/novapulse-schemas.ts';
+import {
+  SHOWCASE_ANCHOR_DATE,
+  computeShowcaseDeltaDays,
+  computeShowcaseDeltaMonths,
+  shiftIsoDate,
+  shiftIsoDateCalendarAligned,
+  shiftIsoMonth,
+  shiftIsoTimestamp,
+} from './date-shift.ts';
+import { loadShowcaseBootstrap } from './bootstrap-loader.ts';
 
 export const SANDBOX_STORAGE_KEY = 'novapulse_showcase_v3_state_v1';
 export const SHOWCASE_PERSONA_EVENT = 'novapulse:persona-changed';
@@ -181,9 +191,12 @@ export interface ShowcaseManifestFile {
   readonly schemaVersion: number;
   readonly domainId: string;
   readonly dataVersion: string;
+  readonly anchorDate?: string;
   readonly publishedAt: string;
   readonly isDemoData: boolean;
   readonly seed: number;
+  readonly bootstrapUrl?: string;
+  readonly bootstrapBytes?: number;
   readonly summary: Record<string, number>;
   readonly artifacts: Readonly<Record<string, ShowcaseManifestArtifact>>;
 }
@@ -670,6 +683,7 @@ export class ShowcaseSandboxEngine {
     }
     if (!this.initPromise) {
       this.initPromise = (async () => {
+        void loadShowcaseBootstrap(this.rawFetch);
         const [dirRes, manRes] = await Promise.all([
           this.rawFetch('/showcase-data/directory.json'),
           this.rawFetch('/showcase-data/manifest.json'),
@@ -1215,14 +1229,22 @@ export class ShowcaseSandboxEngine {
     };
   }
 
-  buildTaxonomyManifest(): DatasetTaxonomyManifest {
+  buildTaxonomyManifest(now: Date = new Date()): DatasetTaxonomyManifest {
     const manifest = this.getManifestFile();
-    const months = Array.from({ length: 12 }, (_, idx) => `2026-${String(idx + 1).padStart(2, '0')}`);
+    const anchorDate = manifest.anchorDate || SHOWCASE_ANCHOR_DATE;
+    const deltaDays = computeShowcaseDeltaDays(anchorDate, now);
+    const deltaMonths = computeShowcaseDeltaMonths(anchorDate, now);
+    const months = Array.from({ length: 12 }, (_, idx) =>
+      shiftIsoMonth(`2026-${String(idx + 1).padStart(2, '0')}`, deltaMonths),
+    );
+    const earliestBizDate = shiftIsoDateCalendarAligned('2026-01-04', deltaDays, anchorDate, deltaMonths);
+    const latestBizDate = shiftIsoDate(anchorDate, deltaDays);
+    const shiftedPublishedAt = shiftIsoTimestamp(manifest.publishedAt, deltaDays);
     return {
       schemaVersion: 1,
       domainId: 'novapulse',
       dataVersion: manifest.dataVersion,
-      generatedAt: manifest.publishedAt,
+      generatedAt: shiftedPublishedAt,
       isDemoData: true,
       sourceMode: 'local-demo',
       departments: [
@@ -1307,11 +1329,11 @@ export class ShowcaseSandboxEngine {
       },
       temporal: {
         availableMonths: months,
-        availableDates: ['2026-12-17'],
-        earliestMonth: '2026-01',
-        latestMonth: '2026-12',
-        earliestBizDate: '2026-01-04',
-        latestBizDate: '2026-12-17',
+        availableDates: [latestBizDate],
+        earliestMonth: months[0] ?? '2026-01',
+        latestMonth: months[months.length - 1] ?? '2026-12',
+        earliestBizDate,
+        latestBizDate,
       },
       slices: Object.entries(manifest.artifacts).map(([path, art]) => ({
         name: path.replace(/^(ads|dwd)\//, '').replace(/\.parquet$/, ''),

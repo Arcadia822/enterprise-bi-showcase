@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Deterministic 100% fictional dataset & Apache Parquet lakehouse generator
-for NovaPulse BI (星澜经营驾驶舱).
+Deterministic 100% fictional global dataset, Apache Parquet lakehouse, and
+instant-paint JSON bootstrap generator for NovaPulse BI (星澜经营驾驶舱).
 
 Produces:
   - apps/web/public/showcase-data/ads/*.parquet
   - apps/web/public/showcase-data/dwd/active_rows.parquet
   - apps/web/public/showcase-data/manifest.json
   - apps/web/public/showcase-data/directory.json
+  - apps/web/public/showcase-data/bootstrap.json
 
 Usage:
   uv run --with pyarrow --with duckdb python3 scripts/generate-showcase-data.py
@@ -18,7 +19,6 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-import urllib.parse
 from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
@@ -29,17 +29,17 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 SEED = 20261217
-DATA_VERSION = "2026.12.17-showcase.1"
+DATA_VERSION = "2026.12.17-showcase.2"
+ANCHOR_DATE_STR = "2026-12-17"
 PUBLISHED_AT = "2026-12-17T11:00:00.000Z"
 REFERENCE_DATE = date(2026, 12, 17)
 MONTHS = [f"2026-{m:02d}" for m in range(1, 13)]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_ROOT = REPO_ROOT / "apps" / "web" / "public" / "showcase-data"
-TAXONOMY_PATH = REPO_ROOT / "domains" / "novapulse" / "contracts" / "domain-taxonomy.json"
 
 # ---------------------------------------------------------------------------
-# Fictional Organization Hierarchy (6 L1 Business Units + 12 L2 Teams)
+# Fictional Organization Hierarchy (6 L1 Business Units + 12 Global L2 Teams)
 # ---------------------------------------------------------------------------
 ROOT_ORG_ID = "DEPT_ROOT"
 ROOT_ORG_NAME = "星澜数智科技"
@@ -49,7 +49,7 @@ L1_DEPTS = [
         "key": "east_delivery",
         "id": "DEPT_EAST_DELIVERY",
         "name_zh": "华东交付部",
-        "name_en": "East China Delivery",
+        "name_en": "East China & APAC Delivery",
         "region_key": "mainland",
         "region_zh": "中国大陆",
         "city": "上海",
@@ -59,151 +59,129 @@ L1_DEPTS = [
         "key": "south_solutions",
         "id": "DEPT_SOUTH_SOLUTIONS",
         "name_zh": "华南方案部",
-        "name_en": "South China Solutions",
-        "region_key": "mainland",
-        "region_zh": "中国大陆",
-        "city": "深圳",
+        "name_en": "South China & EMEA Solutions",
+        "region_key": "southeast_asia",
+        "region_zh": "东南亚",
+        "city": "新加坡",
         "weight": 1.15,
     },
     {
         "key": "north_gov",
         "id": "DEPT_NORTH_GOV",
         "name_zh": "华北政务部",
-        "name_en": "North China Public Sector",
-        "region_key": "mainland",
-        "region_zh": "中国大陆",
-        "city": "北京",
+        "name_en": "North China & Europe Public Sector",
+        "region_key": "europe",
+        "region_zh": "欧洲",
+        "city": "伦敦",
         "weight": 1.10,
     },
     {
         "key": "southwest_ind",
         "id": "DEPT_SOUTHWEST_IND",
         "name_zh": "西南行业部",
-        "name_en": "Southwest Industry",
-        "region_key": "mainland",
-        "region_zh": "中国大陆",
-        "city": "成都",
-        "weight": 0.90,
+        "name_en": "Southwest & Americas Industry",
+        "region_key": "north_america",
+        "region_zh": "北美",
+        "city": "旧金山",
+        "weight": 0.95,
     },
     {
         "key": "product_rd",
         "id": "DEPT_PRODUCT_RD",
         "name_zh": "产品研发部",
-        "name_en": "Product & R&D",
-        "region_key": "mainland",
-        "region_zh": "中国大陆",
-        "city": "杭州",
+        "name_en": "Global Product & R&D",
+        "region_key": "japan_korea",
+        "region_zh": "日韩",
+        "city": "东京",
         "weight": 0.85,
     },
     {
         "key": "finance_ops",
         "id": "DEPT_FINANCE_OPS",
         "name_zh": "经营财务部",
-        "name_en": "Finance & Operations",
-        "region_key": "mainland",
-        "region_zh": "中国大陆",
-        "city": "上海",
+        "name_en": "Global Finance & Operations",
+        "region_key": "middle_east_africa",
+        "region_zh": "中东与非洲",
+        "city": "迪拜",
         "weight": 0.65,
     },
 ]
 
 L2_TEAMS = [
-    {"key": "east_finance_team", "id": "DEPT_EAST_FINANCE", "l1_key": "east_delivery", "name_zh": "华东金融交付组", "name_en": "East Finance Delivery", "city": "上海"},
-    {"key": "east_mfg_team", "id": "DEPT_EAST_MFG", "l1_key": "east_delivery", "name_zh": "华东制造交付组", "name_en": "East Mfg Delivery", "city": "苏州"},
-    {"key": "south_energy_team", "id": "DEPT_SOUTH_ENERGY", "l1_key": "south_solutions", "name_zh": "华南能源方案组", "name_en": "South Energy Solutions", "city": "深圳"},
-    {"key": "south_retail_team", "id": "DEPT_SOUTH_RETAIL", "l1_key": "south_solutions", "name_zh": "华南零售方案组", "name_en": "South Retail Solutions", "city": "广州"},
-    {"key": "north_digital_gov", "id": "DEPT_NORTH_DIGIGOV", "l1_key": "north_gov", "name_zh": "华北智慧政务组", "name_en": "North Smart Gov", "city": "北京"},
-    {"key": "north_soe_team", "id": "DEPT_NORTH_SOE", "l1_key": "north_gov", "name_zh": "华北央企服务组", "name_en": "North Enterprise Services", "city": "天津"},
-    {"key": "sw_smart_mfg", "id": "DEPT_SW_MFG", "l1_key": "southwest_ind", "name_zh": "西南智造行业组", "name_en": "SW Smart Mfg", "city": "成都"},
-    {"key": "sw_healthcare", "id": "DEPT_SW_HEALTH", "l1_key": "southwest_ind", "name_zh": "西南医疗行业组", "name_en": "SW Healthcare", "city": "重庆"},
-    {"key": "rd_platform_core", "id": "DEPT_RD_PLATFORM", "l1_key": "product_rd", "name_zh": "核心平台研发组", "name_en": "Core Platform R&D", "city": "杭州"},
-    {"key": "rd_data_intel", "id": "DEPT_RD_DATA", "l1_key": "product_rd", "name_zh": "数据智能研发组", "name_en": "Data Intelligence R&D", "city": "南京"},
-    {"key": "fin_fpna_team", "id": "DEPT_FIN_FPNA", "l1_key": "finance_ops", "name_zh": "财经运营分析组", "name_en": "FP&A Operations", "city": "上海"},
-    {"key": "fin_compliance", "id": "DEPT_FIN_COMPLIANCE", "l1_key": "finance_ops", "name_zh": "商业合规核算组", "name_en": "Commercial Compliance", "city": "上海"},
+    {"key": "east_finance_team", "id": "DEPT_EAST_FINANCE", "l1_key": "east_delivery", "name_zh": "华东金融交付组", "name_en": "East Finance Delivery", "city": "上海", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"key": "east_mfg_team", "id": "DEPT_EAST_MFG", "l1_key": "east_delivery", "name_zh": "华东制造交付组", "name_en": "APAC Mfg Delivery", "city": "东京", "region_key": "japan_korea", "region_zh": "日韩"},
+    {"key": "south_energy_team", "id": "DEPT_SOUTH_ENERGY", "l1_key": "south_solutions", "name_zh": "华南能源方案组", "name_en": "SEA Energy Solutions", "city": "新加坡", "region_key": "southeast_asia", "region_zh": "东南亚"},
+    {"key": "south_retail_team", "id": "DEPT_SOUTH_RETAIL", "l1_key": "south_solutions", "name_zh": "华南零售方案组", "name_en": "MEA Retail Solutions", "city": "迪拜", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
+    {"key": "north_digital_gov", "id": "DEPT_NORTH_DIGIGOV", "l1_key": "north_gov", "name_zh": "华北智慧政务组", "name_en": "North Smart Gov", "city": "北京", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"key": "north_soe_team", "id": "DEPT_NORTH_SOE", "l1_key": "north_gov", "name_zh": "华北央企服务组", "name_en": "Europe Enterprise Services", "city": "伦敦", "region_key": "europe", "region_zh": "欧洲"},
+    {"key": "sw_smart_mfg", "id": "DEPT_SW_MFG", "l1_key": "southwest_ind", "name_zh": "西南智造行业组", "name_en": "North America Smart Mfg", "city": "旧金山", "region_key": "north_america", "region_zh": "北美"},
+    {"key": "sw_healthcare", "id": "DEPT_SW_HEALTH", "l1_key": "southwest_ind", "name_zh": "西南医疗行业组", "name_en": "LATAM Healthcare Hub", "city": "圣保罗", "region_key": "latin_america", "region_zh": "拉丁美洲"},
+    {"key": "rd_platform_core", "id": "DEPT_RD_PLATFORM", "l1_key": "product_rd", "name_zh": "核心平台研发组", "name_en": "Core Platform R&D", "city": "杭州", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"key": "rd_data_intel", "id": "DEPT_RD_DATA", "l1_key": "product_rd", "name_zh": "数据智能研发组", "name_en": "Data Intelligence R&D", "city": "法兰克福", "region_key": "europe", "region_zh": "欧洲"},
+    {"key": "fin_fpna_team", "id": "DEPT_FIN_FPNA", "l1_key": "finance_ops", "name_zh": "财经运营分析组", "name_en": "Global FP&A Operations", "city": "纽约", "region_key": "north_america", "region_zh": "北美"},
+    {"key": "fin_compliance", "id": "DEPT_FIN_COMPLIANCE", "l1_key": "finance_ops", "name_zh": "商业合规核算组", "name_en": "APAC Compliance Hub", "city": "悉尼", "region_key": "oceania", "region_zh": "大洋洲"},
 ]
 
 L1_BY_KEY = {d["key"]: d for d in L1_DEPTS}
 L2_BY_KEY = {t["key"]: t for t in L2_TEAMS}
 
 # ---------------------------------------------------------------------------
-# 24 Fictional Bilingual Employees (First 5 = Interactive Showcase Personas)
+# 24 Fictional Global Bilingual Employees (First 5 = Interactive Personas)
+# Every employee has STRICTLY ONE primary_role:
+#   'account_manager' | 'delivery_pm' | 'rd_staff' | 'staff'
+# Deterministic avatar paths: /avatars/emp_01.webp .. /avatars/emp_24.webp
 # ---------------------------------------------------------------------------
-AVATAR_PALETTES = [
-    ("#0F172A", "#38BDF8"),
-    ("#1E293B", "#34D399"),
-    ("#172554", "#60A5FA"),
-    ("#312E81", "#A78BFA"),
-    ("#064E3B", "#2DD4BF"),
-    ("#3B0764", "#E879F9"),
-    ("#431407", "#FB923C"),
-    ("#1E1B4B", "#818CF8"),
-]
-
-
-def make_monogram_svg_data_uri(initials: str, bg: str, accent: str) -> str:
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">'
-        f'<rect width="72" height="72" rx="18" fill="{bg}"/>'
-        f'<circle cx="58" cy="14" r="18" fill="{accent}" fill-opacity="0.18"/>'
-        f'<circle cx="14" cy="60" r="14" fill="{accent}" fill-opacity="0.14"/>'
-        f'<text x="36" y="42" text-anchor="middle" font-family="Inter,system-ui,sans-serif" '
-        f'font-size="23" font-weight="600" fill="#F8FAFC" letter-spacing="0.5">{initials}</text>'
-        f"</svg>"
-    )
-    return "data:image/svg+xml;utf8," + urllib.parse.quote(svg, safe="")
-
-
 EMPLOYEES = [
     # 5 Interactive Personas
-    {"id": "np_u01", "name_zh": "林致远", "name_en": "Zhiyuan Lin", "email": "zhiyuan.lin@novapulse.demo", "title_zh": "超级管理员 · 经营分析总监", "title_en": "SuperAdmin · VP of BI", "l2": "rd_platform_core", "is_manager": True, "is_pm": False, "persona_role": "platform_admin"},
-    {"id": "np_u02", "name_zh": "苏明月", "name_en": "Mingyue Su", "email": "mingyue.su@novapulse.demo", "title_zh": "华东大区总监", "title_en": "East China Regional Director", "l2": "east_finance_team", "is_manager": True, "is_pm": False, "persona_role": "role_east_director"},
-    {"id": "np_u03", "name_zh": "陈景行", "name_en": "Jingxing Chen", "email": "jingxing.chen@novapulse.demo", "title_zh": "高级项目交付经理", "title_en": "Senior Delivery Manager", "l2": "south_energy_team", "is_manager": False, "is_pm": True, "persona_role": "role_project_manager"},
-    {"id": "np_u04", "name_zh": "周安宁", "name_en": "Anning Zhou", "email": "anning.zhou@novapulse.demo", "title_zh": "高级财务分析师", "title_en": "Senior Finance Analyst", "l2": "fin_fpna_team", "is_manager": False, "is_pm": False, "persona_role": "role_finance_analyst"},
-    {"id": "np_u05", "name_zh": "顾晓禾", "name_en": "Xiaohe Gu", "email": "xiaohe.gu@novapulse.demo", "title_zh": "行业运营专员（受限访客）", "title_en": "Operations Specialist (Viewer)", "l2": "sw_smart_mfg", "is_manager": False, "is_pm": False, "persona_role": "role_restricted_viewer"},
-    # 19 Additional Fictional Team Members across all 6 departments
-    {"id": "np_u06", "name_zh": "沈知行", "name_en": "Zhixing Shen", "email": "zhixing.shen@novapulse.demo", "title_zh": "华东大客户经理", "title_en": "East Key Account Manager", "l2": "east_finance_team", "is_manager": True, "is_pm": False},
-    {"id": "np_u07", "name_zh": "许清扬", "name_en": "Qingyang Xu", "email": "qingyang.xu@novapulse.demo", "title_zh": "华东制造交付经理", "title_en": "East Mfg Delivery Lead", "l2": "east_mfg_team", "is_manager": False, "is_pm": True},
-    {"id": "np_u08", "name_zh": "陆星河", "name_en": "Xinghe Lu", "email": "xinghe.lu@novapulse.demo", "title_zh": "制造行业客户总监", "title_en": "Manufacturing Account Director", "l2": "east_mfg_team", "is_manager": True, "is_pm": False},
-    {"id": "np_u09", "name_zh": "江晚晴", "name_en": "Wanqing Jiang", "email": "wanqing.jiang@novapulse.demo", "title_zh": "华南方案架构总监", "title_en": "South Solutions Director", "l2": "south_energy_team", "is_manager": True, "is_pm": False},
-    {"id": "np_u10", "name_zh": "宋泊言", "name_en": "Boyan Song", "email": "boyan.song@novapulse.demo", "title_zh": "零售行业客户经理", "title_en": "Retail Account Manager", "l2": "south_retail_team", "is_manager": True, "is_pm": False},
-    {"id": "np_u11", "name_zh": "何沐辰", "name_en": "Muchen He", "email": "muchen.he@novapulse.demo", "title_zh": "零售交付项目经理", "title_en": "Retail Project Manager", "l2": "south_retail_team", "is_manager": False, "is_pm": True},
-    {"id": "np_u12", "name_zh": "唐砚书", "name_en": "Yanshu Tang", "email": "yanshu.tang@novapulse.demo", "title_zh": "华北政务业务总监", "title_en": "North Public Sector Director", "l2": "north_digital_gov", "is_manager": True, "is_pm": False},
-    {"id": "np_u13", "name_zh": "韩思齐", "name_en": "Siqi Han", "email": "siqi.han@novapulse.demo", "title_zh": "政务交付项目经理", "title_en": "Public Sector PM", "l2": "north_digital_gov", "is_manager": False, "is_pm": True},
-    {"id": "np_u14", "name_zh": "裴书瑶", "name_en": "Shuyao Pei", "email": "shuyao.pei@novapulse.demo", "title_zh": "央企大客户经理", "title_en": "Enterprise Account Manager", "l2": "north_soe_team", "is_manager": True, "is_pm": False},
-    {"id": "np_u15", "name_zh": "秦川柏", "name_en": "Chuanbai Qin", "email": "chuanbai.qin@novapulse.demo", "title_zh": "央企交付项目经理", "title_en": "Enterprise Delivery PM", "l2": "north_soe_team", "is_manager": False, "is_pm": True},
-    {"id": "np_u16", "name_zh": "梁语棠", "name_en": "Yutang Liang", "email": "yutang.liang@novapulse.demo", "title_zh": "西南行业客户总监", "title_en": "SW Industry Account Director", "l2": "sw_smart_mfg", "is_manager": True, "is_pm": False},
-    {"id": "np_u17", "name_zh": "谢闻舟", "name_en": "Wenzhou Xie", "email": "wenzhou.xie@novapulse.demo", "title_zh": "西南智造项目经理", "title_en": "SW Smart Mfg PM", "l2": "sw_smart_mfg", "is_manager": False, "is_pm": True},
-    {"id": "np_u18", "name_zh": "温若汐", "name_en": "Ruoxi Wen", "email": "ruoxi.wen@novapulse.demo", "title_zh": "医疗行业客户经理", "title_en": "Healthcare Account Manager", "l2": "sw_healthcare", "is_manager": True, "is_pm": False},
-    {"id": "np_u19", "name_zh": "孟长青", "name_en": "Changqing Meng", "email": "changqing.meng@novapulse.demo", "title_zh": "医疗交付项目经理", "title_en": "Healthcare Delivery PM", "l2": "sw_healthcare", "is_manager": False, "is_pm": True},
-    {"id": "np_u20", "name_zh": "叶云深", "name_en": "Yunshen Ye", "email": "yunshen.ye@novapulse.demo", "title_zh": "平台架构首席工程师", "title_en": "Principal Platform Architect", "l2": "rd_platform_core", "is_manager": False, "is_pm": True},
-    {"id": "np_u21", "name_zh": "程景澄", "name_en": "Jingcheng Cheng", "email": "jingcheng.cheng@novapulse.demo", "title_zh": "数据智能研发经理", "title_en": "Data Intelligence R&D Lead", "l2": "rd_data_intel", "is_manager": True, "is_pm": True},
-    {"id": "np_u22", "name_zh": "方知微", "name_en": "Zhiwei Fang", "email": "zhiwei.fang@novapulse.demo", "title_zh": "资深预算评审专员", "title_en": "Budget Review Specialist", "l2": "fin_fpna_team", "is_manager": False, "is_pm": False},
-    {"id": "np_u23", "name_zh": "傅嘉禾", "name_en": "Jiahe Fu", "email": "jiahe.fu@novapulse.demo", "title_zh": "商业合规经理", "title_en": "Commercial Compliance Manager", "l2": "fin_compliance", "is_manager": True, "is_pm": False},
-    {"id": "np_u24", "name_zh": "杜临风", "name_en": "Linfeng Du", "email": "linfeng.du@novapulse.demo", "title_zh": "财务核算项目经理", "title_en": "Finance Operations PM", "l2": "fin_compliance", "is_manager": False, "is_pm": True},
+    {"id": "np_u01", "name_zh": "林致远", "name_en": "Zhiyuan Lin", "email": "zhiyuan.lin@novapulse.demo", "title_zh": "超级管理员 · 经营分析总监", "title_en": "SuperAdmin · VP of BI", "l2": "rd_platform_core", "city": "上海", "region_key": "mainland", "primary_role": "rd_staff", "persona_role": "platform_admin"},
+    {"id": "np_u02", "name_zh": "苏明月", "name_en": "Mingyue Su", "email": "mingyue.su@novapulse.demo", "title_zh": "华东及亚太大区总监", "title_en": "East China & APAC Director", "l2": "east_finance_team", "city": "上海", "region_key": "mainland", "primary_role": "account_manager", "persona_role": "role_east_director"},
+    {"id": "np_u03", "name_zh": "陈景行", "name_en": "Jingxing Chen", "email": "jingxing.chen@novapulse.demo", "title_zh": "高级项目交付经理", "title_en": "Senior Delivery Manager", "l2": "south_energy_team", "city": "新加坡", "region_key": "southeast_asia", "primary_role": "delivery_pm", "persona_role": "role_project_manager"},
+    {"id": "np_u04", "name_zh": "周安宁", "name_en": "Anning Zhou", "email": "anning.zhou@novapulse.demo", "title_zh": "高级财务分析师", "title_en": "Senior Finance Analyst", "l2": "fin_fpna_team", "city": "纽约", "region_key": "north_america", "primary_role": "staff", "persona_role": "role_finance_analyst"},
+    {"id": "np_u05", "name_zh": "顾晓禾", "name_en": "Xiaohe Gu", "email": "xiaohe.gu@novapulse.demo", "title_zh": "行业运营专员（受限访客）", "title_en": "Operations Specialist (Viewer)", "l2": "sw_smart_mfg", "city": "旧金山", "region_key": "north_america", "primary_role": "staff", "persona_role": "role_restricted_viewer"},
+    # 19 Additional Global Fictional Team Members across all 6 departments & 5 macro regions
+    {"id": "np_u06", "name_zh": "沈知行", "name_en": "Zhixing Shen", "email": "zhixing.shen@novapulse.demo", "title_zh": "华东大客户经理", "title_en": "East Key Account Manager", "l2": "east_finance_team", "city": "上海", "region_key": "mainland", "primary_role": "account_manager"},
+    {"id": "np_u07", "name_zh": "许清扬", "name_en": "Qingyang Xu", "email": "qingyang.xu@novapulse.demo", "title_zh": "亚太制造交付经理", "title_en": "APAC Mfg Delivery Lead", "l2": "east_mfg_team", "city": "东京", "region_key": "japan_korea", "primary_role": "delivery_pm"},
+    {"id": "np_u08", "name_zh": "陆星河", "name_en": "Xinghe Lu", "email": "xinghe.lu@novapulse.demo", "title_zh": "制造行业客户总监", "title_en": "Manufacturing Account Director", "l2": "east_mfg_team", "city": "悉尼", "region_key": "oceania", "primary_role": "account_manager"},
+    {"id": "np_u09", "name_zh": "江晚晴", "name_en": "Wanqing Jiang", "email": "wanqing.jiang@novapulse.demo", "title_zh": "东南亚方案客户总监", "title_en": "SEA Solutions Account Director", "l2": "south_energy_team", "city": "新加坡", "region_key": "southeast_asia", "primary_role": "account_manager"},
+    {"id": "np_u10", "name_zh": "宋泊言", "name_en": "Boyan Song", "email": "boyan.song@novapulse.demo", "title_zh": "中东零售客户经理", "title_en": "MEA Retail Account Manager", "l2": "south_retail_team", "city": "迪拜", "region_key": "middle_east_africa", "primary_role": "account_manager"},
+    {"id": "np_u11", "name_zh": "何沐辰", "name_en": "Muchen He", "email": "muchen.he@novapulse.demo", "title_zh": "中东交付项目经理", "title_en": "MEA Delivery PM", "l2": "south_retail_team", "city": "利雅得", "region_key": "middle_east_africa", "primary_role": "delivery_pm"},
+    {"id": "np_u12", "name_zh": "唐砚书", "name_en": "Yanshu Tang", "email": "yanshu.tang@novapulse.demo", "title_zh": "华北政务业务总监", "title_en": "North Public Sector Director", "l2": "north_digital_gov", "city": "北京", "region_key": "mainland", "primary_role": "account_manager"},
+    {"id": "np_u13", "name_zh": "韩思齐", "name_en": "Siqi Han", "email": "siqi.han@novapulse.demo", "title_zh": "政务交付项目经理", "title_en": "Public Sector PM", "l2": "north_digital_gov", "city": "北京", "region_key": "mainland", "primary_role": "delivery_pm"},
+    {"id": "np_u14", "name_zh": "裴书瑶", "name_en": "Shuyao Pei", "email": "shuyao.pei@novapulse.demo", "title_zh": "欧洲企业大客户经理", "title_en": "Europe Enterprise Account Manager", "l2": "north_soe_team", "city": "伦敦", "region_key": "europe", "primary_role": "account_manager"},
+    {"id": "np_u15", "name_zh": "秦川柏", "name_en": "Chuanbai Qin", "email": "chuanbai.qin@novapulse.demo", "title_zh": "欧洲交付项目经理", "title_en": "Europe Delivery PM", "l2": "north_soe_team", "city": "法兰克福", "region_key": "europe", "primary_role": "delivery_pm"},
+    {"id": "np_u16", "name_zh": "梁语棠", "name_en": "Yutang Liang", "email": "yutang.liang@novapulse.demo", "title_zh": "北美行业客户总监", "title_en": "North America Account Director", "l2": "sw_smart_mfg", "city": "旧金山", "region_key": "north_america", "primary_role": "account_manager"},
+    {"id": "np_u17", "name_zh": "谢闻舟", "name_en": "Wenzhou Xie", "email": "wenzhou.xie@novapulse.demo", "title_zh": "北美智造项目经理", "title_en": "North America Smart Mfg PM", "l2": "sw_smart_mfg", "city": "纽约", "region_key": "north_america", "primary_role": "delivery_pm"},
+    {"id": "np_u18", "name_zh": "温若汐", "name_en": "Ruoxi Wen", "email": "ruoxi.wen@novapulse.demo", "title_zh": "拉美医疗客户经理", "title_en": "LATAM Healthcare Account Manager", "l2": "sw_healthcare", "city": "圣保罗", "region_key": "latin_america", "primary_role": "account_manager"},
+    {"id": "np_u19", "name_zh": "孟长青", "name_en": "Changqing Meng", "email": "changqing.meng@novapulse.demo", "title_zh": "拉美交付项目经理", "title_en": "LATAM Delivery PM", "l2": "sw_healthcare", "city": "墨西哥城", "region_key": "latin_america", "primary_role": "delivery_pm"},
+    {"id": "np_u20", "name_zh": "叶云深", "name_en": "Yunshen Ye", "email": "yunshen.ye@novapulse.demo", "title_zh": "平台架构首席工程师", "title_en": "Principal Platform Architect", "l2": "rd_platform_core", "city": "杭州", "region_key": "mainland", "primary_role": "rd_staff"},
+    {"id": "np_u21", "name_zh": "程景澄", "name_en": "Jingcheng Cheng", "email": "jingcheng.cheng@novapulse.demo", "title_zh": "欧洲数据智能研发负责人", "title_en": "Europe Data Intelligence Lead", "l2": "rd_data_intel", "city": "法兰克福", "region_key": "europe", "primary_role": "rd_staff"},
+    {"id": "np_u22", "name_zh": "方知微", "name_en": "Zhiwei Fang", "email": "zhiwei.fang@novapulse.demo", "title_zh": "资深预算评审专员", "title_en": "Budget Review Specialist", "l2": "fin_fpna_team", "city": "纽约", "region_key": "north_america", "primary_role": "staff"},
+    {"id": "np_u23", "name_zh": "傅嘉禾", "name_en": "Jiahe Fu", "email": "jiahe.fu@novapulse.demo", "title_zh": "亚太商业合规经理", "title_en": "APAC Compliance Account Lead", "l2": "fin_compliance", "city": "悉尼", "region_key": "oceania", "primary_role": "account_manager"},
+    {"id": "np_u24", "name_zh": "杜临风", "name_en": "Linfeng Du", "email": "linfeng.du@novapulse.demo", "title_zh": "跨境财务核算项目经理", "title_en": "Cross-Border Finance PM", "l2": "fin_compliance", "city": "深圳", "region_key": "mainland", "primary_role": "delivery_pm"},
 ]
 
 # ---------------------------------------------------------------------------
-# 18 Fictional Enterprise Clients
+# 18 Fictional Global Enterprise Clients across APAC, NA, Europe, MEA, LATAM
 # ---------------------------------------------------------------------------
 CLIENTS = [
-    {"name": "沧澜智造集团", "industry": "智能制造", "l1": "east_delivery", "city": "上海"},
-    {"name": "青岚半导体科技", "industry": "集成电路", "l1": "east_delivery", "city": "苏州"},
-    {"name": "磐石金融科技", "industry": "金融服务", "l1": "east_delivery", "city": "上海"},
-    {"name": "瀚海国际航运", "industry": "航运物流", "l1": "east_delivery", "city": "宁波"},
-    {"name": "星禾新能源股份", "industry": "清洁能源", "l1": "south_solutions", "city": "深圳"},
-    {"name": "瑞泽新零售控股", "industry": "连锁零售", "l1": "south_solutions", "city": "广州"},
-    {"name": "启明智慧物流", "industry": "现代物流", "l1": "south_solutions", "city": "深圳"},
-    {"name": "霁风光电系统", "industry": "光伏储能", "l1": "south_solutions", "city": "佛山"},
-    {"name": "华枢数字政务中心", "industry": "智慧政务", "l1": "north_gov", "city": "北京"},
-    {"name": "北辰城市轨道集团", "industry": "公共交通", "l1": "north_gov", "city": "北京"},
-    {"name": "中纬电力调度研究院", "industry": "能源央企", "l1": "north_gov", "city": "天津"},
-    {"name": "景曜新材料研究院", "industry": "化工新材", "l1": "north_gov", "city": "北京"},
-    {"name": "明澜新能源汽车", "industry": "汽车制造", "l1": "southwest_ind", "city": "重庆"},
-    {"name": "辰光智慧医疗集团", "industry": "医疗健康", "l1": "southwest_ind", "city": "成都"},
-    {"name": "澄川生态环保科技", "industry": "环保水务", "l1": "southwest_ind", "city": "成都"},
-    {"name": "海岳云数科技", "industry": "云计算", "l1": "product_rd", "city": "杭州"},
-    {"name": "天衡精密仪器", "industry": "高端装备", "l1": "product_rd", "city": "南京"},
-    {"name": "嘉禾数字农业控股", "industry": "数字农业", "l1": "finance_ops", "city": "上海"},
+    {"name": "沧澜智造集团", "industry": "智能制造", "l1": "east_delivery", "city": "上海", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"name": "星岚东京电子", "industry": "集成电路", "l1": "east_delivery", "city": "东京", "region_key": "japan_korea", "region_zh": "日韩"},
+    {"name": "南十字矿业数据", "industry": "能源资源", "l1": "east_delivery", "city": "悉尼", "region_key": "oceania", "region_zh": "大洋洲"},
+    {"name": "海湾航运互联", "industry": "航运物流", "l1": "south_solutions", "city": "新加坡", "region_key": "southeast_asia", "region_zh": "东南亚"},
+    {"name": "沙海清洁能源控股", "industry": "清洁能源", "l1": "south_solutions", "city": "迪拜", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
+    {"name": "晨曦利雅得电网", "industry": "智慧电网", "l1": "south_solutions", "city": "利雅得", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
+    {"name": "星禾大湾区零售", "industry": "连锁零售", "l1": "south_solutions", "city": "深圳", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"name": "华枢数字政务中心", "industry": "智慧政务", "l1": "north_gov", "city": "北京", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"name": "泰晤士金融基础设施", "industry": "金融服务", "l1": "north_gov", "city": "伦敦", "region_key": "europe", "region_zh": "欧洲"},
+    {"name": "莱茵工业精密系统", "industry": "工业制造", "l1": "north_gov", "city": "法兰克福", "region_key": "europe", "region_zh": "欧洲"},
+    {"name": "北海港口物流集团", "industry": "港口物流", "l1": "north_gov", "city": "阿姆斯特丹", "region_key": "europe", "region_zh": "欧洲"},
+    {"name": "金门云端智算科技", "industry": "云计算", "l1": "southwest_ind", "city": "旧金山", "region_key": "north_america", "region_zh": "北美"},
+    {"name": "哈德逊数字金融", "industry": "金融科技", "l1": "southwest_ind", "city": "纽约", "region_key": "north_america", "region_zh": "北美"},
+    {"name": "安第斯智慧医疗网络", "industry": "医疗健康", "l1": "southwest_ind", "city": "圣保罗", "region_key": "latin_america", "region_zh": "拉丁美洲"},
+    {"name": "阿兹特克新能源物流", "industry": "现代物流", "l1": "southwest_ind", "city": "墨西哥城", "region_key": "latin_america", "region_zh": "拉丁美洲"},
+    {"name": "海岳云数科技", "industry": "云计算", "l1": "product_rd", "city": "杭州", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"name": "多伦多量子风控实验室", "industry": "AI风控", "l1": "product_rd", "city": "多伦多", "region_key": "north_america", "region_zh": "北美"},
+    {"name": "嘉禾跨境结算集团", "industry": "跨境金融", "l1": "finance_ops", "city": "中国香港", "region_key": "hk_macau_tw", "region_zh": "港澳台"},
 ]
 
 PROJECT_TEMPLATES = [
@@ -222,26 +200,174 @@ PROJECT_TEMPLATES = [
 ]
 
 STAGES = [
-    {"key": "in_progress", "code": "STAGE_IN_PROGRESS", "bucket": "in_progress", "group": "active_delivery", "zh": "执行中", "en": "In Progress", "active": True, "completed": False, "risk": False, "milestone": "核心模块联调"},
-    {"key": "initial_acceptance", "code": "STAGE_INITIAL_ACCEPTANCE", "bucket": "in_progress", "group": "active_delivery", "zh": "已初验", "en": "Initial Acceptance", "active": True, "completed": False, "risk": False, "milestone": "初验评审通过"},
-    {"key": "pending_final_acceptance", "code": "STAGE_PENDING_FINAL", "bucket": "in_progress", "group": "active_delivery", "zh": "待终验", "en": "Pending Final Acceptance", "active": True, "completed": False, "risk": False, "milestone": "终验材料归档"},
-    {"key": "ongoing_service", "code": "STAGE_ONGOING_SERVICE", "bucket": "ongoing_service", "group": "service_maintenance", "zh": "持续服务", "en": "Ongoing Service", "active": True, "completed": False, "risk": False, "milestone": "季度巡检交付"},
-    {"key": "maintenance_contract", "code": "STAGE_MAINTENANCE", "bucket": "ongoing_service", "group": "service_maintenance", "zh": "维保合同", "en": "Maintenance Contract", "active": True, "completed": False, "risk": False, "milestone": "年度运维续签"},
-    {"key": "completed", "code": "STAGE_COMPLETED", "bucket": "ongoing_service", "group": "completed", "zh": "已完工", "en": "Completed", "active": False, "completed": True, "risk": False, "milestone": "终验签收结项"},
-    {"key": "not_started", "code": "STAGE_NOT_STARTED", "bucket": "not_started", "group": "pre_delivery", "zh": "未启动", "en": "Not Started", "active": False, "completed": False, "risk": False, "milestone": "项目启动会筹备"},
-    {"key": "no_contract_delivery", "code": "STAGE_NO_CONTRACT_DELIVERY", "bucket": "in_progress", "group": "active_delivery", "zh": "无合同交付", "en": "Early Entry Delivery", "active": True, "completed": False, "risk": True, "milestone": "提前进场交付"},
-    {"key": "on_hold", "code": "STAGE_ON_HOLD", "bucket": "on_hold", "group": "at_risk_hold", "zh": "挂起", "en": "On Hold", "active": False, "completed": False, "risk": True, "milestone": "需求变更暂停"},
-    {"key": "terminated", "code": "STAGE_TERMINATED", "bucket": "terminated", "group": "closed_terminated", "zh": "终止", "en": "Terminated", "active": False, "completed": True, "risk": True, "milestone": "协议终止清算"},
+    {
+        "key": "in_progress",
+        "code": "STAGE_IN_PROGRESS",
+        "bucket": "in_progress",
+        "group": "active_delivery",
+        "zh": "执行中",
+        "en": "In Progress",
+        "active": True,
+        "completed": False,
+        "risk": False,
+        "milestone": "核心模块联调",
+        "from_zh": "立项筹备",
+        "to_zh": "执行中",
+        "from_en": "Kickoff Prep",
+        "to_en": "In Progress",
+    },
+    {
+        "key": "initial_acceptance",
+        "code": "STAGE_INITIAL_ACCEPTANCE",
+        "bucket": "in_progress",
+        "group": "active_delivery",
+        "zh": "已初验",
+        "en": "Initial Acceptance",
+        "active": True,
+        "completed": False,
+        "risk": False,
+        "milestone": "初验评审通过",
+        "from_zh": "执行中",
+        "to_zh": "初验通过",
+        "from_en": "In Progress",
+        "to_en": "Initial Acceptance",
+    },
+    {
+        "key": "pending_final_acceptance",
+        "code": "STAGE_PENDING_FINAL",
+        "bucket": "in_progress",
+        "group": "active_delivery",
+        "zh": "待终验",
+        "en": "Pending Final Acceptance",
+        "active": True,
+        "completed": False,
+        "risk": False,
+        "milestone": "终验材料归档",
+        "from_zh": "初验中",
+        "to_zh": "待终验",
+        "from_en": "Initial Review",
+        "to_en": "Pending Final Acceptance",
+    },
+    {
+        "key": "ongoing_service",
+        "code": "STAGE_ONGOING_SERVICE",
+        "bucket": "ongoing_service",
+        "group": "service_maintenance",
+        "zh": "持续服务",
+        "en": "Ongoing Service",
+        "active": True,
+        "completed": False,
+        "risk": False,
+        "milestone": "季度巡检交付",
+        "from_zh": "终验通过",
+        "to_zh": "持续服务",
+        "from_en": "Final Acceptance",
+        "to_en": "Ongoing Service",
+    },
+    {
+        "key": "maintenance_contract",
+        "code": "STAGE_MAINTENANCE",
+        "bucket": "ongoing_service",
+        "group": "service_maintenance",
+        "zh": "维保合同",
+        "en": "Maintenance Contract",
+        "active": True,
+        "completed": False,
+        "risk": False,
+        "milestone": "年度运维续签",
+        "from_zh": "持续服务",
+        "to_zh": "维保续签",
+        "from_en": "Ongoing Service",
+        "to_en": "Maintenance",
+    },
+    {
+        "key": "completed",
+        "code": "STAGE_COMPLETED",
+        "bucket": "ongoing_service",
+        "group": "completed",
+        "zh": "已完工",
+        "en": "Completed",
+        "active": False,
+        "completed": True,
+        "risk": False,
+        "milestone": "终验签收结项",
+        "from_zh": "初验中",
+        "to_zh": "终验通过",
+        "from_en": "Initial Review",
+        "to_en": "Final Acceptance",
+    },
+    {
+        "key": "not_started",
+        "code": "STAGE_NOT_STARTED",
+        "bucket": "not_started",
+        "group": "pre_delivery",
+        "zh": "未启动",
+        "en": "Not Started",
+        "active": False,
+        "completed": False,
+        "risk": False,
+        "milestone": "项目启动会筹备",
+        "from_zh": "合同归档",
+        "to_zh": "待启动",
+        "from_en": "Contract Archived",
+        "to_en": "Not Started",
+    },
+    {
+        "key": "no_contract_delivery",
+        "code": "STAGE_NO_CONTRACT_DELIVERY",
+        "bucket": "in_progress",
+        "group": "active_delivery",
+        "zh": "无合同交付",
+        "en": "Early Entry Delivery",
+        "active": True,
+        "completed": False,
+        "risk": True,
+        "milestone": "提前进场交付",
+        "from_zh": "商机立项",
+        "to_zh": "无合同进场",
+        "from_en": "Opportunity",
+        "to_en": "Early Entry Delivery",
+    },
+    {
+        "key": "on_hold",
+        "code": "STAGE_ON_HOLD",
+        "bucket": "on_hold",
+        "group": "at_risk_hold",
+        "zh": "挂起",
+        "en": "On Hold",
+        "active": False,
+        "completed": False,
+        "risk": True,
+        "milestone": "需求变更暂停",
+        "from_zh": "执行中",
+        "to_zh": "挂起",
+        "from_en": "In Progress",
+        "to_en": "On Hold",
+    },
+    {
+        "key": "terminated",
+        "code": "STAGE_TERMINATED",
+        "bucket": "terminated",
+        "group": "closed_terminated",
+        "zh": "终止",
+        "en": "Terminated",
+        "active": False,
+        "completed": True,
+        "risk": True,
+        "milestone": "协议终止清算",
+        "from_zh": "挂起",
+        "to_zh": "协议终止",
+        "from_en": "On Hold",
+        "to_en": "Terminated",
+    },
 ]
 
 EXPENSE_TYPES = [
-    ("EXP_LABOR_COST", "用工成本 / 离职补偿金", "labor", "exp_labor", "用工成本", 0.42),
-    ("EXP_REIMB_DOMESTIC", "员工报销（国内）", "employee_reimb", "exp_reimb", "费用报销", 0.14),
-    ("EXP_MEITUAN_DIRECT", "商旅平台直付", "direct_pay", "exp_reimb", "商旅直付", 0.08),
-    ("EXP_PROJ_PROC", "项目采购 / 采购03", "project_procurement", "exp_proc", "项目采购", 0.14),
-    ("EXP_OUTSOURCE_CN_Q2PLUS", "大区交付外包（Q2+）", "outsource_cn_q2plus", "exp_outsource", "技术外包", 0.12),
-    ("EXP_RD_WORKHOUR", "研发工时成本", "rd_manhour", "exp_tax_amort", "研发工时", 0.06),
-    ("EXP_OFFICE_AMORT", "办公摊销", "office_amort", "exp_tax_amort", "办公摊销", 0.04),
+    ("EXP_LABOR_COST", "用工成本 / 离职补偿金", "labor", "exp_labor", "用工成本", 0.44),
+    ("EXP_REIMB_DOMESTIC", "员工报销（差旅与跨境）", "employee_reimb", "exp_reimb", "费用报销", 0.16),
+    ("EXP_PROJ_PROC", "项目采购 / 采购03", "project_procurement", "exp_proc", "项目采购", 0.18),
+    ("EXP_OUTSOURCE_CN_Q2PLUS", "全球交付外包（Q2+）", "outsource_cn_q2plus", "exp_outsource", "技术外包", 0.14),
+    ("EXP_RD_WORKHOUR", "研发工时成本", "rd_manhour", "exp_tax_amort", "研发工时", 0.08),
 ]
 
 
@@ -339,10 +465,7 @@ def build_directory() -> dict[str, Any]:
     for idx, emp in enumerate(EMPLOYEES):
         l2 = L2_BY_KEY[emp["l2"]]
         l1 = L1_BY_KEY[l2["l1_key"]]
-        bg, accent = AVATAR_PALETTES[idx % len(AVATAR_PALETTES)]
-        parts = emp["name_en"].split()
-        initials = (parts[0][0] + parts[-1][0]).upper() if len(parts) >= 2 else emp["name_en"][:2].upper()
-        avatar_uri = make_monogram_svg_data_uri(initials, bg, accent)
+        avatar_path = f"/avatars/emp_{idx + 1:02d}.webp"
         roles = ["platform_admin"] if emp.get("persona_role") == "platform_admin" else ["platform_user"]
         users.append({
             "userId": emp["id"],
@@ -352,7 +475,10 @@ def build_directory() -> dict[str, Any]:
             "email": emp["email"],
             "jobTitle": emp["title_zh"],
             "jobTitleEn": emp["title_en"],
-            "avatarUrl": avatar_uri,
+            "avatarUrl": avatar_path,
+            "city": emp["city"],
+            "regionKey": emp["region_key"],
+            "primaryRole": emp["primary_role"],
             "primaryDeptId": l2["id"],
             "deptIds": [l2["id"], l1["id"]],
             "ancestorDeptIds": [ROOT_ORG_ID, l1["id"]],
@@ -372,7 +498,10 @@ def build_directory() -> dict[str, Any]:
             "attributes": {
                 "email": emp["email"],
                 "jobTitle": emp["title_zh"],
-                "avatarUrl": avatar_uri,
+                "avatarUrl": avatar_path,
+                "city": emp["city"],
+                "regionKey": emp["region_key"],
+                "primaryRole": emp["primary_role"],
                 "deptIds": [l2["id"], l1["id"]],
                 "ancestorDeptIds": [ROOT_ORG_ID, l1["id"]],
                 "roles": roles,
@@ -385,6 +514,7 @@ def build_directory() -> dict[str, Any]:
     return {
         "schemaVersion": 1,
         "dataVersion": DATA_VERSION,
+        "anchorDate": ANCHOR_DATE_STR,
         "generatedAt": PUBLISHED_AT,
         "departments": departments,
         "users": users,
@@ -408,39 +538,51 @@ def write_parquet(path: Path, rows: list[dict[str, Any]], schema: pa.Schema) -> 
     }
 
 
+def pack_bootstrap_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Pack rows as compact columnar table {cols, rows} for ultra-fast <200ms bootstrap."""
+    if not rows:
+        return {"cols": [], "rows": []}
+    cols = [k for k in rows[0].keys() if k != "_search_doc"]
+    packed_rows = [[row.get(k, None) for k in cols] for row in rows]
+    return {"cols": cols, "rows": packed_rows}
+
+
 def main() -> None:
     rng = random.Random(SEED)
     directory = build_directory()
 
-    # Map managers & PMs per L1 department
+    # Map strictly single-role managers & PMs per L1 department
     managers_by_l1: dict[str, list[dict[str, Any]]] = defaultdict(list)
     pms_by_l1: dict[str, list[dict[str, Any]]] = defaultdict(list)
     emps_by_l1: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for emp in EMPLOYEES:
         l1_key = L2_BY_KEY[emp["l2"]]["l1_key"]
         emps_by_l1[l1_key].append(emp)
-        if emp["is_manager"]:
+        if emp["primary_role"] == "account_manager":
             managers_by_l1[l1_key].append(emp)
-        if emp["is_pm"]:
+        elif emp["primary_role"] == "delivery_pm":
             pms_by_l1[l1_key].append(emp)
 
+    all_account_managers = [e for e in EMPLOYEES if e["primary_role"] == "account_manager"]
+    all_delivery_pms = [e for e in EMPLOYEES if e["primary_role"] == "delivery_pm"]
+
     # -----------------------------------------------------------------------
-    # 1. Generate 45 Fictional Projects + Budget Reviews + Calendar Milestones
+    # 1. Generate 36 Fictional Global Projects + Budget Reviews + Milestones
     # -----------------------------------------------------------------------
     projects_rows: list[dict[str, Any]] = []
     project_board_rows: list[dict[str, Any]] = []
     budget_review_rows: list[dict[str, Any]] = []
     milestone_rows: list[dict[str, Any]] = []
 
-    reviewers = [e for e in EMPLOYEES if L2_BY_KEY[e["l2"]]["l1_key"] == "finance_ops"]
-    stage_weights = [12, 6, 5, 6, 4, 4, 3, 2, 2, 1]  # Sums to 45
+    reviewers = [e for e in EMPLOYEES if L2_BY_KEY[e["l2"]]["l1_key"] == "finance_ops" and e["primary_role"] == "staff"]
+    stage_weights = [9, 5, 4, 5, 3, 4, 2, 2, 1, 1]  # Sums to 36
 
     stage_pool: list[dict[str, Any]] = []
     for st, cnt in zip(STAGES, stage_weights):
         stage_pool.extend([st] * cnt)
     rng.shuffle(stage_pool)
 
-    for idx in range(45):
+    for idx in range(36):
         client = CLIENTS[idx % len(CLIENTS)]
         l1_key = client["l1"]
         l1 = L1_BY_KEY[l1_key]
@@ -448,8 +590,9 @@ def main() -> None:
         l2 = l2_choices[idx % len(l2_choices)]
         l2_key = l2["key"]
 
-        mgr_pool = managers_by_l1[l1_key] or emps_by_l1[l1_key]
-        pm_pool = pms_by_l1[l1_key] or emps_by_l1[l1_key]
+        # Always assign strictly single-role AM and strictly single-role PM (never dual-role!)
+        mgr_pool = managers_by_l1[l1_key] or all_account_managers
+        pm_pool = pms_by_l1[l1_key] or all_delivery_pms
         mgr = mgr_pool[idx % len(mgr_pool)]
         pm = pm_pool[idx % len(pm_pool)]
         stage = stage_pool[idx]
@@ -457,10 +600,10 @@ def main() -> None:
         prj_id = f"NP-PRJ-{idx + 1:03d}"
         contract_no = f"NP-2026-{idx + 101:04d}"
         tpl = PROJECT_TEMPLATES[idx % len(PROJECT_TEMPLATES)]
-        phase = "一期" if idx < 18 else ("二期" if idx < 36 else "升级专项")
+        phase = "一期" if idx < 18 else "二期"
         project_name = f"{client['name']}{tpl}（{phase}）"
 
-        base_amt = rng.randint(90, 560) * 10_000 * l1["weight"]
+        base_amt = rng.randint(110, 560) * 10_000 * l1["weight"]
         contract_amount = float(round(base_amt, -3))
         approved_budget = float(round(contract_amount * rng.uniform(0.54, 0.72), -2))
 
@@ -468,18 +611,27 @@ def main() -> None:
         entry_dt = clamp_date(2026, entry_month, rng.randint(3, 25))
         is_early = stage["key"] == "no_contract_delivery"
         contract_status = "待签约" if is_early else ("已归档" if stage["key"] != "not_started" else "审批中")
-        archived_dt = None if is_early or stage["key"] == "not_started" else (entry_dt + timedelta(days=rng.randint(8, 26)))
+        archived_dt = None if is_early or stage["key"] == "not_started" else (entry_dt + timedelta(days=rng.randint(8, 24)))
         if archived_dt and archived_dt > REFERENCE_DATE:
             archived_dt = REFERENCE_DATE - timedelta(days=rng.randint(2, 10))
-        milestone_dt = min(REFERENCE_DATE, entry_dt + timedelta(days=rng.randint(30, 140)))
+
+        # Place recent milestones close to REFERENCE_DATE so Activities shows rich recent transitions
+        if idx < 12:
+            milestone_dt = REFERENCE_DATE - timedelta(days=idx % 6)
+        else:
+            milestone_dt = min(REFERENCE_DATE, entry_dt + timedelta(days=rng.randint(28, 125)))
         acceptance_dt = milestone_dt if stage["completed"] else None
 
-        review_status = "通过" if idx % 7 != 0 else ("条件通过" if idx % 14 == 0 else "评审中")
+        review_status = "通过" if idx % 6 != 0 else ("条件通过" if idx % 12 == 0 else "评审中")
         opp_status = "赢单" if not is_early else "商务推进"
         tag = "战略客户" if contract_amount >= 3_500_000 else ("重点交付" if stage["active"] else "常态维保")
 
         of = org_fields(l1_key, l2_key)
-        search_doc = f"{prj_id} {contract_no} {project_name} {client['name']} {l1['name_zh']} {l2['name_zh']} {mgr['name_zh']} {pm['name_zh']} {stage['zh']}"
+        search_doc = (
+            f"{prj_id} {contract_no} {project_name} {client['name']} "
+            f"{l1['name_zh']} {l2['name_zh']} {client['region_zh']} {client['city']} "
+            f"{mgr['name_zh']} {pm['name_zh']} {stage['zh']}"
+        )
 
         proj_row = {
             "source_id": f"src_prj_{idx + 1:03d}",
@@ -490,8 +642,8 @@ def main() -> None:
             "dept_name": l1["name_zh"],
             "dept_key": l1_key,
             **of,
-            "region": l1["region_zh"],
-            "region_key": l1["region_key"],
+            "region": client["region_zh"],
+            "region_key": client["region_key"],
             "city": client["city"],
             "pm_user_id": pm["id"],
             "pm_user_name": pm["name_zh"],
@@ -538,8 +690,8 @@ def main() -> None:
             "org_path": of["org_path"],
             "org_path_ids": of["org_path_ids"],
             "org_node_ids": of["org_node_ids"],
-            "region": l1["region_zh"],
-            "region_key": l1["region_key"],
+            "region": client["region_zh"],
+            "region_key": client["region_key"],
             "city": client["city"],
             "stage": stage["zh"],
             "stage_code": stage["code"],
@@ -569,8 +721,8 @@ def main() -> None:
             "org_path": of["org_path"],
             "org_path_ids": of["org_path_ids"],
             "org_node_ids": of["org_node_ids"],
-            "region": l1["region_zh"],
-            "region_key": l1["region_key"],
+            "region": client["region_zh"],
+            "region_key": client["region_key"],
             "city": client["city"],
             "budget_review_status": review_status,
             "approved_budget": approved_budget,
@@ -593,12 +745,16 @@ def main() -> None:
             "org_path": of["org_path"],
             "org_path_ids": of["org_path_ids"],
             "org_node_ids": of["org_node_ids"],
-            "milestone": f"{project_name} · {stage['milestone']}",
+            "milestone": f"{stage['from_zh']} → {stage['to_zh']} · {stage['milestone']}",
+            "from_status": stage["from_zh"],
+            "to_status": stage["to_zh"],
+            "from_status_en": stage["from_en"],
+            "to_status_en": stage["to_en"],
             "is_demo_data": True,
         })
 
     # -----------------------------------------------------------------------
-    # 2. Generate Multi-Month Collections & Expenses (100% Reconciled)
+    # 2. Generate Multi-Month Global Collections & Expenses (Reconciled & Lean)
     # -----------------------------------------------------------------------
     collections_rows: list[dict[str, Any]] = []
     expenses_rows: list[dict[str, Any]] = []
@@ -607,17 +763,16 @@ def main() -> None:
     coll_seq = 1
     exp_seq = 1
 
-    # Collections: 3-5 installments per project (actual + in-transit/planned)
     for proj in projects_rows:
         l1_key = proj["dept_key"]
         l1 = L1_BY_KEY[l1_key]
         l2_key = next(t["key"] for t in L2_TEAMS if t["id"] == proj["l2_dept_id"])
         of = org_fields(l1_key, l2_key)
         entry_dt = date.fromisoformat(proj["entry_date"])
-        num_installments = rng.randint(3, 5)
+        num_installments = rng.randint(3, 4)
         remaining = proj["contract_amount"]
         for k in range(num_installments):
-            share = rng.uniform(0.18, 0.32) if k < num_installments - 1 else 0.22
+            share = rng.uniform(0.20, 0.30) if k < num_installments - 1 else 0.22
             amt = float(round(min(remaining, proj["contract_amount"] * share), 2))
             if amt <= 0:
                 continue
@@ -631,7 +786,7 @@ def main() -> None:
 
             is_actual = k < num_installments - 1 or proj["is_completed"]
             status_zh = "已回款" if is_actual else "在途回款"
-            status_kind = "active"
+            status_kind = "active" if is_actual else "in_transit"
             cf_code = "COLL_ACTUAL" if is_actual else "COLL_PLANNED_YEAR"
             cf_item = "实际回款" if is_actual else "年内有效回款计划"
             included = is_actual
@@ -640,7 +795,7 @@ def main() -> None:
             vch_no = f"VCH-C-2026-{coll_seq:05d}"
             coll_seq += 1
 
-            note = f"{proj['client_name']} 第{k + 1}期里程碑回款"
+            note = f"{proj['client_name']}（{proj['city']}）第{k + 1}期里程碑回款"
             collections_rows.append({
                 "source_id": src_id,
                 "voucher_no": vch_no,
@@ -671,7 +826,7 @@ def main() -> None:
                 "account_manager_name": proj["account_manager_name"],
                 "note": note,
                 "is_demo_data": True,
-                "_search_doc": f"{src_id} {vch_no} {proj['contract_no']} {proj['project_name']} {proj['client_name']} {l1['name_zh']} {cf_item}",
+                "_search_doc": f"{src_id} {vch_no} {proj['contract_no']} {proj['project_name']} {proj['client_name']} {proj['city']} {l1['name_zh']} {cf_item}",
             })
 
             if included:
@@ -699,18 +854,30 @@ def main() -> None:
                     "signed_amount": amt,
                     "contract_no": proj["contract_no"],
                     "is_demo_data": True,
-                    "_search_doc": f"{src_id} {proj['contract_no']} {proj['client_name']} {l1['name_zh']} {cf_item}",
+                    "_search_doc": f"{src_id} {proj['contract_no']} {proj['client_name']} {proj['city']} {l1['name_zh']} {cf_item}",
                 })
 
-    # Ensure latest business day (2026-12-17) has rich activity across all 6 departments
-    for d_idx, l1 in enumerate(L1_DEPTS):
-        l1_projs = [p for p in projects_rows if p["dept_key"] == l1["key"]]
-        if not l1_projs:
-            continue
-        proj = l1_projs[0]
+    # Ensure REFERENCE_DATE (today anchor) has rich global activity across all 6 departments
+    # and all 5 macro regions (APAC, North America, Europe, Middle East, LATAM)
+    seen_today_projs: set[str] = set()
+    today_featured_projects: list[dict[str, Any]] = []
+    # Pick 1 project per L1 dept + ensure every macro region is represented on today
+    for l1 in L1_DEPTS:
+        match = next((p for p in projects_rows if p["dept_key"] == l1["key"] and p["project_id"] not in seen_today_projs), None)
+        if match:
+            seen_today_projs.add(match["project_id"])
+            today_featured_projects.append(match)
+    for target_region in ("north_america", "europe", "southeast_asia", "middle_east_africa", "latin_america", "japan_korea", "oceania"):
+        match = next((p for p in projects_rows if p["region_key"] == target_region and p["project_id"] not in seen_today_projs), None)
+        if match:
+            seen_today_projs.add(match["project_id"])
+            today_featured_projects.append(match)
+
+    for proj in today_featured_projects:
+        l1 = L1_BY_KEY[proj["dept_key"]]
         l2_key = next(t["key"] for t in L2_TEAMS if t["id"] == proj["l2_dept_id"])
         of = org_fields(l1["key"], l2_key)
-        amt = float(round(rng.uniform(220_000, 680_000) * l1["weight"], 2))
+        amt = float(round(rng.uniform(240_000, 720_000) * l1["weight"], 2))
         src_id = f"NP-COL-{coll_seq:05d}"
         vch_no = f"VCH-C-2026-{coll_seq:05d}"
         coll_seq += 1
@@ -742,9 +909,9 @@ def main() -> None:
             "user_id": proj["account_manager_id"],
             "account_manager_id": proj["account_manager_id"],
             "account_manager_name": proj["account_manager_name"],
-            "note": f"{proj['client_name']} 年末验收款到账",
+            "note": f"{proj['client_name']}（{proj['city']}）里程碑验收款到账",
             "is_demo_data": True,
-            "_search_doc": f"{src_id} {vch_no} {proj['contract_no']} {proj['project_name']} {proj['client_name']} {l1['name_zh']} 实际回款",
+            "_search_doc": f"{src_id} {vch_no} {proj['contract_no']} {proj['project_name']} {proj['client_name']} {proj['city']} {l1['name_zh']} 实际回款",
         })
         ledger_rows.append({
             "source_id": src_id,
@@ -770,26 +937,40 @@ def main() -> None:
             "signed_amount": amt,
             "contract_no": proj["contract_no"],
             "is_demo_data": True,
-            "_search_doc": f"{src_id} {proj['contract_no']} {proj['client_name']} {l1['name_zh']} 实际回款",
+            "_search_doc": f"{src_id} {proj['contract_no']} {proj['client_name']} {proj['city']} {l1['name_zh']} 实际回款",
         })
 
-    # Expenses across all 12 months x 6 departments x expense categories
+    # Expenses across all 12 months x 6 departments x 5 expense categories (360 lean rows)
     for month_idx, biz_month in enumerate(MONTHS, start=1):
         for l1 in L1_DEPTS:
             l1_key = l1["key"]
             l2_list = [t for t in L2_TEAMS if t["l1_key"] == l1_key]
             l1_projs = [p for p in projects_rows if p["dept_key"] == l1_key]
             dept_emps = emps_by_l1[l1_key]
-            # Monthly base spend per department scaled by weight
-            monthly_budget = 620_000 * l1["weight"] * rng.uniform(0.88, 1.15)
+            monthly_budget = 640_000 * l1["weight"] * rng.uniform(0.88, 1.15)
 
-            for cat_idx, (cf_code, cf_item, _web_cat, bucket, exp_cat, share) in enumerate(EXPENSE_TYPES):
+            for cat_idx, (raw_cf_code, raw_cf_item, _raw_web_cat, raw_bucket, raw_exp_cat, share) in enumerate(EXPENSE_TYPES):
+                if raw_cf_code == "EXP_RD_WORKHOUR" and l1_key != "product_rd":
+                    cf_code = "EXP_OFFICE_AMORT"
+                    cf_item = "办公摊销"
+                    bucket = "exp_tax_amort"
+                    exp_cat = "办公摊销"
+                else:
+                    cf_code = raw_cf_code
+                    cf_item = raw_cf_item
+                    bucket = raw_bucket
+                    exp_cat = raw_exp_cat
+
                 l2 = l2_list[(month_idx + cat_idx) % len(l2_list)]
                 of = org_fields(l1_key, l2["key"])
-                op = dept_emps[(month_idx + cat_idx) % len(dept_emps)]
+                if cf_code == "EXP_RD_WORKHOUR":
+                    rd_candidates = [e for e in dept_emps if e.get("primary_role") == "rd_staff"] or dept_emps
+                    op = rd_candidates[(month_idx + cat_idx) % len(rd_candidates)]
+                else:
+                    op = dept_emps[(month_idx + cat_idx) % len(dept_emps)]
                 proj = l1_projs[(month_idx + cat_idx) % len(l1_projs)] if l1_projs else None
                 amt = float(round(monthly_budget * share * rng.uniform(0.82, 1.18), 2))
-                day = 17 if (month_idx == 12 and cat_idx in (0, 1, 3)) else min(26, 4 + cat_idx * 3 + rng.randint(0, 2))
+                day = 17 if (month_idx == 12 and cat_idx in (0, 2)) else min(26, 4 + cat_idx * 4 + rng.randint(0, 2))
                 biz_dt = clamp_date(2026, month_idx, day)
                 is_period = (l1_key == "product_rd" and cf_code == "EXP_RD_WORKHOUR" and month_idx % 3 == 0)
                 period_rule = "RULE_OPPORTUNITY" if is_period else "NONE"
@@ -800,7 +981,11 @@ def main() -> None:
                 vch_no = f"VCH-E-2026-{exp_seq:05d}"
                 exp_seq += 1
 
-                remark = f"{l2['name_zh']} {biz_month} {exp_cat}"
+                exp_region_zh = proj["region"] if proj else l2["region_zh"]
+                exp_region_key = proj["region_key"] if proj else l2["region_key"]
+                exp_city = proj["city"] if proj else l2["city"]
+
+                remark = f"{l2['name_zh']}（{exp_city}）{biz_month} {exp_cat}"
                 expenses_rows.append({
                     "source_id": src_id,
                     "voucher_no": vch_no,
@@ -817,14 +1002,14 @@ def main() -> None:
                     "raw_l1_dept_id": of["l1_dept_id"],
                     "raw_l1_dept_name": of["l1_dept_name"],
                     **of,
-                    "region": l1["region_zh"],
-                    "region_key": l1["region_key"],
-                    "city": l2["city"],
-                    "dept_region": "产研大区" if l1_key == "product_rd" else ("总部职能" if l1_key == "finance_ops" else "业务大区"),
+                    "region": exp_region_zh,
+                    "region_key": exp_region_key,
+                    "city": exp_city,
+                    "dept_region": "产研大区" if l1_key == "product_rd" else ("总部职能" if l1_key == "finance_ops" else "全球业务大区"),
                     "user_id": op["id"],
                     "operator_user_id": op["id"],
                     "operator_user_name": op["name_zh"],
-                    "contract_no": proj["contract_no"] if proj and cf_code not in ("EXP_OFFICE_AMORT", "EXP_LABOR_COST") else None,
+                    "contract_no": proj["contract_no"] if proj and cf_code != "EXP_LABOR_COST" else None,
                     "opportunity_status": proj["opportunity_status"] if proj else "赢单",
                     "is_early_entry": False,
                     "approval_status": "已通过",
@@ -838,7 +1023,7 @@ def main() -> None:
                     "signed_amount": -amt,
                     "remark": remark,
                     "is_demo_data": True,
-                    "_search_doc": f"{src_id} {vch_no} {l1['name_zh']} {l2['name_zh']} {op['name_zh']} {cf_item} {remark}",
+                    "_search_doc": f"{src_id} {vch_no} {l1['name_zh']} {l2['name_zh']} {exp_city} {op['name_zh']} {cf_item} {remark}",
                 })
 
                 ledger_rows.append({
@@ -855,17 +1040,17 @@ def main() -> None:
                     "raw_l1_dept_id": of["l1_dept_id"],
                     "raw_l1_dept_name": of["l1_dept_name"],
                     **of,
-                    "region": l1["region_zh"],
-                    "region_key": l1["region_key"],
-                    "city": l2["city"],
+                    "region": exp_region_zh,
+                    "region_key": exp_region_key,
+                    "city": exp_city,
                     "user_id": op["id"],
                     "is_period_expense": is_period,
                     "period_rule": period_rule,
                     "amount": amt,
                     "signed_amount": -amt,
-                    "contract_no": proj["contract_no"] if proj and cf_code not in ("EXP_OFFICE_AMORT", "EXP_LABOR_COST") else None,
+                    "contract_no": proj["contract_no"] if proj and cf_code != "EXP_LABOR_COST" else None,
                     "is_demo_data": True,
-                    "_search_doc": f"{src_id} {l1['name_zh']} {l2['name_zh']} {op['name_zh']} {cf_item}",
+                    "_search_doc": f"{src_id} {l1['name_zh']} {l2['name_zh']} {exp_city} {op['name_zh']} {cf_item}",
                 })
 
     # -----------------------------------------------------------------------
@@ -944,7 +1129,6 @@ def main() -> None:
         "COLL_PLANNED_YEAR": "planned_collection",
         "EXP_LABOR_COST": "labor",
         "EXP_REIMB_DOMESTIC": "employee_reimb",
-        "EXP_MEITUAN_DIRECT": "direct_pay",
         "EXP_PROJ_PROC": "project_procurement",
         "EXP_OUTSOURCE_CN_Q2PLUS": "outsource_cn_q2plus",
         "EXP_RD_WORKHOUR": "rd_manhour",
@@ -957,7 +1141,6 @@ def main() -> None:
         cat_key = cf_code_to_web_cat.get(row["cashflow_item_code"], "labor")
         gkey = (row["biz_date"], row["biz_month"], l1_key, l2_id, row["direction"], cat_key, bool(row["is_period_expense"]))
         if gkey not in daily_acc:
-            l1 = L1_BY_KEY[l1_key]
             l2_match = next((t["key"] for t in L2_TEAMS if t["id"] == l2_id), None)
             of = org_fields(l1_key, l2_match)
             daily_acc[gkey] = {
@@ -978,12 +1161,11 @@ def main() -> None:
 
     daily_cashflow_rows = sorted(daily_acc.values(), key=lambda r: (r["biz_date"], r["dept_key"], r["direction"]), reverse=True)
 
-    # Account managers monthly rollup
+    # Account managers monthly rollup (strictly single-role account_manager employees!)
     mgr_rows: list[dict[str, Any]] = []
     mgr_seq = 1
-    active_managers = [e for e in EMPLOYEES if e["is_manager"]]
     for biz_month in MONTHS:
-        for mgr in active_managers:
+        for mgr in all_account_managers:
             l2 = L2_BY_KEY[mgr["l2"]]
             l1 = L1_BY_KEY[l2["l1_key"]]
             of = org_fields(l1["key"], l2["key"])
@@ -1283,6 +1465,10 @@ def main() -> None:
             ("l1_dept_name", pa.string()),
             *org_fields_pa,
             ("milestone", pa.string()),
+            ("from_status", pa.string()),
+            ("to_status", pa.string()),
+            ("from_status_en", pa.string()),
+            ("to_status_en", pa.string()),
             ("is_demo_data", pa.bool_()),
         ]),
         "ads/current_month_daily.parquet": pa.schema([
@@ -1358,7 +1544,6 @@ def main() -> None:
     for rel_path, rows in datasets_by_path.items():
         abs_path = OUT_ROOT / rel_path
         meta = write_parquet(abs_path, rows, schemas[rel_path])
-        # Verify readability with DuckDB
         con = duckdb.connect(":memory:")
         cnt = con.execute(f"SELECT COUNT(*) FROM read_parquet('{abs_path.as_posix()}')").fetchone()[0]
         con.close()
@@ -1369,13 +1554,43 @@ def main() -> None:
             **meta,
         }
 
+    # Pre-packaged lightweight columnar JSON bootstrap bundle for <200ms instant first paint
+    bootstrap_payload = {
+        "schemaVersion": 2,
+        "format": "columnar",
+        "domainId": "novapulse",
+        "dataVersion": DATA_VERSION,
+        "anchorDate": ANCHOR_DATE_STR,
+        "publishedAt": PUBLISHED_AT,
+        "isDemoData": True,
+        "tables": {
+            "monthlyCube": pack_bootstrap_table(monthly_cube_rows),
+            "deptMonthlySummary": pack_bootstrap_table(dept_monthly_rows),
+            "dailyCashflowSummary": pack_bootstrap_table(daily_cashflow_rows),
+            "projects": pack_bootstrap_table(projects_rows),
+            "projectBoard": pack_bootstrap_table(project_board_rows),
+            "budgetReviews": pack_bootstrap_table(budget_review_rows),
+            "collections": pack_bootstrap_table(collections_rows),
+            "expenses": pack_bootstrap_table(expenses_rows),
+            "accountManagers": pack_bootstrap_table(mgr_rows),
+            "calendarMilestones": pack_bootstrap_table(milestone_rows),
+        },
+    }
+
+    bootstrap_text = json.dumps(bootstrap_payload, ensure_ascii=False, separators=(",", ":"))
+    bootstrap_path = OUT_ROOT / "bootstrap.json"
+    bootstrap_path.write_text(bootstrap_text, encoding="utf-8")
+
     manifest = {
         "schemaVersion": 1,
         "domainId": "novapulse",
         "dataVersion": DATA_VERSION,
+        "anchorDate": ANCHOR_DATE_STR,
         "publishedAt": PUBLISHED_AT,
         "isDemoData": True,
         "seed": SEED,
+        "bootstrapUrl": "/showcase-data/bootstrap.json",
+        "bootstrapBytes": len(bootstrap_text.encode("utf-8")),
         "summary": {
             "departments": len(L1_DEPTS),
             "subDepartments": len(L2_TEAMS),
@@ -1400,10 +1615,11 @@ def main() -> None:
     )
 
     print(
-        f"Generated NovaPulse BI Parquet lakehouse ({DATA_VERSION}): "
+        f"Generated NovaPulse BI global lakehouse ({DATA_VERSION}): "
         f"{len(artifacts_meta)} Parquet files, {len(projects_rows)} projects, "
-        f"{len(CLIENTS)} clients, {len(EMPLOYEES)} employees, "
-        f"{len(collections_rows)} collections, {len(expenses_rows)} expenses."
+        f"{len(CLIENTS)} global clients, {len(EMPLOYEES)} employees, "
+        f"{len(collections_rows)} collections, {len(expenses_rows)} expenses, "
+        f"bootstrap.json={len(bootstrap_text.encode('utf-8')) // 1024}KB."
     )
 
 

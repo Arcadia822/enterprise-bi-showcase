@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { ActivityRings, type ActivityMetric, type ActivityRingsDay } from '@local-bi/ui-kit/arc/activity-rings/activity-rings.tsx';
 import { AnimatedCounter } from '@local-bi/ui-kit/arc/animated-counter/animated-counter.tsx';
 import { Badge } from '@local-bi/ui-kit/arc/badge/badge.tsx';
+import { OfficeMap } from '@local-bi/ui-kit/arc/blocks';
 import { DonutChart, type DonutChartDatum } from '@local-bi/ui-kit/arc/donut-chart/donut-chart.tsx';
 import { EmptyState } from '@local-bi/ui-kit/arc/empty-state/empty-state.tsx';
 import { EntityRelationValue } from '@local-bi/ui-kit/arc/entity-relation';
@@ -27,6 +28,7 @@ import {
   getTodayOverviewSnapshot,
   resolveDepartmentScope,
 } from '../data/selectors.ts';
+import { buildOfficeMapHubs } from '../data/office-map-data.ts';
 import type { CashflowRecord, DepartmentKey, SpendCategoryKey } from '../data/types.ts';
 import { useI18n } from '../i18n/context.tsx';
 import {
@@ -57,6 +59,7 @@ export function TodayOverviewPage() {
     openDrilldown,
     dataset,
     departmentOptions,
+    directoryUsers,
     getDepartmentLabel,
     effectivePermissions,
     locationSearch,
@@ -170,6 +173,18 @@ export function TodayOverviewPage() {
   const todayDate = snapshot.date || latestBusinessDay;
   const todayDateLabel = todayDate ? formatDate(todayDate) : txt('最新业务日', 'Latest Day');
   const todayShort = todayDate ? todayDate.slice(5) : txt('当日', 'Today');
+
+  const officeMapHubs = useMemo(
+    () =>
+      buildOfficeMapHubs(dataset, {
+        mode: 'today',
+        date: todayDate || undefined,
+        allowedDepts,
+        effectivePermissions,
+        directoryUsers,
+      }),
+    [allowedDepts, dataset, directoryUsers, effectivePermissions, todayDate],
+  );
 
   const categoryDonutData = useMemo<DonutChartDatum[]>(
     () =>
@@ -783,6 +798,17 @@ export function TodayOverviewPage() {
         </DashboardGrid>
       ) : (
       <DashboardGrid>
+        <GridPanel span={12} as="div" surface="plain">
+          <OfficeMap
+            locale={locale}
+            title={txt(`全球办公枢纽 · 今日实况（${todayDateLabel}）`, `Global Office Hubs · Today (${todayDateLabel})`)}
+            hubs={officeMapHubs}
+            masked={privacyMask}
+            formatAmount={(v) => formatCompactCurrency(v)}
+            data-testid="today-office-map"
+          />
+        </GridPanel>
+
         <GridPanel span={3} as="div" surface="plain">
           <motion.button
             type="button"

@@ -81,6 +81,20 @@ export {
   type ResearchTurn,
 } from './research-run/research-run';
 export {
+  OfficeMap,
+  type OfficeHub,
+  type OfficeMacroRegion,
+  type OfficeMapProps,
+} from './office-map/office-map';
+export {
+  MAP_HEIGHT as OFFICE_MAP_HEIGHT,
+  MAP_WIDTH as OFFICE_MAP_WIDTH,
+  WORLD_LAND_PATHS as OFFICE_MAP_LAND_PATHS,
+  buildArcPath as buildOfficeMapArcPath,
+  projectLonLat as projectOfficeMapLonLat,
+  type MapPoint as OfficeMapPoint,
+} from './office-map/world-paths';
+export {
   DEFAULT_GLOBE_DATASET,
   RevenueGlobe,
   createGlobeDataset,

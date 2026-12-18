@@ -6,11 +6,24 @@ import { ArcImage } from "../lib/arc-provider";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./avatar.module.css";
 export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> { name: string; src?: string; size?: "sm" | "md" | "lg" | "xl"; status?: "online" | "offline"; masked?: boolean }
+function deriveMonogramInitials(cleanName: string): string {
+  if (!cleanName) return '?';
+  const parts = cleanName.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return parts.slice(0, 2).map(part => part[0]?.toUpperCase() ?? '').join('');
+  }
+  // For single-token CJK names (e.g. "林致远"), show the last 2 characters as a clean monogram;
+  // for single-token Latin names, show the first 2 uppercase letters.
+  if (/[\u4e00-\u9fff]/.test(cleanName)) {
+    return cleanName.length >= 2 ? cleanName.slice(-2) : cleanName;
+  }
+  return cleanName.slice(0, 2).toUpperCase();
+}
 export function Avatar({ name, src, size = "md", status, masked = false, className, ...props }: AvatarProps) {
   const hasSentinel = /[\u2060\u2061]/.test(name);
   const isMasked = masked || hasSentinel;
   const cleanName = name.replace(/[\u2060\u2061]/g, "").trim();
-  const initials = isMasked ? "•" : cleanName.split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("");
+  const initials = isMasked ? "•" : deriveMonogramInitials(cleanName);
   const reduceMotion = !!useReducedMotion();
   const image = useRef<HTMLImageElement>(null);
   const [failedSrc, setFailedSrc] = useState<string>();

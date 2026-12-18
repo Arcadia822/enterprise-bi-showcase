@@ -301,6 +301,10 @@ export interface LakehouseCalendarMilestoneRow extends LakehouseOrgHierarchyFiel
   readonly dept_name?: string | null;
   readonly dept_key?: string | null;
   readonly milestone?: string | null;
+  readonly from_status?: string | null;
+  readonly to_status?: string | null;
+  readonly from_status_en?: string | null;
+  readonly to_status_en?: string | null;
   readonly is_demo_data?: boolean;
 }
 
@@ -2101,6 +2105,10 @@ export function buildDatasetFromLakehouse(input: LakehouseHydrationInput): BiDat
     const deptInfo = resolveKeyAndMeta(ms.dept_key, ms.dept_name, false);
     const proj = str(ms.project_id) ? projectById.get(str(ms.project_id)) : undefined;
     const msName = str(ms.milestone) || '里程碑节点';
+    const fromZh = optStr(ms.from_status);
+    const toZh = optStr(ms.to_status);
+    const fromEn = optStr(ms.from_status_en);
+    const toEn = optStr(ms.to_status_en);
     calendarEvents.push({
       id: `ev_ms_${idx}_${proj?.contractNo ?? str(ms.project_id)}`,
       date: dt,
@@ -2108,6 +2116,12 @@ export function buildDatasetFromLakehouse(input: LakehouseHydrationInput): BiDat
       type: 'project_milestone',
       titleZh: proj ? `${proj.name} · ${msName}` : msName,
       titleEn: proj ? `${proj.name} · ${msName}` : msName,
+      subtitleZh: fromZh && toZh ? `${fromZh} → ${toZh}` : msName,
+      subtitleEn: fromEn && toEn ? `${fromEn} → ${toEn}` : msName,
+      previousStatusZh: fromZh,
+      nextStatusZh: toZh,
+      previousStatusEn: fromEn,
+      nextStatusEn: toEn,
       departmentKey: deptInfo.key === 'rd_period_pool' ? 'all' : deptInfo.key,
       contractNo: proj?.contractNo ?? null,
       amountCny: proj?.contractAmountCny ?? null,

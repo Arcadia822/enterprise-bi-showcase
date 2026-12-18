@@ -7,13 +7,18 @@ import '@local-bi/app-shell/shell.css';
 import { motionTokens } from '@local-bi/ui-kit/arc/lib/motion-tokens.ts';
 import './novapulse.css';
 import { NovaPulseAnalyticsProvider } from './analytics/novapulse-analytics-context.tsx';
-import { DrilldownModal } from './components/workbench/DrilldownModal.tsx';
 import { PrivacyBlurGuard } from './components/workbench/PrivacyBlurGuard.tsx';
 import { NovaPulseLogo, WorkbenchShell } from './components/workbench/WorkbenchShell.tsx';
 import { WorkbenchProvider, useWorkbench } from './context/workbench-context.tsx';
 import { I18nProvider, useI18n } from './i18n/context.tsx';
 import type { RouteId } from './data/types.ts';
 import { getFirstAllowedRoute, isPageAllowed } from './lib/permissions-scope.ts';
+
+const DrilldownModal = lazy(() =>
+  import('./components/workbench/DrilldownModal.tsx').then((m) => ({
+    default: m.DrilldownModal,
+  })),
+);
 
 const ActivitiesPage = lazy(() =>
   import('./pages/ActivitiesPage.tsx').then((m) => ({ default: m.ActivitiesPage })),
@@ -398,6 +403,16 @@ function NovaPulseRouteView() {
   );
 }
 
+function LazyDrilldownOverlay() {
+  const { activeDrilldown } = useWorkbench();
+  if (!activeDrilldown) return null;
+  return (
+    <Suspense fallback={null}>
+      <DrilldownModal />
+    </Suspense>
+  );
+}
+
 export const novapulseShellConfig: DomainShellConfig = {
   allowGuestLogin: false,
   supportsMcpWrite: false,
@@ -437,7 +452,7 @@ export const novapulseShellConfig: DomainShellConfig = {
     <WorkbenchShell>{children as ReactNode}</WorkbenchShell>
   ),
   renderRoute: () => <NovaPulseRouteView />,
-  renderOverlays: () => <DrilldownModal />,
+  renderOverlays: () => <LazyDrilldownOverlay />,
 };
 
 export function NovaPulseWorkbenchApp({ runtime }: { runtime: BiShellRuntimeContext }) {

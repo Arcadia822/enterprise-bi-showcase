@@ -407,6 +407,10 @@ export interface CalendarNodeEvent {
   titleEn: string;
   subtitleZh?: string;
   subtitleEn?: string;
+  previousStatusZh?: string | null;
+  nextStatusZh?: string | null;
+  previousStatusEn?: string | null;
+  nextStatusEn?: string | null;
   departmentKey: DepartmentKey | 'all';
   contractNo?: string | null;
   amountCny?: number | null;

@@ -10,7 +10,7 @@ import { ScrollArea } from '@local-bi/ui-kit/arc/scroll-area';
 import SegmentedControl from '@local-bi/ui-kit/arc/segmented-control/segmented-control.tsx';
 import { SortableDataTable, type DataColumn } from '@local-bi/ui-kit/arc/sortable-data-table/sortable-data-table.tsx';
 import { SplitBar, type SplitSegment } from '@local-bi/ui-kit/arc/split-bar/split-bar.tsx';
-import { MrrWaterfall, RevenueGlobe, type WaterfallData, type WaterfallLabels } from '@local-bi/ui-kit/arc/blocks';
+import { MrrWaterfall, OfficeMap, type WaterfallData, type WaterfallLabels } from '@local-bi/ui-kit/arc/blocks';
 import { computeDateRangePreset, isValidIsoDate } from '@local-bi/ui-kit/arc/date-range-picker/utils';
 import { resolveCashflowItem } from '../../contracts/domain-taxonomy.ts';
 import { DashboardGrid, GridPanel } from '../components/workbench/DashboardGrid.tsx';
@@ -35,7 +35,7 @@ import {
   resolveDepartmentScope,
 } from '../data/selectors.ts';
 import type { DepartmentKey, ProjectItem, SpendCategoryKey } from '../data/types.ts';
-import { NOVAPULSE_GLOBE_CURRENCY, buildGlobeDataset } from '../data/globe-data.ts';
+import { buildOfficeMapHubs } from '../data/office-map-data.ts';
 import { useI18n } from '../i18n/context.tsx';
 import {
   clampDepartmentScope,
@@ -58,6 +58,7 @@ export function OverviewPage() {
     openDrilldown,
     dataset,
     departmentOptions,
+    directoryUsers,
     getDepartmentLabel,
     effectivePermissions,
     route,
@@ -181,16 +182,24 @@ export function OverviewPage() {
     ytdMonths[ytdMonths.length - 1] ?? dataset.meta.currentMonth ?? '';
 
   const ytdRange = useMemo(() => {
+    const firstMonthStart = firstMonth ? `${firstMonth}-01` : '';
     if (isValidIsoDate(datasetDateBounds.referenceDate)) {
-      return computeDateRangePreset(
+      const computed = computeDateRangePreset(
         'ytd',
         datasetDateBounds.referenceDate,
         datasetDateBounds.minDate || undefined,
         datasetDateBounds.maxDate || undefined,
       );
+      if (firstMonthStart && firstMonthStart < computed.startDate) {
+        return {
+          startDate: firstMonthStart,
+          endDate: computed.endDate || latestBusinessDay || '',
+        };
+      }
+      return computed;
     }
     return {
-      startDate: firstMonth ? `${firstMonth}-01` : '',
+      startDate: firstMonthStart,
       endDate: latestBusinessDay || '',
     };
   }, [datasetDateBounds, firstMonth, latestBusinessDay]);
@@ -198,13 +207,16 @@ export function OverviewPage() {
   const ytdStartDate = ytdRange.startDate || '';
   const ytdEndDate = ytdRange.endDate || latestBusinessDay || '';
 
-  const globeDataset = useMemo(
+  const officeMapHubs = useMemo(
     () =>
-      buildGlobeDataset(dataset, {
-        startDate: ytdStartDate || undefined,
-        endDate: ytdEndDate || undefined,
+      buildOfficeMapHubs(dataset, {
+        mode: 'year',
+        months: ytdMonths,
+        allowedDepts,
+        effectivePermissions,
+        directoryUsers,
       }),
-    [dataset, ytdEndDate, ytdStartDate],
+    [allowedDepts, dataset, directoryUsers, effectivePermissions, ytdMonths],
   );
 
   const periodRangeLabel = useMemo(() => {
@@ -1993,51 +2005,40 @@ export function OverviewPage() {
   }, [heatmapMetric, heatmapModel.days, isZh, latestBusinessDay, periodRangeLabel, privacyMask]);
   const heatmapAi = useChartAiInsight(heatmapAiConfig);
 
-  const globeAiConfig = useMemo<ChartAiConfig>(() => {
-    const drivers: ChartAiConfig['answer']['drivers'] = snapshot.byDepartment
-      .slice()
-      .sort((a, b) => b.collectionCny - a.collectionCny)
+  const officeMapAiConfig = useMemo<ChartAiConfig>(() => {
+    const drivers: ChartAiConfig['answer']['drivers'] = officeMapHubs
       .slice(0, 3)
-      .map((d, idx) => ({
-        id: `ov-globe-${d.departmentKey}`,
-        label: isZh ? d.nameZh : d.nameEn,
-        value: d.collectionCny,
-        formatted: formatCompactCurrency(d.collectionCny),
+      .map((h, idx) => ({
+        id: `ov-hub-${h.id}`,
+        label: isZh ? h.cityZh : h.cityEn,
+        value: h.collectionCny,
+        formatted: formatCompactCurrency(h.collectionCny),
         tone: idx === 0 ? 'good' : 'neutral',
       }));
-    const lead = [...snapshot.byDepartment].sort((a, b) => b.collectionCny - a.collectionCny)[0];
-    const globeSnap = globeDataset.snapshotAt(globeDataset.nowSeconds);
-    const activeRegions = globeDataset.regions
-      .map((reg, idx) => ({
-        label: isZh ? reg.nameZh : reg.name,
-        amount: globeSnap.regions[idx] ?? 0,
-      }))
-      .filter((r) => r.amount > 0)
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 3)
-      .map((r) => r.label);
-    const regionSummary =
-      activeRegions.length > 0
-        ? activeRegions.join(isZh ? '、' : ', ')
-        : txt('各主要交付区域', 'active regional hubs');
+    const leadHub = officeMapHubs[0];
+    const hubSummary =
+      officeMapHubs
+        .slice(0, 4)
+        .map((h) => (isZh ? h.cityZh : h.cityEn))
+        .join(isZh ? '、' : ', ') || txt('全球主要枢纽', 'global hubs');
     return {
-      chartTitle: txt('全球项目回款流向', 'Global Project Collections'),
+      chartTitle: txt('全球办公枢纽与项目回款分布', 'Global Office Hubs & Collections'),
       answer: {
         segments: [
           {
             text: txt(
-              `${periodRangeLabel} 全球各交付区域项目合计实收 `,
-              `${periodRangeLabel} actual receipts across regional project hubs total `,
+              `${periodRangeLabel} 全球 ${officeMapHubs.length} 个办公枢纽项目合计实收 `,
+              `${periodRangeLabel} receipts across ${officeMapHubs.length} global hubs total `,
             ),
           },
           {
             text: formatCompactCurrency(snapshot.ytdCollectionCny),
-            driver: lead ? `ov-globe-${lead.departmentKey}` : undefined,
+            driver: leadHub ? `ov-hub-${leadHub.id}` : undefined,
           },
           {
             text: txt(
-              `，主要由 ${regionSummary} 等核心交付区域贡献回款。`,
-              `, led by ${regionSummary} project accounts.`,
+              `，主要由 ${hubSummary} 等核心枢纽贡献回款。`,
+              `, led by ${hubSummary}.`,
             ),
           },
         ],
@@ -2045,12 +2046,12 @@ export function OverviewPage() {
       },
       followUps: [],
       askAiPrompt: txt(
-        `基于各项目所属大区与城市回款分布，分析 ${regionSummary} 等区域回款贡献度与后续在途催收优先级。`,
-        `Analyze YTD regional collection contributions across ${regionSummary}.`,
+        `基于全球办公枢纽回款与项目分布，分析 ${hubSummary} 等核心区域的回款贡献与海外交付拓展机会。`,
+        `Analyze YTD global office hub collections and delivery opportunities across ${hubSummary}.`,
       ),
     };
-  }, [formatCompactCurrency, globeDataset, isZh, periodRangeLabel, snapshot.byDepartment, snapshot.ytdCollectionCny]);
-  const globeAi = useChartAiInsight(globeAiConfig);
+  }, [formatCompactCurrency, isZh, officeMapHubs, periodRangeLabel, snapshot.ytdCollectionCny]);
+  const officeMapAi = useChartAiInsight(officeMapAiConfig);
 
   return (
     <div className={styles.page}>
@@ -2080,6 +2081,30 @@ export function OverviewPage() {
         </DashboardGrid>
       ) : (
       <DashboardGrid>
+        <GridPanel span={12} as="div" surface="plain">
+          <OfficeMap
+            locale={locale}
+            title={txt(`全球办公枢纽 · 年度版图（${periodRangeLabel}）`, `Global Office Footprint · ${periodRangeLabel}`)}
+            hubs={officeMapHubs}
+            masked={privacyMask}
+            formatAmount={(v) => formatCompactCurrency(v)}
+            headerExtra={<ChartAiTrigger {...officeMapAi.triggerProps} />}
+            data-testid="year-office-map"
+          />
+          <ChartAiDrawer
+            {...officeMapAi.drawerProps}
+            renderChart={() => (
+              <OfficeMap
+                locale={locale}
+                title={txt(`全球办公枢纽 · 年度版图（${periodRangeLabel}）`, `Global Office Footprint · ${periodRangeLabel}`)}
+                hubs={officeMapHubs}
+                masked={privacyMask}
+                formatAmount={(v) => formatCompactCurrency(v)}
+              />
+            )}
+          />
+        </GridPanel>
+
         <GridPanel span={3} as="article" surface="card" className={styles.kpiPanel}>
           <div className={styles.kpiTop}>
             <p className={styles.kpiLabel}>{t.kpi.ytdCollection}</p>
@@ -2660,57 +2685,6 @@ export function OverviewPage() {
               itemName={{ one: txt('个项目', 'project'), other: txt('个项目', 'projects') }}
             />
           </div>
-        </GridPanel>
-
-        <GridPanel span={12} as="div" surface="plain">
-          {dataset.records.length === 0 ? (
-            <EmptyState title={t.drilldown.noRecords} />
-          ) : (
-            <>
-              <RevenueGlobe
-                locale={locale}
-                dataset={globeDataset}
-                currencyConfig={NOVAPULSE_GLOBE_CURRENCY}
-                masked={privacyMask}
-                title={txt('全球项目回款流向', 'Global Project Collections')}
-                labels={{
-                  summaryMetricNoun: txt('累计实收', 'YTD collections total'),
-                  summaryCountUnit: txt('笔', 'payments'),
-                  kpiLabel: txt('YTD 实际回款', 'YTD Collections'),
-                  countLabel: txt('入账笔数', 'Settlements'),
-                  recentWindowLabel: txt('收官期回款', 'Closing Window'),
-                  tipAmountLabel: txt('累计回款', 'YTD Collections'),
-                  tipCountLabel: txt('结算笔数', 'Payments'),
-                  tableAmountLabel: txt('回款金额', 'Revenue'),
-                  tableCountLabel: txt('笔数', 'Payments'),
-                }}
-                headerExtra={<ChartAiTrigger {...globeAi.triggerProps} />}
-              />
-              <ChartAiDrawer
-                {...globeAi.drawerProps}
-                renderChart={() => (
-                  <RevenueGlobe
-                    locale={locale}
-                    dataset={globeDataset}
-                    currencyConfig={NOVAPULSE_GLOBE_CURRENCY}
-                    masked={privacyMask}
-                    title={txt('全球项目回款流向', 'Global Project Collections')}
-                    labels={{
-                      summaryMetricNoun: txt('累计实收', 'YTD collections total'),
-                      summaryCountUnit: txt('笔', 'payments'),
-                      kpiLabel: txt('YTD 实际回款', 'YTD Collections'),
-                      countLabel: txt('入账笔数', 'Settlements'),
-                      recentWindowLabel: txt('收官期回款', 'Closing Window'),
-                      tipAmountLabel: txt('累计回款', 'YTD Collections'),
-                      tipCountLabel: txt('结算笔数', 'Payments'),
-                      tableAmountLabel: txt('回款金额', 'Revenue'),
-                      tableCountLabel: txt('笔数', 'Payments'),
-                    }}
-                  />
-                )}
-              />
-            </>
-          )}
         </GridPanel>
       </DashboardGrid>
       )}

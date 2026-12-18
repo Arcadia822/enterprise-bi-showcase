@@ -7,9 +7,10 @@
     "dev": "pnpm --filter @local-bi/web dev",
     "build": "pnpm --filter @local-bi/web build",
     "preview": "pnpm --filter @local-bi/web preview",
-    "typecheck": "pnpm --filter \"@local-bi/*\" typecheck",
+    "typecheck": "pnpm --filter \"@local-bi/*\" typecheck && tsc -p tsconfig.api.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "bun test test",
     "generate:data": "uv run --with pyarrow --with duckdb python3 scripts/generate-showcase-data.py",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
     "lint:scrollbars": "node scripts/check-standard-scrollbars.mjs",
     "audit:anonymization": "node scripts/audit-anonymization.mjs"
   },

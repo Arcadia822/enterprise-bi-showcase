@@ -103,6 +103,40 @@
   min-width: 0;
 }
 
+.transitionPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in oklab, var(--tone-teal) 28%, var(--border));
+  background: color-mix(in oklab, var(--tone-teal) 10%, var(--surface));
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.transitionInline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.transitionFrom {
+  color: var(--text-secondary);
+}
+
+.transitionArrow {
+  color: var(--tone-teal);
+  font-weight: 600;
+}
+
+.transitionTo {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
 .inboxAvatar {
   width: 26px;
   height: 26px;

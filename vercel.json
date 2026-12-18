@@ -58,7 +58,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|avatars/).*)",
       "destination": "/index.html"
     }
   ]

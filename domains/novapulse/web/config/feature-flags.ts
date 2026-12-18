@@ -1,5 +1,8 @@
 export function resolveAiFeaturesEnabled(rawValue?: unknown): boolean {
-  return rawValue === 'true';
+  if (rawValue === 'false' || rawValue === false) {
+    return false;
+  }
+  return true;
 }
 
 export const AI_FEATURES_ENABLED: boolean = resolveAiFeaturesEnabled(

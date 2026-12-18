@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, type BadgeTone } from '@local-bi/ui-kit/arc/badge/badge.tsx';
+import { OfficeMap } from '@local-bi/ui-kit/arc/blocks';
 import { BarChart, type BarChartDatum } from '@local-bi/ui-kit/arc/bar-chart/bar-chart.tsx';
 import { DonutChart, type DonutChartDatum } from '@local-bi/ui-kit/arc/donut-chart/donut-chart.tsx';
 import { EmptyState } from '@local-bi/ui-kit/arc/empty-state/empty-state.tsx';
@@ -21,6 +22,7 @@ import { ContractField, Money, PersonField, ProjectField } from '../components/w
 import { useNovaPulseAnalytics } from '../analytics/novapulse-analytics-context.tsx';
 import { useWorkbench } from '../context/workbench-context.tsx';
 import { getMonthOverviewSnapshot, resolveDepartmentScope } from '../data/selectors.ts';
+import { buildOfficeMapHubs } from '../data/office-map-data.ts';
 import type { CashflowRecord, DepartmentKey } from '../data/types.ts';
 import { useI18n } from '../i18n/context.tsx';
 import {
@@ -51,6 +53,7 @@ export function MonthOverviewPage() {
     openDrilldown,
     dataset,
     departmentOptions,
+    directoryUsers,
     getDepartmentLabel,
     effectivePermissions,
     locationSearch,
@@ -69,6 +72,7 @@ export function MonthOverviewPage() {
   const {
     locale,
     t,
+    privacyMask,
     formatCompactCurrency,
     formatDate,
     formatMonth,
@@ -155,6 +159,18 @@ export function MonthOverviewPage() {
   const currentMonthLabel = snapshot.month
     ? formatMonth(snapshot.month)
     : txt('当月', 'Current Month');
+
+  const officeMapHubs = useMemo(
+    () =>
+      buildOfficeMapHubs(dataset, {
+        mode: 'month',
+        month: snapshot.month || undefined,
+        allowedDepts,
+        effectivePermissions,
+        directoryUsers,
+      }),
+    [allowedDepts, dataset, directoryUsers, effectivePermissions, snapshot.month],
+  );
   const currentMonthShort = snapshot.month
     ? isZh
       ? `${Number(snapshot.month.slice(5, 7))}月`
@@ -778,6 +794,17 @@ export function MonthOverviewPage() {
         </DashboardGrid>
       ) : (
       <DashboardGrid>
+        <GridPanel span={12} as="div" surface="plain">
+          <OfficeMap
+            locale={locale}
+            title={txt(`全球办公枢纽 · 本月分布（${currentMonthLabel}）`, `Global Office Hubs · ${currentMonthLabel}`)}
+            hubs={officeMapHubs}
+            masked={privacyMask}
+            formatAmount={(v) => formatCompactCurrency(v)}
+            data-testid="month-office-map"
+          />
+        </GridPanel>
+
         <GridPanel span={3} as="article" surface="card" className={styles.kpiPanel}>
           <div className={styles.kpiTop}>
             <p className={styles.kpiLabel}>{txt('本月实际回款', 'MTD Receipts')}</p>

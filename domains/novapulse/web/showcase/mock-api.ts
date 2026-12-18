@@ -19,6 +19,20 @@ import {
   getOwnAssignedRoles,
   getShowcaseSandboxEngine,
 } from './sandbox-store.ts';
+import {
+  SHOWCASE_ANCHOR_DATE,
+  computeShowcaseDeltaDays,
+  shiftIsoDate,
+  shiftIsoTimestamp,
+} from './date-shift.ts';
+import {
+  buildAuthorizedBootstrapDataset,
+  loadShowcaseBootstrap,
+} from './bootstrap-loader.ts';
+import {
+  executeShowcaseMcpTool,
+  listAuthorizedMcpTools,
+} from './mcp-tool-runner.ts';
 
 function jsonResponse(body: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -80,6 +94,11 @@ export function createShowcaseFetch(
     const url = resolveRequestUrl(input);
     const pathname = url.pathname;
     const method = resolveRequestMethod(input, init);
+
+    // Always allow real Vercel Serverless AI chat proxy to pass through to network
+    if (pathname === '/api/ai/chat') {
+      return rawFetch(input, init);
+    }
 
     const isIntercepted =
       pathname.startsWith('/api/') ||
@@ -333,7 +352,7 @@ export function createShowcaseFetch(
       return jsonResponse(authed.eff);
     }
 
-    // 6. Dataset Manifest, Taxonomy & Domain Meta
+    // 6. Dataset Manifest, Taxonomy, Domain Meta & In-Browser MCP Endpoints
     if (method === 'GET' && pathname === '/api/meta/domain') {
       const authed = requireActiveSession();
       if (!authed.ok) return authed.response;
@@ -341,8 +360,79 @@ export function createShowcaseFetch(
         ok: true,
         domainId: 'novapulse',
         slices: NOVAPULSE_SLICES,
-        mcpTools: [],
+        mcpTools: listAuthorizedMcpTools(authed.eff),
       });
+    }
+
+    if (method === 'GET' && pathname === '/api/mcp/tools') {
+      const authed = requireActiveSession();
+      if (!authed.ok) return authed.response;
+      const manifestFile = engine.getManifestFile();
+      const permHash = engine.computePermHash(authed.identity, state.policyRevision);
+      return jsonResponse({
+        ok: true,
+        domainId: 'novapulse',
+        dataVersion: manifestFile.dataVersion,
+        securityEpoch: state.securityEpoch,
+        permHash,
+        tools: listAuthorizedMcpTools(authed.eff),
+      });
+    }
+
+    if (method === 'POST' && pathname === '/api/mcp/call') {
+      const authed = requireActiveSession();
+      if (!authed.ok) return authed.response;
+      const body = await parseRequestJson(init);
+      const toolName = typeof body.name === 'string' ? body.name.trim() : '';
+      const toolArgs =
+        body.arguments && typeof body.arguments === 'object' && !Array.isArray(body.arguments)
+          ? (body.arguments as Record<string, unknown>)
+          : {};
+      if (!toolName) {
+        return errorResponse(400, 'INVALID_MCP_REQUEST', 'Missing tool name');
+      }
+      const bootstrap = await loadShowcaseBootstrap(rawFetch, init?.signal ?? undefined);
+      if (!bootstrap) {
+        return errorResponse(503, 'DATASET_UNAVAILABLE', 'Showcase bootstrap dataset not available');
+      }
+      const taxonomy = engine.buildTaxonomyManifest();
+      const { dataset } = buildAuthorizedBootstrapDataset({
+        bootstrap,
+        effectivePermissions: authed.eff,
+        taxonomy,
+      });
+      const result = executeShowcaseMcpTool(toolName, toolArgs, {
+        dataset,
+        effectivePermissions: authed.eff,
+        role: authed.eff.isAdmin ? 'ops_admin' : 'dept_head',
+        locale: 'zh',
+        directoryUsers: engine.getDirectoryUsers(undefined, 100),
+        getDepartmentLabel: (key) => {
+          if (key === 'all') return '全集团';
+          const hit = taxonomy.departments.find((d) => d.key === key);
+          return hit?.labelZh ?? String(key);
+        },
+      });
+      const manifestFile = engine.getManifestFile();
+      const permHash = engine.computePermHash(authed.identity, state.policyRevision);
+      return jsonResponse(
+        {
+          ok: result.ok,
+          domainId: 'novapulse',
+          tool: result.tool,
+          authorized: result.authorized,
+          ...(result.deniedReason ? { deniedReason: result.deniedReason } : {}),
+          readOnly: true,
+          tier: 'domain',
+          dataVersion: manifestFile.dataVersion,
+          securityEpoch: state.securityEpoch,
+          permHash,
+          scopeNote: result.scopeNote,
+          rowCount: result.rowCount,
+          data: result.data,
+        },
+        result.authorized ? 200 : 403,
+      );
     }
 
     if (method === 'GET' && pathname === '/api/datasets/taxonomy') {
@@ -382,10 +472,12 @@ export function createShowcaseFetch(
         });
       }
 
+      const anchorDate = manifestFile.anchorDate || SHOWCASE_ANCHOR_DATE;
+      const deltaDays = computeShowcaseDeltaDays(anchorDate);
       const payload: DatasetManifestResponse = {
         domainId: 'novapulse',
         dataVersion: manifestFile.dataVersion,
-        generatedAt: manifestFile.publishedAt,
+        generatedAt: shiftIsoTimestamp(manifestFile.publishedAt, deltaDays),
         isDemoData: true,
         sourceMode: 'local-demo',
         permHash: authz.permHash,
@@ -666,6 +758,10 @@ export function createShowcaseFetch(
     // 11. System Status & Freshness (public status page)
     if (method === 'GET' && pathname === '/api/status') {
       const manifestFile = engine.getManifestFile();
+      const anchorDate = manifestFile.anchorDate || SHOWCASE_ANCHOR_DATE;
+      const deltaDays = computeShowcaseDeltaDays(anchorDate);
+      const shiftedPublishedAt = shiftIsoTimestamp(manifestFile.publishedAt, deltaDays);
+      const todayCompact = shiftIsoDate(anchorDate, deltaDays).replace(/-/g, '');
       return jsonResponse({
         ok: true,
         status: 'healthy',
@@ -674,7 +770,7 @@ export function createShowcaseFetch(
         domainId: 'novapulse',
         releasePointer: {
           activeVersion: manifestFile.dataVersion,
-          publishedAt: manifestFile.publishedAt,
+          publishedAt: shiftedPublishedAt,
           isDemoData: true,
           storageBackend: 'static-parquet',
           rollbackTargetVersion: null,
@@ -687,10 +783,10 @@ export function createShowcaseFetch(
         },
         recentBatches: [
           {
-            batchId: 'batch_20261217_01',
+            batchId: `batch_${todayCompact}_01`,
             status: 'succeeded',
-            startedAt: manifestFile.publishedAt,
-            finishedAt: manifestFile.publishedAt,
+            startedAt: shiftedPublishedAt,
+            finishedAt: shiftedPublishedAt,
             isDemoData: true,
             rowCount: manifestFile.summary.ledgerRows ?? 680,
           },
@@ -698,7 +794,7 @@ export function createShowcaseFetch(
         versions: [
           {
             version: manifestFile.dataVersion,
-            publishedAt: manifestFile.publishedAt,
+            publishedAt: shiftedPublishedAt,
             isActive: true,
             isDemoData: true,
           },

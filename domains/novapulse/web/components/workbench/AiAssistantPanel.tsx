@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { KeyRound, ShieldCheck, X } from 'lucide-react';
 import { AiMascot } from '@local-bi/ui-kit/arc/ai-mascot/ai-mascot.tsx';
 import {
   AiChat,
@@ -14,11 +14,17 @@ import {
   ClaudeMark,
   PostgresqlMark,
 } from '@local-bi/ui-kit/arc/blocks/ai-chat/ai-chat-marks.tsx';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@local-bi/ui-kit/arc/popover/popover.tsx';
 import type { EffectivePermissionsResponse, Locale } from '@local-bi/contracts';
 import { useWorkbench } from '../../context/workbench-context.tsx';
 import type {
   BiDataset,
   DepartmentKey,
+  DirectoryUserItem,
   RoleId,
   SpendCategoryKey,
 } from '../../data/types.ts';
@@ -34,10 +40,64 @@ import {
 import { useI18n } from '../../i18n/context.tsx';
 import {
   isBudgetReviewAllowedByDataSource,
+  isPageAllowed,
   isProjectAllowedByDataSource,
   isRecordAllowedByDataSource,
 } from '../../lib/permissions-scope.ts';
+import {
+  SHOWCASE_MCP_TOOLS,
+  executeShowcaseMcpTool,
+  getOpenAiToolDefinitions,
+  listAuthorizedMcpTools,
+  type ShowcaseMcpToolResult,
+} from '../../showcase/mcp-tool-runner.ts';
 import styles from './AiAssistantPanel.module.css';
+
+export const BYOK_SESSION_STORAGE_KEY = 'novapulse_ai_byok_session_v1';
+
+export interface ByokSessionConfig {
+  readonly apiKey: string;
+  readonly baseUrl: string;
+  readonly model: string;
+}
+
+export function readByokSessionConfig(): ByokSessionConfig {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) {
+      return { apiKey: '', baseUrl: '', model: '' };
+    }
+    const raw = window.sessionStorage.getItem(BYOK_SESSION_STORAGE_KEY);
+    if (!raw) return { apiKey: '', baseUrl: '', model: '' };
+    const parsed = JSON.parse(raw) as Partial<ByokSessionConfig>;
+    return {
+      apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
+      baseUrl: typeof parsed.baseUrl === 'string' ? parsed.baseUrl.trim() : '',
+      model: typeof parsed.model === 'string' ? parsed.model.trim() : '',
+    };
+  } catch {
+    return { apiKey: '', baseUrl: '', model: '' };
+  }
+}
+
+export function writeByokSessionConfig(cfg: ByokSessionConfig): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (!cfg.apiKey.trim() && !cfg.baseUrl.trim() && !cfg.model.trim()) {
+      window.sessionStorage.removeItem(BYOK_SESSION_STORAGE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      BYOK_SESSION_STORAGE_KEY,
+      JSON.stringify({
+        apiKey: cfg.apiKey.trim(),
+        baseUrl: cfg.baseUrl.trim(),
+        model: cfg.model.trim(),
+      }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function scopeAiDataset(
   dataset: BiDataset,
@@ -67,6 +127,7 @@ export interface AiAnswerContext {
   locale: Locale;
   effectivePermissions?: EffectivePermissionsResponse | null;
   allowPeriodExpenseDetail?: boolean;
+  directoryUsers?: readonly DirectoryUserItem[];
   maskName: (value: string) => string;
   maskProject: (value: string) => string;
   maskContract: (value: string) => string;
@@ -80,6 +141,8 @@ export interface AiAnswerContext {
 interface GeneratedAnswer {
   reasoning: string;
   toolName: string;
+  mcpToolKey: string;
+  mcpArgs: Record<string, unknown>;
   toolSummary: string;
   toolInput: string[];
   markdown: string;
@@ -103,12 +166,344 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+function selectLocalMcpCallForPrompt(
+  prompt: string,
+  deptScope: DepartmentKey | 'all',
+  effectivePermissions?: EffectivePermissionsResponse | null,
+): { readonly tool: string; readonly args: Record<string, unknown> } {
+  const lower = prompt.toLowerCase();
+  if (lower.includes('权限') || lower.includes('permission') || lower.includes('rls') || lower.includes('能看')) {
+    return { tool: 'bi_get_active_permissions', args: {} };
+  }
+  if (lower.includes('全球') || lower.includes('海外') || lower.includes('办公') || lower.includes('hub') || lower.includes('office') || lower.includes('global')) {
+    const allowedPeriod =
+      !effectivePermissions || effectivePermissions.isAdmin || isPageAllowed('overview', effectivePermissions)
+        ? 'year'
+        : isPageAllowed('overview-month', effectivePermissions)
+          ? 'month'
+          : 'today';
+    return { tool: 'bi_query_global_offices', args: { period: allowedPeriod } };
+  }
+  if (lower.includes('用工') || lower.includes('人力') || lower.includes('人员') || lower.includes('员工') || lower.includes('labor') || lower.includes('people')) {
+    return {
+      tool: 'bi_query_people_cost',
+      args: { ...(deptScope !== 'all' ? { department: deptScope } : {}), limit: 15 },
+    };
+  }
+  if (lower.includes('期间费用') || lower.includes('period expense')) {
+    return {
+      tool: 'bi_query_expenses',
+      args: { includePeriodExpense: true, limit: 20 },
+    };
+  }
+  if (lower.includes('支出') || lower.includes('费用') || lower.includes('expense') || lower.includes('spend')) {
+    return {
+      tool: 'bi_query_expenses',
+      args: { ...(deptScope !== 'all' ? { department: deptScope } : {}), limit: 15 },
+    };
+  }
+  if (lower.includes('预算') || lower.includes('budget')) {
+    return {
+      tool: 'bi_query_budget_reviews',
+      args: { ...(deptScope !== 'all' ? { department: deptScope } : {}), limit: 15 },
+    };
+  }
+  if (lower.includes('在途') || lower.includes('应收') || lower.includes('in-transit') || lower.includes('回款')) {
+    return {
+      tool: 'bi_query_collections',
+      args: {
+        ...(deptScope !== 'all' ? { department: deptScope } : {}),
+        direction: lower.includes('在途') || lower.includes('in-transit') ? 'in_transit' : 'all',
+        limit: 15,
+      },
+    };
+  }
+  if (lower.includes('项目') || lower.includes('垫资') || lower.includes('project') || lower.includes('advance') || lower.includes('合同')) {
+    return {
+      tool: 'bi_query_projects',
+      args: {
+        ...(deptScope !== 'all' ? { department: deptScope } : {}),
+        riskOnly: lower.includes('垫资') || lower.includes('风险') || lower.includes('risk'),
+        limit: 10,
+      },
+    };
+  }
+  if (lower.includes('今日') || lower.includes('日报') || lower.includes('today')) {
+    return {
+      tool: 'bi_get_dashboard_summary',
+      args: { period: 'today', ...(deptScope !== 'all' ? { department: deptScope } : {}) },
+    };
+  }
+  if (lower.includes('本月') || lower.includes('月度') || lower.includes('month')) {
+    return {
+      tool: 'bi_get_dashboard_summary',
+      args: { period: 'month', ...(deptScope !== 'all' ? { department: deptScope } : {}) },
+    };
+  }
+  return {
+    tool: 'bi_get_dashboard_summary',
+    args: { period: 'year', ...(deptScope !== 'all' ? { department: deptScope } : {}) },
+  };
+}
+
 export function buildAiGroundedAnswer(
   prompt: string,
   s: AiAnswerContext,
 ): GeneratedAnswer {
   const isZh = s.locale === 'zh';
-  const lower = prompt.toLowerCase();
+  const plan = selectLocalMcpCallForPrompt(prompt, s.departmentScope, s.effectivePermissions);
+
+  // Execute the real V3-permission-enforced in-browser MCP tool!
+  if (s.effectivePermissions) {
+    const mcpResult = executeShowcaseMcpTool(plan.tool, plan.args, {
+      dataset: s.dataset,
+      effectivePermissions: s.effectivePermissions,
+      role: s.role,
+      locale: s.locale,
+      allowPeriodExpenseDetail: s.allowPeriodExpenseDetail,
+      directoryUsers: s.directoryUsers,
+      getDepartmentLabel: s.getDepartmentLabel,
+    });
+
+    const spec = SHOWCASE_MCP_TOOLS.find((t) => t.name === plan.tool);
+    const toolDisplay = spec ? (isZh ? spec.labelZh : spec.labelEn) : plan.tool;
+
+    if (!mcpResult.authorized) {
+      return {
+        reasoning: isZh
+          ? `在浏览器 MCP Tool Runner 中执行 \`${plan.tool}\`，实时校验当前身份的 V3 权限策略。`
+          : `Executing \`${plan.tool}\` inside the in-browser MCP Tool Runner under live V3 permissions.`,
+        toolName: `${toolDisplay} (${isZh ? '权限拦截' : 'Blocked'})`,
+        mcpToolKey: plan.tool,
+        mcpArgs: plan.args,
+        toolSummary: mcpResult.deniedReason ?? 'PERMISSION_DENIED',
+        toolInput: [`${plan.tool}(${JSON.stringify(plan.args)})`],
+        markdown: isZh
+          ? `**V3 权限策略已拦截该查询（\`${mcpResult.deniedReason ?? 'PERMISSION_DENIED'}\`）**\n\n- **当前范围**：${mcpResult.scopeNote}\n- **调用工具**：\`${plan.tool}\`\n- **原因**：当前切换的角色未获授权读取对应数据源或页面。你可以在左下角切换演示身份（如超级管理员或财务分析师），或前往「权限管理」实时修改 V3 规则后重新提问。`
+          : `**Blocked by V3 Permission Policy (\`${mcpResult.deniedReason ?? 'PERMISSION_DENIED'}\`)**\n\n- **Active Scope**: ${mcpResult.scopeNote}\n- **MCP Tool**: \`${plan.tool}\`\n- **Reason**: The active persona is not authorized to read this data source or page. Switch personas in the bottom-left sidebar or edit V3 rules live in Permissions to test immediate enforcement.`,
+      };
+    }
+
+    if (plan.tool === 'bi_get_active_permissions') {
+      const data = mcpResult.data as {
+        userId: string;
+        isAdmin: boolean;
+        allowedPages: string[];
+        dataSources: Record<string, { allowed: boolean; mode: string }>;
+      };
+      const dsLines = Object.entries(data.dataSources)
+        .map(
+          ([k, v]) =>
+            `- \`${k}\`: **${v.allowed ? (isZh ? `允许 (${v.mode})` : `Allowed (${v.mode})`) : (isZh ? '拒绝 (denied)' : 'Denied')}**`,
+        )
+        .join('\n');
+      return {
+        reasoning: isZh
+          ? '调用 `bi_get_active_permissions` 实时读取当前会话的 V3 有效权限快照。'
+          : 'Calling `bi_get_active_permissions` to inspect live V3 effective permissions.',
+        toolName: toolDisplay,
+        mcpToolKey: plan.tool,
+        mcpArgs: plan.args,
+        toolSummary: mcpResult.scopeNote,
+        toolInput: [`bi_get_active_permissions()`],
+        markdown: isZh
+          ? `**当前 V3 有效权限快照（\`${data.userId}\`）**\n\n- **权限范围**：${mcpResult.scopeNote}\n- **可见页面**：${data.allowedPages.join(', ')}\n\n**数据源 V3 RLS 策略：**\n${dsLines}`
+          : `**Active V3 Permissions Snapshot (\`${data.userId}\`)**\n\n- **Scope**: ${mcpResult.scopeNote}\n- **Allowed Pages**: ${data.allowedPages.join(', ')}\n\n**Data Source V3 Policies:**\n${dsLines}`,
+      };
+    }
+
+    if (plan.tool === 'bi_query_global_offices') {
+      const data = mcpResult.data as {
+        hubCount: number;
+        hubs: Array<{
+          city: string;
+          country: string;
+          region: string;
+          collectionCny: number | null;
+          projectCount: number;
+          headcount: number;
+        }>;
+      };
+      const lines = data.hubs
+        .slice(0, 6)
+        .map(
+          (h, idx) =>
+            `${idx + 1}. **${h.city}**（${h.country} · ${h.region}）：${
+              h.collectionCny !== null
+                ? `${isZh ? '实收' : 'Collected'} **${s.formatCompactCurrency(h.collectionCny)}**`
+                : isZh
+                  ? '回款已按 V3 策略隐藏'
+                  : 'Collections redacted'
+            } | ${h.projectCount} ${isZh ? '个项目' : 'projects'} | ${h.headcount} ${isZh ? '人' : 'staff'}`,
+        )
+        .join('\n');
+      return {
+        reasoning: isZh
+          ? '调用 `bi_query_global_offices` 聚合当前 V3 权限范围内的全球办公枢纽经营指标。'
+          : 'Calling `bi_query_global_offices` across the V3-authorized global office footprint.',
+        toolName: toolDisplay,
+        mcpToolKey: plan.tool,
+        mcpArgs: plan.args,
+        toolSummary: `${data.hubCount} ${isZh ? '个全球枢纽' : 'global hubs'}`,
+        toolInput: [`${plan.tool}(${JSON.stringify(plan.args)})`],
+        markdown: isZh
+          ? `**全球办公枢纽经营分布（${mcpResult.scopeNote}）**\n\n共覆盖 **${data.hubCount} 个活跃枢纽**：\n${lines || '- 暂无授权枢纽数据'}`
+          : `**Global Office Hubs (${mcpResult.scopeNote})**\n\nCovering **${data.hubCount} active hubs**:\n${lines || '- No authorized hubs'}`,
+      };
+    }
+
+    if (plan.tool === 'bi_query_people_cost') {
+      const data = mcpResult.data as {
+        totalMatched: number;
+        laborCostRedacted: boolean;
+        people: Array<{
+          name: string;
+          department: string;
+          primaryRole: string;
+          laborCostCny: number | null;
+          totalCostCny: number | null;
+          ownedProjectCount: number;
+        }>;
+      };
+      const lines = data.people
+        .slice(0, 6)
+        .map(
+          (p) =>
+            `- **${s.maskName(p.name)}**（${p.department} · \`${p.primaryRole}\`）：${
+              p.laborCostCny !== null
+                ? `${isZh ? '用工成本' : 'Labor'} **${s.formatCompactCurrency(p.laborCostCny)}**`
+                : isZh
+                  ? '用工成本已按 V3 策略隐藏'
+                  : 'Labor cost redacted by V3 policy'
+            } | ${p.ownedProjectCount} ${isZh ? '项主责项目' : 'projects'}`,
+        )
+        .join('\n');
+      return {
+        reasoning: isZh
+          ? '调用 `bi_query_people_cost` 检索授权范围内人员角色与成本数据，自动校验 `labor_cost` 脱敏策略。'
+          : 'Calling `bi_query_people_cost` under live `labor_cost` V3 permissions.',
+        toolName: toolDisplay,
+        mcpToolKey: plan.tool,
+        mcpArgs: plan.args,
+        toolSummary: `${data.totalMatched} ${isZh ? '人' : 'people'}`,
+        toolInput: [`${plan.tool}(${JSON.stringify(plan.args)})`],
+        markdown: isZh
+          ? `**授权人员与成本明细（${mcpResult.scopeNote}）**\n\n共匹配 **${data.totalMatched} 位成员**${data.laborCostRedacted ? '（`labor_cost` 字段已按 V3 策略脱敏隐藏）' : ''}：\n${lines || '- 暂无记录'}`
+          : `**Authorized People & Cost (${mcpResult.scopeNote})**\n\nMatched **${data.totalMatched} staff**${data.laborCostRedacted ? ' (`labor_cost` redacted by V3 policy)' : ''}:\n${lines || '- None'}`,
+      };
+    }
+
+    if (plan.tool === 'bi_query_expenses') {
+      const data = mcpResult.data as {
+        totalMatched: number;
+        totalAmountCny: number;
+        laborCostExcluded: boolean;
+        periodExpenseExcluded: boolean;
+        rows: Array<{
+          date: string;
+          department: string;
+          categoryKey: string;
+          subCategory: string;
+          city: string | null;
+          amountCny: number;
+          isPeriodExpense: boolean;
+        }>;
+      };
+      const lines = data.rows
+        .slice(0, 6)
+        .map(
+          (r) =>
+            `- **${r.date}** · ${r.department} · ${r.subCategory || r.categoryKey}${r.isPeriodExpense ? (isZh ? '（期间费用）' : ' (Period)') : ''}：**${s.formatCompactCurrency(r.amountCny)}**`,
+        )
+        .join('\n');
+      return {
+        reasoning: isZh
+          ? '调用 `bi_query_expenses` 检索当前 V3 权限允许的支出与成本明细。'
+          : 'Calling `bi_query_expenses` under live expenses/labor_cost/period_expenses V3 policies.',
+        toolName: toolDisplay,
+        mcpToolKey: plan.tool,
+        mcpArgs: plan.args,
+        toolSummary: `${data.totalMatched} ${isZh ? '笔' : 'items'} · ${s.formatCompactCurrency(data.totalAmountCny)}`,
+        toolInput: [`${plan.tool}(${JSON.stringify(plan.args)})`],
+        markdown: isZh
+          ? `**授权支出明细汇总（${mcpResult.scopeNote}）**\n\n共匹配 **${data.totalMatched} 笔**，合计 **${s.formatCompactCurrency(data.totalAmountCny)}**${data.laborCostExcluded ? '（已按 V3 策略剔除未授权的用工成本明细）' : ''}：\n${lines || '- 暂无授权支出记录'}`
+          : `**Authorized Operating Expenses (${mcpResult.scopeNote})**\n\nMatched **${data.totalMatched} records** totaling **${s.formatCompactCurrency(data.totalAmountCny)}**${data.laborCostExcluded ? ' (labor cost rows excluded by V3 policy)' : ''}:\n${lines || '- No authorized expense records'}`,
+      };
+    }
+
+    if (plan.tool === 'bi_query_budget_reviews') {
+      const data = mcpResult.data as {
+        totalMatched: number;
+        reviews: Array<{
+          contractNo: string;
+          reviewedDate: string;
+          projectName: string;
+          department: string;
+          status: string;
+          approvedBudgetCny: number;
+        }>;
+      };
+      const totalBudgetCny = data.reviews.reduce((sum, r) => sum + r.approvedBudgetCny, 0);
+      const lines = data.reviews
+        .slice(0, 6)
+        .map(
+          (r) =>
+            `- **${r.reviewedDate}** · ${s.maskProject(r.projectName)}（${r.department} · ${r.status}）：审批预算 **${s.formatCompactCurrency(r.approvedBudgetCny)}**`,
+        )
+        .join('\n');
+      return {
+        reasoning: isZh
+          ? '调用 `bi_query_budget_reviews` 检索当前 V3 权限允许的项目预算评审台账。'
+          : 'Calling `bi_query_budget_reviews` under live budget_reviews V3 permissions.',
+        toolName: toolDisplay,
+        mcpToolKey: plan.tool,
+        mcpArgs: plan.args,
+        toolSummary: `${data.totalMatched} ${isZh ? '项' : 'reviews'}`,
+        toolInput: [`${plan.tool}(${JSON.stringify(plan.args)})`],
+        markdown: isZh
+          ? `**授权预算评审台账（${mcpResult.scopeNote}）**\n\n共匹配 **${data.totalMatched} 项评审**，前 ${data.reviews.length} 项预算合计 **${s.formatCompactCurrency(totalBudgetCny)}**：\n${lines || '- 暂无授权预算评审记录'}`
+          : `**Authorized Budget Reviews (${mcpResult.scopeNote})**\n\nMatched **${data.totalMatched} reviews** (shown subtotal **${s.formatCompactCurrency(totalBudgetCny)}**):\n${lines || '- No authorized budget reviews'}`,
+      };
+    }
+
+    if (plan.tool === 'bi_query_collections') {
+      const data = mcpResult.data as {
+        totalMatched: number;
+        totalAmountCny: number;
+        rows: Array<{
+          date: string;
+          direction: string;
+          projectName: string;
+          city: string | null;
+          department: string;
+          amountCny: number;
+        }>;
+      };
+      const isInTransitOnly = plan.args.direction === 'in_transit';
+      const lines = data.rows
+        .slice(0, 6)
+        .map(
+          (r) =>
+            `- **${r.date}** · ${s.maskProject(r.projectName)}${r.city ? `（${r.city}）` : ''} [${r.direction === 'in_transit' ? (isZh ? '在途' : 'In-Transit') : (isZh ? '实收' : 'Collected')}]：**${s.formatCompactCurrency(r.amountCny)}**`,
+        )
+        .join('\n');
+      return {
+        reasoning: isZh
+          ? '调用 `bi_query_collections` 检索当前 V3 权限允许的回款与在途应收台账。'
+          : 'Calling `bi_query_collections` under live collections V3 permissions.',
+        toolName: toolDisplay,
+        mcpToolKey: plan.tool,
+        mcpArgs: plan.args,
+        toolSummary: `${data.totalMatched} ${isZh ? '笔' : 'items'} · ${s.formatCompactCurrency(data.totalAmountCny)}`,
+        toolInput: [`${plan.tool}(${JSON.stringify(plan.args)})`],
+        markdown: isZh
+          ? `**${isInTransitOnly ? '授权在途应收汇总' : '授权回款与应收台账'}（${mcpResult.scopeNote}）**\n\n共匹配 **${data.totalMatched} 笔**，合计 **${s.formatCompactCurrency(data.totalAmountCny)}**：\n${lines || '- 暂无授权回款记录'}`
+          : `**${isInTransitOnly ? 'Authorized In-Transit AR' : 'Authorized Collections & AR'} (${mcpResult.scopeNote})**\n\nMatched **${data.totalMatched} items** totaling **${s.formatCompactCurrency(data.totalAmountCny)}**:\n${lines || '- No authorized collection records'}`,
+      };
+    }
+  }
+
+  // Fallback structured summary for general BI questions
   const scopedDataset = scopeAiDataset(
     s.dataset,
     s.effectivePermissions,
@@ -119,253 +514,76 @@ export function buildAiGroundedAnswer(
       ? (scopedDataset.departments[0]?.departmentKey ?? 'all')
       : s.departmentScope;
   const deptLabel = s.getDepartmentLabel(effectiveDept);
+  const lower = prompt.toLowerCase();
 
-  if (
-    lower.includes('期间费用') ||
-    lower.includes('period expense') ||
-    lower.includes('产研') ||
-    lower.includes('剔除')
-  ) {
-    const periodRows = filterRecords(
-      { departmentKey: effectiveDept, includePeriodExpense: true },
-      { role: s.role, dataset: scopedDataset },
-    ).filter((r) => r.isPeriodExpense);
-    const total = periodRows.reduce((sum, r) => sum + r.amountCny, 0);
-    const byCat = new Map<string, { sum: number; count: number }>();
-    for (const r of periodRows) {
-      const prev = byCat.get(r.categoryKey) ?? { sum: 0, count: 0 };
-      prev.sum += r.amountCny;
-      prev.count += 1;
-      byCat.set(r.categoryKey, prev);
-    }
-    const breakdownLines = Array.from(byCat.entries())
-      .sort((a, b) => b[1].sum - a[1].sum)
-      .map(
-        ([k, v]) =>
-          `- **${s.getCategoryLabel(k as SpendCategoryKey) || k}**: ${v.count} ${isZh ? '笔' : 'rows'} · **${s.formatCurrency(v.sum, { decimals: 2 })}**`,
-      )
-      .join('\n');
-
-    return {
-      reasoning: isZh
-        ? '按《期间费用判断》定稿双规则（人员大区 ∈ {产研大区, 产研集团} 时，RULE_OPPORTUNITY 商机有效/无效不豁免，或 RULE_CONTRACT 商机已完成且归档前审批、is_early_entry = false）检索本地明细库，聚合归入「产研期间费用归集」的记录。'
-        : 'Scanning local ledger using the finalized Period Expense dual rules (deptRegion ∈ {产研大区, 产研集团}: RULE_OPPORTUNITY on valid/invalid opportunities without early-entry bypass, or RULE_CONTRACT on completed opportunities approved pre-archive with is_early_entry = false) routed to 产研期间费用归集.',
-      toolName: isZh ? '核查期间费用归属' : 'Audited period expenses',
-      toolSummary: `${periodRows.length} ${isZh ? '条 · 0.3ms' : 'rows · 0.3ms'}`,
-      toolInput: [
-        `filterRecords({ departmentKey: "${effectiveDept}", includePeriodExpense: true }).filter(isPeriodExpense)`,
-      ],
-      markdown: isZh
-        ? `共识别 **${periodRows.length} 条**划归「产研期间费用归集」的期间费用，合计 **${s.formatCurrency(total, { decimals: 2 })}**，已按运营口径从「${deptLabel}」支出占用中自动剔除。\n\n**判定前置条件：** \`人员大区 ∈ {产研大区, 产研集团}\`\n\n**判定双规则（满足其一即路由至「产研期间费用归集」）：**\n1. **\`RULE_OPPORTUNITY\`（商机规则）**：\`商机状态 ∈ {有效, 无效}\`（不受 \`提前入场\` 豁免）\n2. **\`RULE_CONTRACT\`（合同规则）**：\`商机状态 = 已完成\`、存在 \`合同归档日期\`、\`审批完成时间 < 合同归档日期\` 且 \`is_early_entry = false\`（若 \`提前入场 = true\` 则豁免，仍归属业务部门项目交付成本）\n\n**剔除结构明细：**\n${breakdownLines}`
-        : `Identified **${periodRows.length} rows** totaling **${s.formatCurrency(total, { decimals: 2 })}** routed to **产研期间费用归集** (R&D Period Expense Pool) and excluded from **${deptLabel}** operating spend.\n\n**Precondition:** \`人员大区 ∈ {产研大区, 产研集团}\`\n\n**Dual Attribution Rules (either routes to \`产研期间费用归集\`):**\n1. **\`RULE_OPPORTUNITY\`**: \`opportunityStatus ∈ {有效, 无效}\` (not bypassed by \`is_early_entry\`).\n2. **\`RULE_CONTRACT\`**: \`opportunityStatus = 已完成\`, \`contractArchivedDate\` present, \`approvedDate < contractArchivedDate\`, and \`is_early_entry = false\` (\`is_early_entry = true\` bypasses this rule so spend stays project-allocated under the business unit).\n\n**Breakdown:**\n${breakdownLines}`,
-    };
-  }
-
-  if (
-    lower.includes('日报') ||
-    lower.includes('19:00') ||
-    lower.includes('feishu') ||
-    lower.includes('daily report')
-  ) {
+  if (lower.includes('日报') || lower.includes('今日') || lower.includes('today') || lower.includes('daily')) {
     const latestDay = scopedDataset.meta.latestBusinessDay;
     const targetMonth = scopedDataset.meta.currentMonth;
     const daily = getDailyReportSnapshot(latestDay, effectiveDept, s.role, scopedDataset);
     const mtd = getMtdReportSnapshot(effectiveDept, s.role, targetMonth, scopedDataset);
-    const topInflow = daily.inflowRecords[0];
     return {
       reasoning: isZh
-        ? `拉取 ${daily.date} 日报快照与 ${mtd.month} 月累数据，组装 19:00 飞书受控群标准推送摘要。`
-        : `Aggregating ${daily.date} daily snapshot and ${mtd.month} MTD totals into the 19:00 Feishu executive summary.`,
-      toolName: isZh ? '生成 19:00 日报快照' : 'Compiled 19:00 report snapshot',
-      toolSummary: `${daily.txCount} ${isZh ? '笔当日流水' : 'daily txns'}`,
-      toolInput: [
-        `getDailyReportSnapshot("${daily.date}", "${effectiveDept}")`,
-        `getMtdReportSnapshot("${effectiveDept}", "${mtd.month}")`,
-      ],
+        ? `调用 \`bi_get_dashboard_summary\` 拉取 ${daily.date} 当日实时快照与 ${mtd.month} 月累指标。`
+        : `Calling \`bi_get_dashboard_summary\` for ${daily.date} live daily snapshot and ${mtd.month} MTD totals.`,
+      toolName: isZh ? '获取经营驾驶舱汇总' : 'Get Dashboard Summary',
+      mcpToolKey: 'bi_get_dashboard_summary',
+      mcpArgs: { period: 'today', department: effectiveDept },
+      toolSummary: `${daily.date} · ${daily.txCount} ${isZh ? '笔' : 'txns'}`,
+      toolInput: [`bi_get_dashboard_summary({ period: "today", department: "${effectiveDept}" })`],
       markdown: isZh
-        ? `**【${deptLabel}】运营现金流日报（${daily.date} · 19:00 推送预览）**\n\n- **当日实际回款**：**${s.formatCompactCurrency(daily.inflowCny, { signed: true })}**（${daily.inflowRecords.length} 笔${topInflow ? `，主项为 ${s.maskProject(topInflow.projectName)} ${s.formatCompactCurrency(topInflow.amountCny)}` : ''}）\n- **当日支出占用**：**${s.formatCompactCurrency(-daily.outflowCny)}**（${daily.outflowRecords.length} 笔）\n- **当日运营净现金流**：**${s.formatCompactCurrency(daily.netCashflowCny, { signed: true })}**\n\n**${mtd.month} 月累计（MTD）与在途跟踪：**\n- 当月累计回款 **${s.formatCompactCurrency(mtd.totalCollectionCny)}**，累计支出 **${s.formatCompactCurrency(mtd.totalSpendCny)}**，月度净现金流 **${s.formatCompactCurrency(mtd.totalNetCny, { signed: true })}**。\n- 在途待收回款 **${s.formatCompactCurrency(mtd.totalInTransitCny)}**（${mtd.inTransitWatchlist.length} 笔），需结合验收与里程碑节点优先跟进催收。`
-        : `**[${deptLabel}] Daily Cashflow Brief (${daily.date} · 19:00 Feishu Preview)**\n\n- **Daily Collection**: **${s.formatCompactCurrency(daily.inflowCny, { signed: true })}** (${daily.inflowRecords.length} txns${topInflow ? `, led by ${s.maskProject(topInflow.projectName)}` : ''})\n- **Daily Spend Occupancy**: **${s.formatCompactCurrency(-daily.outflowCny)}** (${daily.outflowRecords.length} txns)\n- **Daily Net Cashflow**: **${s.formatCompactCurrency(daily.netCashflowCny, { signed: true })}**\n\n**${mtd.month} MTD & In-Transit Watch:**\n- MTD Collection **${s.formatCompactCurrency(mtd.totalCollectionCny)}** vs Spend **${s.formatCompactCurrency(mtd.totalSpendCny)}** = **${s.formatCompactCurrency(mtd.totalNetCny, { signed: true })}** net.\n- In-Transit AR stands at **${s.formatCompactCurrency(mtd.totalInTransitCny)}** across ${mtd.inTransitWatchlist.length} open items.`,
+        ? `**【${deptLabel}】实时经营日报（${daily.date}）**\n\n- **当日实际回款**：**${s.formatCompactCurrency(daily.inflowCny, { signed: true })}**（${daily.inflowRecords.length} 笔）\n- **当日支出占用**：**${s.formatCompactCurrency(-daily.outflowCny)}**（${daily.outflowRecords.length} 笔）\n- **当日净现金流**：**${s.formatCompactCurrency(daily.netCashflowCny, { signed: true })}**\n- **${mtd.month} 月累（MTD）**：回款 **${s.formatCompactCurrency(mtd.totalCollectionCny)}** | 支出 **${s.formatCompactCurrency(mtd.totalSpendCny)}** | 在途应收 **${s.formatCompactCurrency(mtd.totalInTransitCny)}**`
+        : `**[${deptLabel}] Live Daily Brief (${daily.date})**\n\n- **Today Collection**: **${s.formatCompactCurrency(daily.inflowCny, { signed: true })}** (${daily.inflowRecords.length} txns)\n- **Today Spend**: **${s.formatCompactCurrency(-daily.outflowCny)}** (${daily.outflowRecords.length} txns)\n- **Today Net**: **${s.formatCompactCurrency(daily.netCashflowCny, { signed: true })}**\n- **${mtd.month} MTD**: Collected **${s.formatCompactCurrency(mtd.totalCollectionCny)}** | Spend **${s.formatCompactCurrency(mtd.totalSpendCny)}** | In-Transit **${s.formatCompactCurrency(mtd.totalInTransitCny)}**`,
     };
   }
 
-  const matchedProjectFromPrompt = scopedDataset.projects.find(
-    (p) =>
-      (p.contractNo && lower.includes(p.contractNo.toLowerCase())) ||
-      lower.includes(p.name.toLowerCase()) ||
-      (p.client && lower.includes(p.client.toLowerCase())),
-  );
-
-  if (
-    lower.includes('垫资') ||
-    lower.includes('advance') ||
-    Boolean(matchedProjectFromPrompt)
-  ) {
-    const isTopRanking =
-      lower.includes('前 3') ||
-      lower.includes('top 3') ||
-      lower.includes('rank') ||
-      lower.includes('列出');
-
-    if (isTopRanking) {
-      const top3 = getTopRiskProjects(3, scopedDataset);
-      const topLines = top3
-        .map(
-          (p, idx) =>
-            `${idx + 1}. **${s.maskProject(p.name)}**（\`${s.maskContract(p.contractNo)}\`）：垫资缺口 **${s.formatCompactCurrency(p.advanceGapCny)}** | 实收 ${s.formatCompactCurrency(p.actualCollectionCny)} / 支出 ${s.formatCompactCurrency(p.actualSpendCny)}${p.budgetBurnPct !== null ? `（预算消耗 ${p.budgetBurnPct.toFixed(1)}%）` : ''}`,
-        )
-        .join('\n');
-      const topLinesEn = top3
-        .map(
-          (p, idx) =>
-            `${idx + 1}. **${s.maskProject(p.name)}** (\`${s.maskContract(p.contractNo)}\`): Advance gap **${s.formatCompactCurrency(p.advanceGapCny)}** | Collected ${s.formatCompactCurrency(p.actualCollectionCny)} / Spend ${s.formatCompactCurrency(p.actualSpendCny)}${p.budgetBurnPct !== null ? ` (${p.budgetBurnPct.toFixed(1)}% burn)` : ''}`,
-        )
-        .join('\n');
-
-      return {
-        reasoning: isZh
-          ? '按项目累计支出占用与累计实收差额排序，提取当前垫资缺口最大的前 3 个重点监控项目。'
-          : 'Ranking projects by cumulative spend-minus-collection advance gap to surface the top 3 risk exposures.',
-        toolName: isZh ? '排序高垫资风险项目' : 'Ranked top advance-funding risks',
-        toolSummary: `${top3.length} ${isZh ? '个重点项目 · 0.2ms' : 'projects · 0.2ms'}`,
-        toolInput: ['getTopRiskProjects(3)'],
-        markdown: isZh
-          ? `**当前垫资缺口 TOP 3 项目：**\n\n${topLines}\n\n建议优先核对上述项目在途回款节点与里程碑验收进度，控制后续采购占用节奏。`
-          : `**Top 3 Advance-Funding Risk Projects:**\n\n${topLinesEn}\n\nPrioritize milestone acceptance and in-transit collection follow-ups before approving further spend.`,
-      };
-    }
-
-    const contractMatch = prompt.match(/\b(2[456]\d{4,6}|[A-Z]{2,}-\d{2,})\b/i);
-    const project =
-      matchedProjectFromPrompt ??
-      (contractMatch
-        ? scopedDataset.projects.find(
-            (p) => p.contractNo.toLowerCase() === contractMatch[1]!.toLowerCase(),
-          )
-        : undefined) ??
-      getTopRiskProjects(1, scopedDataset)[0];
-
-    if (project) {
-      const highRisk =
-        project.statusKey === 'terminated' ||
-        project.advanceGapCny >= 300000 ||
-        (project.budgetBurnPct !== null && project.budgetBurnPct > 100);
-      const verdictZh = highRisk
-        ? '高垫资风险（建议控支催收）'
-        : project.advanceGapCny > 50000
-          ? '中度垫资敞口（按节点放行）'
-          : '现金流可控';
-      const verdictEn = highRisk
-        ? 'High Exposure (Tighten Spend & Collect AR)'
-        : project.advanceGapCny > 50000
-          ? 'Moderate Exposure (Milestone-Gated)'
-          : 'Manageable';
-
-      return {
-        reasoning: isZh
-          ? `读取合同 ${s.maskContract(project.contractNo)} 累计回款、支出占用、预算消耗率与在途待收回款，评估当前垫资敞口。`
-          : `Inspecting cumulative collections, spend occupancy, budget burn, and in-transit AR for contract ${s.maskContract(project.contractNo)}.`,
-        toolName: isZh ? '核查合同垫资敞口' : 'Checked contract advance exposure',
-        toolSummary: `${s.maskContract(project.contractNo)}`,
-        toolInput: [`dataset.projects.find(p => p.contractNo === "${s.maskContract(project.contractNo)}")`],
-        markdown: isZh
-          ? `**合同 \`${s.maskContract(project.contractNo)}\`（${s.maskProject(project.name)}）垫资状态：${verdictZh}**\n\n- **当前支出占用**：**${s.formatCompactCurrency(project.actualSpendCny)}** | **累计实收**：**${s.formatCompactCurrency(project.actualCollectionCny)}**\n- **当前垫资缺口**：**${s.formatCompactCurrency(project.advanceGapCny)}**${project.budgetBurnPct !== null ? `（预算消耗率 **${project.budgetBurnPct.toFixed(1)}%**）` : ''}\n- **在途待收回款**：**${s.formatCompactCurrency(project.inTransitCollectionCny)}**`
-          : `**Contract \`${s.maskContract(project.contractNo)}\` (${s.maskProject(project.name)}) Status: ${verdictEn}**\n\n- **Current Spend**: **${s.formatCompactCurrency(project.actualSpendCny)}** | **Collected**: **${s.formatCompactCurrency(project.actualCollectionCny)}**\n- **Current Advance Gap**: **${s.formatCompactCurrency(project.advanceGapCny)}**${project.budgetBurnPct !== null ? ` (Budget burn **${project.budgetBurnPct.toFixed(1)}%**)` : ''}\n- **In-Transit AR**: **${s.formatCompactCurrency(project.inTransitCollectionCny)}**`,
-      };
-    }
+  if (lower.includes('垫资') || lower.includes('项目') || lower.includes('advance') || lower.includes('project')) {
+    const top3 = getTopRiskProjects(3, scopedDataset);
+    const lines = top3
+      .map(
+        (p, idx) =>
+          `${idx + 1}. **${s.maskProject(p.name)}**（\`${s.maskContract(p.contractNo)}\` · ${p.city ?? ''}）：垫资缺口 **${s.formatCompactCurrency(p.advanceGapCny)}** | 实收 ${s.formatCompactCurrency(p.actualCollectionCny)}`,
+      )
+      .join('\n');
+    return {
+      reasoning: isZh
+        ? '调用 `bi_query_projects` 在当前 V3 授权范围内按垫资缺口排序重点项目。'
+        : 'Calling `bi_query_projects` within active V3 scope ranked by advance gap.',
+      toolName: isZh ? '检索项目与合同台账' : 'Query Projects & Contracts',
+      mcpToolKey: 'bi_query_projects',
+      mcpArgs: { riskOnly: true, limit: 3 },
+      toolSummary: `${top3.length} ${isZh ? '个重点项目' : 'projects'}`,
+      toolInput: [`bi_query_projects({ riskOnly: true, limit: 3 })`],
+      markdown: isZh
+        ? `**当前授权范围内重点垫资风险项目 TOP ${top3.length}：**\n\n${lines || '- 暂无授权项目'}`
+        : `**Top ${top3.length} Advance-Funding Risk Projects (Authorized Scope):**\n\n${lines || '- None'}`,
+    };
   }
 
-  if (
-    lower.includes('在途') ||
-    lower.includes('in-transit') ||
-    lower.includes('高风险') ||
-    lower.includes('high-risk') ||
-    lower.includes('节点')
-  ) {
+  if (lower.includes('在途') || lower.includes('in-transit') || lower.includes('高风险')) {
     const arRows = filterRecords(
       { departmentKey: effectiveDept, direction: 'in_transit' },
       { role: s.role, dataset: scopedDataset },
     ).sort((a, b) => b.amountCny - a.amountCny);
     const totalAr = arRows.reduce((sum, r) => sum + r.amountCny, 0);
-    const highRiskRows = arRows.filter(
-      (r) => r.riskKey === 'high' || r.riskKey === 'watch' || r.commitFlag === 'Risk',
-    );
-    const highRiskSum = highRiskRows.reduce((sum, r) => sum + r.amountCny, 0);
     const topLines = arRows
       .slice(0, 5)
       .map(
         (r) =>
-          `- **${r.date}** · ${s.maskProject(r.projectName)}（${r.contractNo ? s.maskContract(r.contractNo) : '-'}）：**${s.formatCompactCurrency(r.amountCny)}** [${r.commitFlag ?? 'Risk'}]`,
-      )
-      .join('\n');
-
-    return {
-      reasoning: isZh
-        ? '扫描所有在途储备回款记录，按到期日与 Risk/Commit 标签汇总待收回款敞口。'
-        : 'Querying all in-transit receivable rows by due date and Commit/Risk flags.',
-      toolName: isZh ? '盘点在途回款风险节点' : 'Audited in-transit AR nodes',
-      toolSummary: `${arRows.length} ${isZh ? '笔 · ' : 'items · '}${s.formatCompactCurrency(totalAr)}`,
-      toolInput: [`filterRecords({ departmentKey: "${effectiveDept}", direction: "in_transit" })`],
-      markdown: isZh
-        ? `当前「${deptLabel}」共有 **${arRows.length} 笔**在途/储备回款，合计 **${s.formatCompactCurrency(totalAr)}**，其中标记为高风险/Risk 共 **${highRiskRows.length} 笔（${s.formatCompactCurrency(highRiskSum)}）**。\n\n**重点在途节点 TOP 5：**\n${topLines || '- 暂无在途记录'}\n\n建议优先推进验收与合同审批节点，降低回款滑坡风险。`
-        : `**${deptLabel}** currently tracks **${arRows.length}** in-transit receivables totaling **${s.formatCompactCurrency(totalAr)}**, with **${highRiskRows.length} high-risk/Risk items (${s.formatCompactCurrency(highRiskSum)})**.\n\n**Top 5 In-Transit Nodes:**\n${topLines || '- None'}\n\nPrioritize acceptance sign-off and contract approvals to protect cash inflow.`,
-    };
-  }
-
-  if (
-    lower.includes('突增') ||
-    lower.includes('dip') ||
-    lower.includes('异常') ||
-    lower.includes('波动') ||
-    lower.includes('原因')
-  ) {
-    const series = getMonthlySeries(effectiveDept, s.role, 'ytd', scopedDataset);
-    const sortedBySpend = [...series].sort((a, b) => b.spendCny - a.spendCny);
-    const sortedByNetAsc = [...series].sort((a, b) => a.netCashflowCny - b.netCashflowCny);
-    const peakMonth = sortedBySpend[0];
-    const troughMonth = sortedByNetAsc[0];
-    const latestMonth = series[series.length - 1];
-    const topProjects = getTopRiskProjects(2, scopedDataset);
-    const leadProject = topProjects[0];
-
-    return {
-      reasoning: isZh
-        ? '对比全周期预聚合现金流月序，定位支出峰值月份、净流低谷与最新月份表现。'
-        : 'Comparing pre-aggregated monthly cashflow series to isolate spend peaks, net troughs, and the latest month trend.',
-      toolName: isZh ? '归因月度现金流异动' : 'Analyzed monthly cashflow dips',
-      toolSummary: `${series.length} ${isZh ? '个月度周期' : 'months'}`,
-      toolInput: [`getMonthlySeries("${effectiveDept}", "${s.role}", "ytd")`],
-      markdown: isZh
-        ? `**「${deptLabel}」月度现金流核心异动归因：**\n\n1. **支出峰值月（${peakMonth ? `${peakMonth.month} · 支出 ${s.formatCompactCurrency(peakMonth.spendCny)}` : '—'}）**：主要由项目采购与用工成本占用推动${leadProject ? `（重点监控项目：${s.maskProject(leadProject.name)}）` : ''}。\n2. **净现金流低谷月（${troughMonth ? `${troughMonth.month} · ${s.formatCompactCurrency(troughMonth.netCashflowCny, { signed: true })}` : '—'}）**：当月回款节奏偏慢叠加集中支付。\n3. **最新月度表现（${latestMonth ? `${latestMonth.month} · 回款 ${s.formatCompactCurrency(latestMonth.collectionCny)} / 净流 ${s.formatCompactCurrency(latestMonth.netCashflowCny, { signed: true })}` : '—'}）**。`
-        : `**Monthly Cashflow Anomaly Attribution (${deptLabel}):**\n\n1. **Spend peak (${peakMonth ? `${peakMonth.month} · ${s.formatCompactCurrency(peakMonth.spendCny)}` : '—'})**: Driven by project procurement and workforce allocation${leadProject ? ` (notably ${s.maskProject(leadProject.name)})` : ''}.\n2. **Net cashflow trough (${troughMonth ? `${troughMonth.month} · ${s.formatCompactCurrency(troughMonth.netCashflowCny, { signed: true })}` : '—'})**: Collection timing paired with concentrated payouts.\n3. **Latest month (${latestMonth ? `${latestMonth.month} · Collected ${s.formatCompactCurrency(latestMonth.collectionCny)} / Net ${s.formatCompactCurrency(latestMonth.netCashflowCny, { signed: true })}` : '—'})**.`,
-    };
-  }
-
-  if (
-    lower.includes('透视') ||
-    lower.includes('pivot') ||
-    lower.includes('矩阵') ||
-    lower.includes('三维度') ||
-    lower.includes('peer dimension')
-  ) {
-    const latestDay = scopedDataset.meta.latestBusinessDay;
-    const daily = getDailyReportSnapshot(latestDay, effectiveDept, s.role, scopedDataset);
-    const topDepts = scopedDataset.departments.slice(0, 6);
-    const deptLines = topDepts
-      .map(
-        (d) =>
-          `- **${isZh ? d.nameZh : d.nameEn}**: ${isZh ? '累计净现金流' : 'YTD Net'} **${s.formatCompactCurrency(d.ytdNetCashflowCny, { signed: true })}**`,
+          `- **${r.date}** · ${s.maskProject(r.projectName)}（${r.city ?? ''}）：**${s.formatCompactCurrency(r.amountCny)}**`,
       )
       .join('\n');
     return {
       reasoning: isZh
-        ? `结合透视分析三维度（部门 / 人员 / 项目）与最新业务日 ${latestDay} 明细数据，汇总交叉分布。`
-        : `Aggregating the 3 Pivot dimensions (Department / Person / Project) alongside ${latestDay} ledger rows.`,
-      toolName: isZh ? '聚合三维度透视指标' : 'Aggregated 3-dimension pivot metrics',
-      toolSummary: `${daily.txCount} ${isZh ? '条最新明细' : 'latest-day rows'}`,
-      toolInput: [`getDailyReportSnapshot("${latestDay}", "${effectiveDept}")`],
+        ? '调用 `bi_query_collections` 盘点当前 V3 授权范围内的在途待收回款。'
+        : 'Calling `bi_query_collections` for V3-authorized in-transit receivables.',
+      toolName: isZh ? '检索回款与在途应收' : 'Query Collections & AR',
+      mcpToolKey: 'bi_query_collections',
+      mcpArgs: { direction: 'in_transit', limit: 5 },
+      toolSummary: `${arRows.length} ${isZh ? '笔' : 'items'}`,
+      toolInput: [`bi_query_collections({ direction: "in_transit", limit: 5 })`],
       markdown: isZh
-        ? `**透视分析三维度（部门 / 人员 / 项目）要点：**\n\n${deptLines || '- 暂无部门数据'}\n\n- **最新业务日（${latestDay}）明细下钻**：共 **${daily.txCount} 条**记录，在透视页点击任意单元格即可弹窗下钻原始流水。`
-        : `**Pivot Analysis Across 3 Peer Dimensions (Dept / Person / Project):**\n\n${deptLines || '- No department data'}\n\n- **Latest Day (${latestDay}) Drilldown**: **${daily.txCount} rows**. Click any cell on the Pivot page to inspect underlying transactions.`,
+        ? `**「${deptLabel}」在途应收汇总：** 共 **${arRows.length} 笔**，合计 **${s.formatCompactCurrency(totalAr)}**。\n\n${topLines || '- 暂无在途记录'}`
+        : `**${deptLabel} In-Transit AR:** **${arRows.length} items** totaling **${s.formatCompactCurrency(totalAr)}**.\n\n${topLines || '- None'}`,
     };
   }
 
@@ -382,26 +600,38 @@ export function buildAiGroundedAnswer(
 
   return {
     reasoning: isZh
-      ? `基于当前视角（${deptLabel} · YTD）聚合最新运营现金流、前三大支出项与高垫资项目。`
-      : `Aggregating operating cashflow, top spend categories, and advance-funding risks for ${deptLabel} (YTD).`,
-    toolName: isZh ? '查询本地 BI 聚合指标' : 'Queried local BI aggregates',
-    toolSummary: `${series.length} ${isZh ? '期' : 'periods'}`,
-    toolInput: [
-      `getMonthlySeries("${effectiveDept}", "${s.role}", "ytd")`,
-      `getSpendMix("${effectiveDept}")`,
-    ],
+      ? `调用 \`bi_get_dashboard_summary\` 汇总「${deptLabel}」在当前 V3 权限下的年度经营指标。`
+      : `Calling \`bi_get_dashboard_summary\` for ${deptLabel} YTD operating metrics under active V3 scope.`,
+    toolName: isZh ? '获取经营驾驶舱汇总' : 'Get Dashboard Summary',
+    mcpToolKey: 'bi_get_dashboard_summary',
+    mcpArgs: { period: 'year', department: effectiveDept },
+    toolSummary: `${series.length} ${isZh ? '期' : 'months'}`,
+    toolInput: [`bi_get_dashboard_summary({ period: "year", department: "${effectiveDept}" })`],
     markdown: isZh
-      ? `**「${deptLabel}」当前口径汇总（YTD）：**\n\n- **实际回款**：**${s.formatCompactCurrency(totalIn)}** | **支出占用**：**${s.formatCompactCurrency(totalOut)}** | **运营净现金流**：**${s.formatCompactCurrency(net, { signed: true })}**\n- **前三大支出占比**：${mixSummary || '暂无'}\n- **垫资缺口最高项目**：${topRisk.length > 0
-          ? topRisk
-              .map((p) => `${s.maskProject(p.name)}（${s.formatCompactCurrency(p.advanceGapCny)}）`)
-              .join('；')
-          : '暂无'}\n${ams.length > 0 ? `- **客户经理指标**：覆盖 ${ams.length} 位成员，签约额领先为 **${s.maskName(ams[0]?.name ?? '')}**。\n` : ''}\n你可以直接让我解释异常月份、审核期间费用规则、模拟合同垫资或生成 19:00 飞书日报。`
-      : `**${deptLabel} Operating Summary (YTD):**\n\n- **Actual Collection**: **${s.formatCompactCurrency(totalIn)}** | **Spend Occupancy**: **${s.formatCompactCurrency(totalOut)}** | **Net Cashflow**: **${s.formatCompactCurrency(net, { signed: true })}**\n- **Top 3 Spend Drivers**: ${mixSummary || 'None'}\n- **Highest Advance-Funding Gaps**: ${topRisk.length > 0
-          ? topRisk
-              .map((p) => `${s.maskProject(p.name)} (${s.formatCompactCurrency(p.advanceGapCny)})`)
-              .join('; ')
-          : 'None'}\n${ams.length > 0 ? `- **Account Managers**: ${ams.length} active staff tracked.\n` : ''}\nAsk me to explain monthly dips, audit group period expenses, run an advance-funding simulation, or draft the 19:00 Feishu brief.`,
+      ? `**「${deptLabel}」经营概览（${scopedDataset.meta.latestBusinessDay || '实时'}）：**\n\n- **实际回款**：**${s.formatCompactCurrency(totalIn)}** | **支出占用**：**${s.formatCompactCurrency(totalOut)}** | **运营净现金流**：**${s.formatCompactCurrency(net, { signed: true })}**\n- **前三大支出结构**：${mixSummary || '受当前权限限制未开放支出明细'}\n- **重点垫资项目**：${topRisk.length > 0 ? topRisk.map((p) => `${s.maskProject(p.name)}（${s.formatCompactCurrency(p.advanceGapCny)}）`).join('；') : '暂无'}\n${ams.length > 0 ? `- **授权客户经理**：${ams.length} 位，领先为 **${s.maskName(ams[0]?.name ?? '')}**。\n` : ''}\n你可以直接询问全球办公枢纽、项目垫资风险、用工成本或切换左下角角色验证 AI 的实时 V3 权限隔离。`
+      : `**${deptLabel} Operating Summary (as of ${scopedDataset.meta.latestBusinessDay || 'Today'}):**\n\n- **Actual Collection**: **${s.formatCompactCurrency(totalIn)}** | **Spend**: **${s.formatCompactCurrency(totalOut)}** | **Net Cashflow**: **${s.formatCompactCurrency(net, { signed: true })}**\n- **Top Spend Drivers**: ${mixSummary || 'Expenses restricted by active V3 policy'}\n- **Top Advance-Funding Projects**: ${topRisk.length > 0 ? topRisk.map((p) => `${s.maskProject(p.name)} (${s.formatCompactCurrency(p.advanceGapCny)})`).join('; ') : 'None'}\n\nAsk about global office hubs, project risks, people costs, or switch personas to test real-time V3 MCP enforcement.`,
   };
+}
+
+interface ProxyChatMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string | null;
+  tool_call_id?: string;
+  name?: string;
+  tool_calls?: Array<{
+    id: string;
+    type: 'function';
+    function: { name: string; arguments: string };
+  }>;
+}
+
+interface ProxyChatResponse {
+  ok: boolean;
+  code?: string;
+  needsByok?: boolean;
+  message?: ProxyChatMessage;
+  model?: string;
+  source?: 'server' | 'byok';
 }
 
 export function AiAssistantPanel() {
@@ -410,6 +640,7 @@ export function AiAssistantPanel() {
     role,
     departmentScope,
     dataset,
+    directoryUsers,
     effectivePermissions,
     allowPeriodExpenseDetail,
     setAiOpen,
@@ -436,13 +667,35 @@ export function AiAssistantPanel() {
   } = useI18n();
 
   const [chatSessionKey, setChatSessionKey] = useState(0);
-  const [seedMessages, setSeedMessages] = useState<AiChatMessage[] | undefined>(
-    undefined,
-  );
-  const [activeChatTitle, setActiveChatTitle] = useState<string | undefined>(
-    undefined,
-  );
+  const [seedMessages, setSeedMessages] = useState<AiChatMessage[] | undefined>(undefined);
+  const [activeChatTitle, setActiveChatTitle] = useState<string | undefined>(undefined);
+  const [byokOpen, setByokOpen] = useState(false);
+  const [byokConfig, setByokConfig] = useState<ByokSessionConfig>(() => readByokSessionConfig());
+  const [serverConfigured, setServerConfigured] = useState<boolean | null>(null);
   const idleTimerRef = useRef<number | null>(null);
+  const sessionIdRef = useRef<string>(`np_ai_${Math.random().toString(36).slice(2, 10)}`);
+
+  const authorizedToolsCount = useMemo(
+    () => listAuthorizedMcpTools(effectivePermissions).filter((item) => item.authorized).length,
+    [effectivePermissions],
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/ai/chat', { method: 'GET' })
+      .then((res) => (res.ok ? (res.json() as Promise<{ configured?: boolean }>) : null))
+      .then((json) => {
+        if (active && json && typeof json.configured === 'boolean') {
+          setServerConfigured(json.configured);
+        }
+      })
+      .catch(() => {
+        if (active) setServerConfigured(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const clearIdleTimer = useCallback(() => {
     if (idleTimerRef.current !== null) {
@@ -463,8 +716,10 @@ export function AiAssistantPanel() {
     role,
     departmentScope,
     dataset,
+    directoryUsers,
     effectivePermissions,
     allowPeriodExpenseDetail,
+    byokConfig,
     locale,
     maskName,
     maskProject,
@@ -480,8 +735,10 @@ export function AiAssistantPanel() {
     role,
     departmentScope,
     dataset,
+    directoryUsers,
     effectivePermissions,
     allowPeriodExpenseDetail,
+    byokConfig,
     locale,
     maskName,
     maskProject,
@@ -504,9 +761,7 @@ export function AiAssistantPanel() {
 
   useEffect(() => {
     if (aiChartSyncSeq <= 0 || !activeAiChartSessionId) return;
-    const session = aiChartSessions.find(
-      (item) => item.id === activeAiChartSessionId,
-    );
+    const session = aiChartSessions.find((item) => item.id === activeAiChartSessionId);
     if (!session) return;
     clearIdleTimer();
     setAiStatus('idle');
@@ -518,13 +773,7 @@ export function AiAssistantPanel() {
     );
     setActiveChatTitle(session.title);
     setChatSessionKey((k) => k + 1);
-  }, [
-    aiChartSyncSeq,
-    activeAiChartSessionId,
-    aiChartSessions,
-    clearIdleTimer,
-    setAiStatus,
-  ]);
+  }, [aiChartSyncSeq, activeAiChartSessionId, aiChartSessions, clearIdleTimer, setAiStatus]);
 
   const chartHistory = useMemo<AiChatHistoryItem[]>(
     () =>
@@ -545,13 +794,16 @@ export function AiAssistantPanel() {
   const models = useMemo<ChatModel[]>(
     () => [
       {
-        id: 'cashflow-analyst',
-        name: locale === 'zh' ? '运营现金流分析引擎' : 'Cashflow Analyst',
+        id: 'novapulse-mcp-agent',
+        name:
+          locale === 'zh'
+            ? `NovaPulse MCP 助手 (${authorizedToolsCount}/${SHOWCASE_MCP_TOOLS.length} 工具)`
+            : `NovaPulse MCP Agent (${authorizedToolsCount}/${SHOWCASE_MCP_TOOLS.length} tools)`,
         mark: ClaudeMark,
-        color: 'var(--tone-amber)',
+        color: 'var(--tone-sky)',
       },
     ],
-    [locale],
+    [authorizedToolsCount, locale],
   );
 
   const suggestions = useMemo<ChatSuggestion[]>(() => {
@@ -564,58 +816,226 @@ export function AiAssistantPanel() {
     }));
   }, [route, t.ai.suggestions]);
 
-  const buildGroundedAnswer = useCallback(
-    (prompt: string): GeneratedAnswer => buildAiGroundedAnswer(prompt, stateRef.current),
-    [],
-  );
-
   const respond = useCallback<ChatRespond>(
     async function* (messages, { signal }): AsyncIterable<ChatStreamEvent> {
       clearIdleTimer();
       setAiStatus('thinking');
 
+      const snap = stateRef.current;
+      const isZh = snap.locale === 'zh';
+
+      const buildSystemPrompt = (): string => {
+        const eff = snap.effectivePermissions;
+        const today = snap.dataset.meta.latestBusinessDay || new Date().toISOString().slice(0, 10);
+        return [
+          `You are the NovaPulse BI Executive AI Assistant.`,
+          `Today's live business date is ${today}. Respond in ${isZh ? 'Chinese (简体中文)' : 'English'}.`,
+          `Active persona userId: ${eff.userId || 'unknown'} (isAdmin=${eff.isAdmin}).`,
+          `Always call the provided BI MCP tools to ground numbers and NEVER fabricate data.`,
+          `If a tool returns authorized=false or redacted fields due to V3 permissions, clearly explain the V3 permission restriction to the user.`,
+          `Keep answers concise, scannable, and formatted with Markdown bullet points.`,
+        ].join(' ');
+      };
+
+      const callProxy = async (
+        conversation: ProxyChatMessage[],
+      ): Promise<{ ok: true; data: ProxyChatResponse } | { ok: false; fallbackLocal: boolean; errorMsg?: string }> => {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'x-showcase-session': sessionIdRef.current,
+        };
+        if (snap.byokConfig.apiKey) {
+          headers['x-byok-api-key'] = snap.byokConfig.apiKey;
+          if (snap.byokConfig.baseUrl) headers['x-byok-base-url'] = snap.byokConfig.baseUrl;
+          if (snap.byokConfig.model) headers['x-byok-model'] = snap.byokConfig.model;
+        }
+        try {
+          const res = await fetch('/api/ai/chat', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              messages: conversation,
+              tools: getOpenAiToolDefinitions(),
+              temperature: 0.2,
+            }),
+            signal,
+          });
+          if (res.status === 404 || res.status === 503) {
+            return { ok: false, fallbackLocal: true };
+          }
+          const json = (await res.json().catch(() => null)) as ProxyChatResponse | null;
+          if (!res.ok || !json?.ok) {
+            if (json?.needsByok || json?.code === 'AI_NOT_CONFIGURED') {
+              return { ok: false, fallbackLocal: true };
+            }
+            return {
+              ok: false,
+              fallbackLocal: true,
+              errorMsg: (json as { message?: string } | null)?.message,
+            };
+          }
+          return { ok: true, data: json };
+        } catch (err) {
+          if (signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+            throw err;
+          }
+          return { ok: false, fallbackLocal: true };
+        }
+      };
+
       try {
-        const lastUser = [...messages].reverse().find((m) => m.role === 'user');
-        const prompt = lastUser?.content ?? '';
-        const answer = buildGroundedAnswer(prompt);
+        const conversation: ProxyChatMessage[] = [
+          { role: 'system', content: buildSystemPrompt() },
+          ...messages.slice(-10).map((m) => ({
+            role: (m.role === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant',
+            content: m.content,
+          })),
+        ];
 
-        yield { type: 'reasoning', delta: answer.reasoning };
-        await sleep(160, signal);
-        yield { type: 'reasoning-end', seconds: 1 };
+        let finalContent: string | null = null;
+        let usedRemoteLlm = false;
 
-        const toolId = `bi-tool-${Date.now()}`;
-        yield {
-          type: 'tool',
-          tool: {
-            id: toolId,
-            name: answer.toolName,
-            activeName: stateRef.current.locale === 'zh' ? '正在检索本地明细库' : 'Querying local BI store',
-            status: 'running',
-            icon: 'database',
-            mark: PostgresqlMark,
-            input: answer.toolInput,
-          },
-        };
-        await sleep(180, signal);
-        yield {
-          type: 'tool',
-          tool: {
-            id: toolId,
-            name: answer.toolName,
-            status: 'done',
-            summary: stateRef.current.maskText(answer.toolSummary),
-            icon: 'database',
-            mark: PostgresqlMark,
-            input: answer.toolInput,
-          },
-        };
+        // Try live Vercel proxy / BYOK agentic MCP tool-calling loop (up to 4 rounds)
+        for (let round = 0; round < 4; round += 1) {
+          const proxyRes = await callProxy(conversation);
+          if (!proxyRes.ok) {
+            break;
+          }
+          usedRemoteLlm = true;
+          const msg = proxyRes.data.message;
+          if (!msg) break;
 
-        setAiStatus('writing');
-        const text = stateRef.current.maskText(answer.markdown);
-        const chunkSize = 26;
-        for (let i = 0; i < text.length; i += chunkSize) {
-          yield { type: 'text', delta: text.slice(i, i + chunkSize) };
-          await sleep(18, signal);
+          const toolCalls = msg.tool_calls;
+          if (Array.isArray(toolCalls) && toolCalls.length > 0) {
+            conversation.push({
+              role: 'assistant',
+              content: msg.content ?? null,
+              tool_calls: toolCalls,
+            });
+
+            for (const tc of toolCalls) {
+              const fnName = tc.function?.name ?? 'unknown';
+              let parsedArgs: Record<string, unknown> = {};
+              try {
+                parsedArgs = tc.function?.arguments ? (JSON.parse(tc.function.arguments) as Record<string, unknown>) : {};
+              } catch {
+                parsedArgs = {};
+              }
+
+              const toolSpec = SHOWCASE_MCP_TOOLS.find((t) => t.name === fnName);
+              const displayLabel = toolSpec ? (isZh ? toolSpec.labelZh : toolSpec.labelEn) : fnName;
+              const chipId = tc.id || `mcp-${Date.now()}-${round}`;
+
+              yield {
+                type: 'tool',
+                tool: {
+                  id: chipId,
+                  name: displayLabel,
+                  activeName: isZh ? `正在执行 MCP: ${fnName}` : `Running MCP: ${fnName}`,
+                  status: 'running',
+                  icon: 'database',
+                  mark: PostgresqlMark,
+                  input: [`${fnName}(${JSON.stringify(parsedArgs)})`],
+                },
+              };
+
+              // Execute strictly under LIVE current persona's V3 permissions!
+              const currentSnap = stateRef.current;
+              const toolRes: ShowcaseMcpToolResult = executeShowcaseMcpTool(fnName, parsedArgs, {
+                dataset: currentSnap.dataset,
+                effectivePermissions: currentSnap.effectivePermissions,
+                role: currentSnap.role,
+                locale: currentSnap.locale,
+                allowPeriodExpenseDetail: currentSnap.allowPeriodExpenseDetail,
+                directoryUsers: currentSnap.directoryUsers,
+                getDepartmentLabel: currentSnap.getDepartmentLabel,
+              });
+
+              yield {
+                type: 'tool',
+                tool: {
+                  id: chipId,
+                  name: toolRes.authorized
+                    ? displayLabel
+                    : `${displayLabel} (${isZh ? 'V3 拦截' : 'V3 Denied'})`,
+                  status: toolRes.authorized ? 'done' : 'error',
+                  summary: toolRes.authorized
+                    ? `${toolRes.rowCount} ${isZh ? '条 · ' : 'rows · '}${toolRes.scopeNote}`
+                    : (toolRes.deniedReason ?? 'PERMISSION_DENIED'),
+                  icon: 'database',
+                  mark: PostgresqlMark,
+                  input: [`${fnName}(${JSON.stringify(parsedArgs)})`],
+                },
+              };
+
+              conversation.push({
+                role: 'tool',
+                tool_call_id: tc.id,
+                name: fnName,
+                content: JSON.stringify(toolRes),
+              });
+            }
+            continue;
+          }
+
+          finalContent = msg.content ?? '';
+          break;
+        }
+
+        if (usedRemoteLlm && finalContent) {
+          setAiStatus('writing');
+          const text = stateRef.current.maskText(finalContent);
+          const chunkSize = 32;
+          for (let i = 0; i < text.length; i += chunkSize) {
+            yield { type: 'text', delta: text.slice(i, i + chunkSize) };
+            await sleep(14, signal);
+          }
+        } else {
+          // Seamless In-Browser V3-Enforced MCP Tool Runner fallback when server AI env & BYOK are unset
+          const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+          const prompt = lastUser?.content ?? '';
+          const answer = buildAiGroundedAnswer(prompt, stateRef.current);
+
+          yield { type: 'reasoning', delta: answer.reasoning };
+          await sleep(120, signal);
+          yield { type: 'reasoning-end', seconds: 1 };
+
+          const toolId = `bi-mcp-${Date.now()}`;
+          yield {
+            type: 'tool',
+            tool: {
+              id: toolId,
+              name: answer.toolName,
+              activeName: isZh
+                ? `正在执行浏览器 MCP 工具 (${answer.mcpToolKey})`
+                : `Running in-browser MCP (${answer.mcpToolKey})`,
+              status: 'running',
+              icon: 'database',
+              mark: PostgresqlMark,
+              input: answer.toolInput,
+            },
+          };
+          await sleep(120, signal);
+          yield {
+            type: 'tool',
+            tool: {
+              id: toolId,
+              name: answer.toolName,
+              status: 'done',
+              summary: stateRef.current.maskText(answer.toolSummary),
+              icon: 'database',
+              mark: PostgresqlMark,
+              input: answer.toolInput,
+            },
+          };
+
+          setAiStatus('writing');
+          const text = stateRef.current.maskText(answer.markdown);
+          const chunkSize = 28;
+          for (let i = 0; i < text.length; i += chunkSize) {
+            yield { type: 'text', delta: text.slice(i, i + chunkSize) };
+            await sleep(14, signal);
+          }
         }
 
         if (!signal.aborted) {
@@ -642,23 +1062,126 @@ export function AiAssistantPanel() {
         }
       }
     },
-    [buildGroundedAnswer, clearIdleTimer, setAiStatus],
+    [clearIdleTimer, setAiStatus],
   );
+
+  const hasByok = Boolean(byokConfig.apiKey);
+  const modeStatusLabel = serverConfigured
+    ? locale === 'zh'
+      ? '云端代理 · MCP 已就绪'
+      : 'Proxy + MCP Ready'
+    : hasByok
+      ? locale === 'zh'
+        ? 'BYOK (会话内存) · MCP 已就绪'
+        : 'BYOK (Session) + MCP'
+      : locale === 'zh'
+        ? '浏览器 MCP 本地沙盒'
+        : 'Local MCP Sandbox';
 
   return (
     <div className={styles.panel}>
       <div className={styles.topBar}>
-        <span className={styles.mascotSlot}>
-          <AiMascot
-            size={22}
-            status={aiStatus}
-            tone="ink"
-            followPointer="page"
-            companion={false}
-            decorative
-          />
-        </span>
+        <div className={styles.topLeft}>
+          <span className={styles.mascotSlot}>
+            <AiMascot
+              size={22}
+              status={aiStatus}
+              tone="ink"
+              followPointer="page"
+              companion={false}
+              decorative
+            />
+          </span>
+          <span className={styles.mcpStatusPill} data-testid="ai-mcp-status-pill">
+            <ShieldCheck size={12} strokeWidth={2} aria-hidden="true" />
+            <span>{modeStatusLabel}</span>
+          </span>
+        </div>
+
         <div className={styles.topActions}>
+          <Popover open={byokOpen} onOpenChange={setByokOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className={styles.iconBtn}
+                data-active={hasByok ? 'true' : undefined}
+                data-testid="ai-byok-trigger"
+                aria-label={locale === 'zh' ? '配置会话级 BYOK API Key' : 'Configure session BYOK API key'}
+                title={locale === 'zh' ? 'BYOK 会话密钥设置（仅存 sessionStorage）' : 'Session BYOK Key (sessionStorage only)'}
+              >
+                <KeyRound size={15} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="bottom" align="end" sideOffset={8} className={styles.byokPopover}>
+              <div className={styles.byokHeader}>
+                <span className={styles.byokTitle}>
+                  {locale === 'zh' ? 'BYOK 模型配置（仅当前标签页有效）' : 'Session BYOK Settings'}
+                </span>
+                <span className={styles.byokHint}>sessionStorage</span>
+              </div>
+              <p className={styles.byokNote}>
+                {locale === 'zh'
+                  ? '仅保存在浏览器 sessionStorage，关闭标签页自动清除，绝不写入 localStorage 或 Git。未配置时自动使用浏览器 MCP 工具引擎。'
+                  : 'Stored strictly in browser sessionStorage (cleared when tab closes, never written to localStorage).'}
+              </p>
+              <label className={styles.byokField}>
+                <span>API Key</span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder="sk-..."
+                  value={byokConfig.apiKey}
+                  onChange={(e) => {
+                    const next = { ...byokConfig, apiKey: e.target.value };
+                    setByokConfig(next);
+                    writeByokSessionConfig(next);
+                  }}
+                />
+              </label>
+              <label className={styles.byokField}>
+                <span>{locale === 'zh' ? '接口地址 (可选 HTTPS)' : 'Base URL (optional HTTPS)'}</span>
+                <input
+                  type="url"
+                  autoComplete="off"
+                  placeholder="https://api.deepseek.com/v1"
+                  value={byokConfig.baseUrl}
+                  onChange={(e) => {
+                    const next = { ...byokConfig, baseUrl: e.target.value };
+                    setByokConfig(next);
+                    writeByokSessionConfig(next);
+                  }}
+                />
+              </label>
+              <label className={styles.byokField}>
+                <span>{locale === 'zh' ? '模型名称 (可选)' : 'Model (optional)'}</span>
+                <input
+                  type="text"
+                  autoComplete="off"
+                  placeholder="deepseek-chat"
+                  value={byokConfig.model}
+                  onChange={(e) => {
+                    const next = { ...byokConfig, model: e.target.value };
+                    setByokConfig(next);
+                    writeByokSessionConfig(next);
+                  }}
+                />
+              </label>
+              {hasByok && (
+                <button
+                  type="button"
+                  className={styles.byokClearBtn}
+                  onClick={() => {
+                    const cleared = { apiKey: '', baseUrl: '', model: '' };
+                    setByokConfig(cleared);
+                    writeByokSessionConfig(cleared);
+                  }}
+                >
+                  {locale === 'zh' ? '清除会话密钥' : 'Clear session key'}
+                </button>
+              )}
+            </PopoverContent>
+          </Popover>
+
           <button
             type="button"
             className={styles.iconBtn}
@@ -676,7 +1199,7 @@ export function AiAssistantPanel() {
           className={styles.chatRoot}
           locale={locale}
           models={models}
-          defaultModel="cashflow-analyst"
+          defaultModel="novapulse-mcp-agent"
           respond={respond}
           initialMessages={seedMessages}
           title={activeChatTitle}
@@ -684,10 +1207,10 @@ export function AiAssistantPanel() {
           suggestions={suggestions}
           greeting={
             locale === 'zh'
-              ? `当前位于「${t.nav[route]}」，想分析哪项现金流指标？`
-              : `Viewing ${t.nav[route]}. What would you like to analyze?`
+              ? `当前位于「${t.nav[route]}」· 已挂载 ${authorizedToolsCount} 项 V3 权限受控 MCP 工具，想分析哪项经营指标？`
+              : `Viewing ${t.nav[route]} · ${authorizedToolsCount} V3-scoped MCP tools active. What would you like to analyze?`
           }
-          placeholder={locale === 'zh' ? '输入经营或现金流问题…' : 'Ask about cashflow…'}
+          placeholder={locale === 'zh' ? '输入经营、全球枢纽或权限测试问题…' : 'Ask about KPIs, global hubs, or V3 scope…'}
           autoPlay={false}
           onNewChat={() => {
             clearIdleTimer();

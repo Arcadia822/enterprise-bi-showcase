@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
-  "dataVersion": "2026.12.17-showcase.1",
+  "dataVersion": "2026.12.17-showcase.2",
+  "anchorDate": "2026-12-17",
   "generatedAt": "2026-12-17T11:00:00.000Z",
   "departments": [
     {
@@ -19,7 +20,7 @@
       "deptId": "DEPT_EAST_DELIVERY",
       "parentDeptId": "DEPT_ROOT",
       "name": "华东交付部",
-      "nameEn": "East China Delivery",
+      "nameEn": "East China & APAC Delivery",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -33,7 +34,7 @@
       "deptId": "DEPT_SOUTH_SOLUTIONS",
       "parentDeptId": "DEPT_ROOT",
       "name": "华南方案部",
-      "nameEn": "South China Solutions",
+      "nameEn": "South China & EMEA Solutions",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -47,7 +48,7 @@
       "deptId": "DEPT_NORTH_GOV",
       "parentDeptId": "DEPT_ROOT",
       "name": "华北政务部",
-      "nameEn": "North China Public Sector",
+      "nameEn": "North China & Europe Public Sector",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -61,7 +62,7 @@
       "deptId": "DEPT_SOUTHWEST_IND",
       "parentDeptId": "DEPT_ROOT",
       "name": "西南行业部",
-      "nameEn": "Southwest Industry",
+      "nameEn": "Southwest & Americas Industry",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -75,7 +76,7 @@
       "deptId": "DEPT_PRODUCT_RD",
       "parentDeptId": "DEPT_ROOT",
       "name": "产品研发部",
-      "nameEn": "Product & R&D",
+      "nameEn": "Global Product & R&D",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -89,7 +90,7 @@
       "deptId": "DEPT_FINANCE_OPS",
       "parentDeptId": "DEPT_ROOT",
       "name": "经营财务部",
-      "nameEn": "Finance & Operations",
+      "nameEn": "Global Finance & Operations",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -118,7 +119,7 @@
       "deptId": "DEPT_EAST_MFG",
       "parentDeptId": "DEPT_EAST_DELIVERY",
       "name": "华东制造交付组",
-      "nameEn": "East Mfg Delivery",
+      "nameEn": "APAC Mfg Delivery",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_EAST_DELIVERY"
@@ -133,7 +134,7 @@
       "deptId": "DEPT_SOUTH_ENERGY",
       "parentDeptId": "DEPT_SOUTH_SOLUTIONS",
       "name": "华南能源方案组",
-      "nameEn": "South Energy Solutions",
+      "nameEn": "SEA Energy Solutions",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_SOUTH_SOLUTIONS"
@@ -148,7 +149,7 @@
       "deptId": "DEPT_SOUTH_RETAIL",
       "parentDeptId": "DEPT_SOUTH_SOLUTIONS",
       "name": "华南零售方案组",
-      "nameEn": "South Retail Solutions",
+      "nameEn": "MEA Retail Solutions",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_SOUTH_SOLUTIONS"
@@ -178,7 +179,7 @@
       "deptId": "DEPT_NORTH_SOE",
       "parentDeptId": "DEPT_NORTH_GOV",
       "name": "华北央企服务组",
-      "nameEn": "North Enterprise Services",
+      "nameEn": "Europe Enterprise Services",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_NORTH_GOV"
@@ -193,7 +194,7 @@
       "deptId": "DEPT_SW_MFG",
       "parentDeptId": "DEPT_SOUTHWEST_IND",
       "name": "西南智造行业组",
-      "nameEn": "SW Smart Mfg",
+      "nameEn": "North America Smart Mfg",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_SOUTHWEST_IND"
@@ -208,7 +209,7 @@
       "deptId": "DEPT_SW_HEALTH",
       "parentDeptId": "DEPT_SOUTHWEST_IND",
       "name": "西南医疗行业组",
-      "nameEn": "SW Healthcare",
+      "nameEn": "LATAM Healthcare Hub",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_SOUTHWEST_IND"
@@ -253,7 +254,7 @@
       "deptId": "DEPT_FIN_FPNA",
       "parentDeptId": "DEPT_FINANCE_OPS",
       "name": "财经运营分析组",
-      "nameEn": "FP&A Operations",
+      "nameEn": "Global FP&A Operations",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_FINANCE_OPS"
@@ -268,7 +269,7 @@
       "deptId": "DEPT_FIN_COMPLIANCE",
       "parentDeptId": "DEPT_FINANCE_OPS",
       "name": "商业合规核算组",
-      "nameEn": "Commercial Compliance",
+      "nameEn": "APAC Compliance Hub",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_FINANCE_OPS"
@@ -289,7 +290,10 @@
       "email": "zhiyuan.lin@novapulse.demo",
       "jobTitle": "超级管理员 · 经营分析总监",
       "jobTitleEn": "SuperAdmin · VP of BI",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZL%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_01.webp",
+      "city": "上海",
+      "regionKey": "mainland",
+      "primaryRole": "rd_staff",
       "primaryDeptId": "DEPT_RD_PLATFORM",
       "deptIds": [
         "DEPT_RD_PLATFORM",
@@ -321,7 +325,10 @@
       "attributes": {
         "email": "zhiyuan.lin@novapulse.demo",
         "jobTitle": "超级管理员 · 经营分析总监",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZL%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_01.webp",
+        "city": "上海",
+        "regionKey": "mainland",
+        "primaryRole": "rd_staff",
         "deptIds": [
           "DEPT_RD_PLATFORM",
           "DEPT_PRODUCT_RD"
@@ -344,9 +351,12 @@
       "name": "苏明月",
       "nameEn": "Mingyue Su",
       "email": "mingyue.su@novapulse.demo",
-      "jobTitle": "华东大区总监",
-      "jobTitleEn": "East China Regional Director",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMS%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "华东及亚太大区总监",
+      "jobTitleEn": "East China & APAC Director",
+      "avatarUrl": "/avatars/emp_02.webp",
+      "city": "上海",
+      "regionKey": "mainland",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_EAST_FINANCE",
       "deptIds": [
         "DEPT_EAST_FINANCE",
@@ -377,8 +387,11 @@
       "externalSubjectId": "np_acct_np_u02",
       "attributes": {
         "email": "mingyue.su@novapulse.demo",
-        "jobTitle": "华东大区总监",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMS%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "华东及亚太大区总监",
+        "avatarUrl": "/avatars/emp_02.webp",
+        "city": "上海",
+        "regionKey": "mainland",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_EAST_FINANCE",
           "DEPT_EAST_DELIVERY"
@@ -403,7 +416,10 @@
       "email": "jingxing.chen@novapulse.demo",
       "jobTitle": "高级项目交付经理",
       "jobTitleEn": "Senior Delivery Manager",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_03.webp",
+      "city": "新加坡",
+      "regionKey": "southeast_asia",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_SOUTH_ENERGY",
       "deptIds": [
         "DEPT_SOUTH_ENERGY",
@@ -435,7 +451,10 @@
       "attributes": {
         "email": "jingxing.chen@novapulse.demo",
         "jobTitle": "高级项目交付经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_03.webp",
+        "city": "新加坡",
+        "regionKey": "southeast_asia",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_SOUTH_ENERGY",
           "DEPT_SOUTH_SOLUTIONS"
@@ -460,7 +479,10 @@
       "email": "anning.zhou@novapulse.demo",
       "jobTitle": "高级财务分析师",
       "jobTitleEn": "Senior Finance Analyst",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EAZ%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_04.webp",
+      "city": "纽约",
+      "regionKey": "north_america",
+      "primaryRole": "staff",
       "primaryDeptId": "DEPT_FIN_FPNA",
       "deptIds": [
         "DEPT_FIN_FPNA",
@@ -492,7 +514,10 @@
       "attributes": {
         "email": "anning.zhou@novapulse.demo",
         "jobTitle": "高级财务分析师",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EAZ%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_04.webp",
+        "city": "纽约",
+        "regionKey": "north_america",
+        "primaryRole": "staff",
         "deptIds": [
           "DEPT_FIN_FPNA",
           "DEPT_FINANCE_OPS"
@@ -517,7 +542,10 @@
       "email": "xiaohe.gu@novapulse.demo",
       "jobTitle": "行业运营专员（受限访客）",
       "jobTitleEn": "Operations Specialist (Viewer)",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXG%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_05.webp",
+      "city": "旧金山",
+      "regionKey": "north_america",
+      "primaryRole": "staff",
       "primaryDeptId": "DEPT_SW_MFG",
       "deptIds": [
         "DEPT_SW_MFG",
@@ -549,7 +577,10 @@
       "attributes": {
         "email": "xiaohe.gu@novapulse.demo",
         "jobTitle": "行业运营专员（受限访客）",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXG%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_05.webp",
+        "city": "旧金山",
+        "regionKey": "north_america",
+        "primaryRole": "staff",
         "deptIds": [
           "DEPT_SW_MFG",
           "DEPT_SOUTHWEST_IND"
@@ -574,7 +605,10 @@
       "email": "zhixing.shen@novapulse.demo",
       "jobTitle": "华东大客户经理",
       "jobTitleEn": "East Key Account Manager",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZS%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_06.webp",
+      "city": "上海",
+      "regionKey": "mainland",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_EAST_FINANCE",
       "deptIds": [
         "DEPT_EAST_FINANCE",
@@ -606,7 +640,10 @@
       "attributes": {
         "email": "zhixing.shen@novapulse.demo",
         "jobTitle": "华东大客户经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZS%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_06.webp",
+        "city": "上海",
+        "regionKey": "mainland",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_EAST_FINANCE",
           "DEPT_EAST_DELIVERY"
@@ -629,9 +666,12 @@
       "name": "许清扬",
       "nameEn": "Qingyang Xu",
       "email": "qingyang.xu@novapulse.demo",
-      "jobTitle": "华东制造交付经理",
-      "jobTitleEn": "East Mfg Delivery Lead",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EQX%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "亚太制造交付经理",
+      "jobTitleEn": "APAC Mfg Delivery Lead",
+      "avatarUrl": "/avatars/emp_07.webp",
+      "city": "东京",
+      "regionKey": "japan_korea",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_EAST_MFG",
       "deptIds": [
         "DEPT_EAST_MFG",
@@ -662,8 +702,11 @@
       "externalSubjectId": "np_acct_np_u07",
       "attributes": {
         "email": "qingyang.xu@novapulse.demo",
-        "jobTitle": "华东制造交付经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EQX%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "亚太制造交付经理",
+        "avatarUrl": "/avatars/emp_07.webp",
+        "city": "东京",
+        "regionKey": "japan_korea",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_EAST_MFG",
           "DEPT_EAST_DELIVERY"
@@ -688,7 +731,10 @@
       "email": "xinghe.lu@novapulse.demo",
       "jobTitle": "制造行业客户总监",
       "jobTitleEn": "Manufacturing Account Director",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXL%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_08.webp",
+      "city": "悉尼",
+      "regionKey": "oceania",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_EAST_MFG",
       "deptIds": [
         "DEPT_EAST_MFG",
@@ -720,7 +766,10 @@
       "attributes": {
         "email": "xinghe.lu@novapulse.demo",
         "jobTitle": "制造行业客户总监",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EXL%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_08.webp",
+        "city": "悉尼",
+        "regionKey": "oceania",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_EAST_MFG",
           "DEPT_EAST_DELIVERY"
@@ -743,9 +792,12 @@
       "name": "江晚晴",
       "nameEn": "Wanqing Jiang",
       "email": "wanqing.jiang@novapulse.demo",
-      "jobTitle": "华南方案架构总监",
-      "jobTitleEn": "South Solutions Director",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWJ%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "东南亚方案客户总监",
+      "jobTitleEn": "SEA Solutions Account Director",
+      "avatarUrl": "/avatars/emp_09.webp",
+      "city": "新加坡",
+      "regionKey": "southeast_asia",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_SOUTH_ENERGY",
       "deptIds": [
         "DEPT_SOUTH_ENERGY",
@@ -776,8 +828,11 @@
       "externalSubjectId": "np_acct_np_u09",
       "attributes": {
         "email": "wanqing.jiang@novapulse.demo",
-        "jobTitle": "华南方案架构总监",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWJ%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "东南亚方案客户总监",
+        "avatarUrl": "/avatars/emp_09.webp",
+        "city": "新加坡",
+        "regionKey": "southeast_asia",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_SOUTH_ENERGY",
           "DEPT_SOUTH_SOLUTIONS"
@@ -800,9 +855,12 @@
       "name": "宋泊言",
       "nameEn": "Boyan Song",
       "email": "boyan.song@novapulse.demo",
-      "jobTitle": "零售行业客户经理",
-      "jobTitleEn": "Retail Account Manager",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EBS%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "中东零售客户经理",
+      "jobTitleEn": "MEA Retail Account Manager",
+      "avatarUrl": "/avatars/emp_10.webp",
+      "city": "迪拜",
+      "regionKey": "middle_east_africa",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_SOUTH_RETAIL",
       "deptIds": [
         "DEPT_SOUTH_RETAIL",
@@ -833,8 +891,11 @@
       "externalSubjectId": "np_acct_np_u10",
       "attributes": {
         "email": "boyan.song@novapulse.demo",
-        "jobTitle": "零售行业客户经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EBS%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "中东零售客户经理",
+        "avatarUrl": "/avatars/emp_10.webp",
+        "city": "迪拜",
+        "regionKey": "middle_east_africa",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_SOUTH_RETAIL",
           "DEPT_SOUTH_SOLUTIONS"
@@ -857,9 +918,12 @@
       "name": "何沐辰",
       "nameEn": "Muchen He",
       "email": "muchen.he@novapulse.demo",
-      "jobTitle": "零售交付项目经理",
-      "jobTitleEn": "Retail Project Manager",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMH%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "中东交付项目经理",
+      "jobTitleEn": "MEA Delivery PM",
+      "avatarUrl": "/avatars/emp_11.webp",
+      "city": "利雅得",
+      "regionKey": "middle_east_africa",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_SOUTH_RETAIL",
       "deptIds": [
         "DEPT_SOUTH_RETAIL",
@@ -890,8 +954,11 @@
       "externalSubjectId": "np_acct_np_u11",
       "attributes": {
         "email": "muchen.he@novapulse.demo",
-        "jobTitle": "零售交付项目经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EMH%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "中东交付项目经理",
+        "avatarUrl": "/avatars/emp_11.webp",
+        "city": "利雅得",
+        "regionKey": "middle_east_africa",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_SOUTH_RETAIL",
           "DEPT_SOUTH_SOLUTIONS"
@@ -916,7 +983,10 @@
       "email": "yanshu.tang@novapulse.demo",
       "jobTitle": "华北政务业务总监",
       "jobTitleEn": "North Public Sector Director",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYT%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_12.webp",
+      "city": "北京",
+      "regionKey": "mainland",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_NORTH_DIGIGOV",
       "deptIds": [
         "DEPT_NORTH_DIGIGOV",
@@ -948,7 +1018,10 @@
       "attributes": {
         "email": "yanshu.tang@novapulse.demo",
         "jobTitle": "华北政务业务总监",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYT%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_12.webp",
+        "city": "北京",
+        "regionKey": "mainland",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_NORTH_DIGIGOV",
           "DEPT_NORTH_GOV"
@@ -973,7 +1046,10 @@
       "email": "siqi.han@novapulse.demo",
       "jobTitle": "政务交付项目经理",
       "jobTitleEn": "Public Sector PM",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESH%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_13.webp",
+      "city": "北京",
+      "regionKey": "mainland",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_NORTH_DIGIGOV",
       "deptIds": [
         "DEPT_NORTH_DIGIGOV",
@@ -1005,7 +1081,10 @@
       "attributes": {
         "email": "siqi.han@novapulse.demo",
         "jobTitle": "政务交付项目经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESH%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_13.webp",
+        "city": "北京",
+        "regionKey": "mainland",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_NORTH_DIGIGOV",
           "DEPT_NORTH_GOV"
@@ -1028,9 +1107,12 @@
       "name": "裴书瑶",
       "nameEn": "Shuyao Pei",
       "email": "shuyao.pei@novapulse.demo",
-      "jobTitle": "央企大客户经理",
-      "jobTitleEn": "Enterprise Account Manager",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESP%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "欧洲企业大客户经理",
+      "jobTitleEn": "Europe Enterprise Account Manager",
+      "avatarUrl": "/avatars/emp_14.webp",
+      "city": "伦敦",
+      "regionKey": "europe",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_NORTH_SOE",
       "deptIds": [
         "DEPT_NORTH_SOE",
@@ -1061,8 +1143,11 @@
       "externalSubjectId": "np_acct_np_u14",
       "attributes": {
         "email": "shuyao.pei@novapulse.demo",
-        "jobTitle": "央企大客户经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ESP%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "欧洲企业大客户经理",
+        "avatarUrl": "/avatars/emp_14.webp",
+        "city": "伦敦",
+        "regionKey": "europe",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_NORTH_SOE",
           "DEPT_NORTH_GOV"
@@ -1085,9 +1170,12 @@
       "name": "秦川柏",
       "nameEn": "Chuanbai Qin",
       "email": "chuanbai.qin@novapulse.demo",
-      "jobTitle": "央企交付项目经理",
-      "jobTitleEn": "Enterprise Delivery PM",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECQ%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "欧洲交付项目经理",
+      "jobTitleEn": "Europe Delivery PM",
+      "avatarUrl": "/avatars/emp_15.webp",
+      "city": "法兰克福",
+      "regionKey": "europe",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_NORTH_SOE",
       "deptIds": [
         "DEPT_NORTH_SOE",
@@ -1118,8 +1206,11 @@
       "externalSubjectId": "np_acct_np_u15",
       "attributes": {
         "email": "chuanbai.qin@novapulse.demo",
-        "jobTitle": "央企交付项目经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECQ%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "欧洲交付项目经理",
+        "avatarUrl": "/avatars/emp_15.webp",
+        "city": "法兰克福",
+        "regionKey": "europe",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_NORTH_SOE",
           "DEPT_NORTH_GOV"
@@ -1142,9 +1233,12 @@
       "name": "梁语棠",
       "nameEn": "Yutang Liang",
       "email": "yutang.liang@novapulse.demo",
-      "jobTitle": "西南行业客户总监",
-      "jobTitleEn": "SW Industry Account Director",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYL%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "北美行业客户总监",
+      "jobTitleEn": "North America Account Director",
+      "avatarUrl": "/avatars/emp_16.webp",
+      "city": "旧金山",
+      "regionKey": "north_america",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_SW_MFG",
       "deptIds": [
         "DEPT_SW_MFG",
@@ -1175,8 +1269,11 @@
       "externalSubjectId": "np_acct_np_u16",
       "attributes": {
         "email": "yutang.liang@novapulse.demo",
-        "jobTitle": "西南行业客户总监",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYL%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "北美行业客户总监",
+        "avatarUrl": "/avatars/emp_16.webp",
+        "city": "旧金山",
+        "regionKey": "north_america",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_SW_MFG",
           "DEPT_SOUTHWEST_IND"
@@ -1199,9 +1296,12 @@
       "name": "谢闻舟",
       "nameEn": "Wenzhou Xie",
       "email": "wenzhou.xie@novapulse.demo",
-      "jobTitle": "西南智造项目经理",
-      "jobTitleEn": "SW Smart Mfg PM",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWX%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "北美智造项目经理",
+      "jobTitleEn": "North America Smart Mfg PM",
+      "avatarUrl": "/avatars/emp_17.webp",
+      "city": "纽约",
+      "regionKey": "north_america",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_SW_MFG",
       "deptIds": [
         "DEPT_SW_MFG",
@@ -1232,8 +1332,11 @@
       "externalSubjectId": "np_acct_np_u17",
       "attributes": {
         "email": "wenzhou.xie@novapulse.demo",
-        "jobTitle": "西南智造项目经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%230F172A%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2338BDF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EWX%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "北美智造项目经理",
+        "avatarUrl": "/avatars/emp_17.webp",
+        "city": "纽约",
+        "regionKey": "north_america",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_SW_MFG",
           "DEPT_SOUTHWEST_IND"
@@ -1256,9 +1359,12 @@
       "name": "温若汐",
       "nameEn": "Ruoxi Wen",
       "email": "ruoxi.wen@novapulse.demo",
-      "jobTitle": "医疗行业客户经理",
-      "jobTitleEn": "Healthcare Account Manager",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ERW%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "拉美医疗客户经理",
+      "jobTitleEn": "LATAM Healthcare Account Manager",
+      "avatarUrl": "/avatars/emp_18.webp",
+      "city": "圣保罗",
+      "regionKey": "latin_america",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_SW_HEALTH",
       "deptIds": [
         "DEPT_SW_HEALTH",
@@ -1289,8 +1395,11 @@
       "externalSubjectId": "np_acct_np_u18",
       "attributes": {
         "email": "ruoxi.wen@novapulse.demo",
-        "jobTitle": "医疗行业客户经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E293B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2334D399%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ERW%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "拉美医疗客户经理",
+        "avatarUrl": "/avatars/emp_18.webp",
+        "city": "圣保罗",
+        "regionKey": "latin_america",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_SW_HEALTH",
           "DEPT_SOUTHWEST_IND"
@@ -1313,9 +1422,12 @@
       "name": "孟长青",
       "nameEn": "Changqing Meng",
       "email": "changqing.meng@novapulse.demo",
-      "jobTitle": "医疗交付项目经理",
-      "jobTitleEn": "Healthcare Delivery PM",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECM%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "拉美交付项目经理",
+      "jobTitleEn": "LATAM Delivery PM",
+      "avatarUrl": "/avatars/emp_19.webp",
+      "city": "墨西哥城",
+      "regionKey": "latin_america",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_SW_HEALTH",
       "deptIds": [
         "DEPT_SW_HEALTH",
@@ -1346,8 +1458,11 @@
       "externalSubjectId": "np_acct_np_u19",
       "attributes": {
         "email": "changqing.meng@novapulse.demo",
-        "jobTitle": "医疗交付项目经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23172554%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%2360A5FA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ECM%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "拉美交付项目经理",
+        "avatarUrl": "/avatars/emp_19.webp",
+        "city": "墨西哥城",
+        "regionKey": "latin_america",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_SW_HEALTH",
           "DEPT_SOUTHWEST_IND"
@@ -1372,7 +1487,10 @@
       "email": "yunshen.ye@novapulse.demo",
       "jobTitle": "平台架构首席工程师",
       "jobTitleEn": "Principal Platform Architect",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYY%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_20.webp",
+      "city": "杭州",
+      "regionKey": "mainland",
+      "primaryRole": "rd_staff",
       "primaryDeptId": "DEPT_RD_PLATFORM",
       "deptIds": [
         "DEPT_RD_PLATFORM",
@@ -1404,7 +1522,10 @@
       "attributes": {
         "email": "yunshen.ye@novapulse.demo",
         "jobTitle": "平台架构首席工程师",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23312E81%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23A78BFA%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EYY%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_20.webp",
+        "city": "杭州",
+        "regionKey": "mainland",
+        "primaryRole": "rd_staff",
         "deptIds": [
           "DEPT_RD_PLATFORM",
           "DEPT_PRODUCT_RD"
@@ -1427,9 +1548,12 @@
       "name": "程景澄",
       "nameEn": "Jingcheng Cheng",
       "email": "jingcheng.cheng@novapulse.demo",
-      "jobTitle": "数据智能研发经理",
-      "jobTitleEn": "Data Intelligence R&D Lead",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "欧洲数据智能研发负责人",
+      "jobTitleEn": "Europe Data Intelligence Lead",
+      "avatarUrl": "/avatars/emp_21.webp",
+      "city": "法兰克福",
+      "regionKey": "europe",
+      "primaryRole": "rd_staff",
       "primaryDeptId": "DEPT_RD_DATA",
       "deptIds": [
         "DEPT_RD_DATA",
@@ -1460,8 +1584,11 @@
       "externalSubjectId": "np_acct_np_u21",
       "attributes": {
         "email": "jingcheng.cheng@novapulse.demo",
-        "jobTitle": "数据智能研发经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23064E3B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%232DD4BF%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJC%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "欧洲数据智能研发负责人",
+        "avatarUrl": "/avatars/emp_21.webp",
+        "city": "法兰克福",
+        "regionKey": "europe",
+        "primaryRole": "rd_staff",
         "deptIds": [
           "DEPT_RD_DATA",
           "DEPT_PRODUCT_RD"
@@ -1486,7 +1613,10 @@
       "email": "zhiwei.fang@novapulse.demo",
       "jobTitle": "资深预算评审专员",
       "jobTitleEn": "Budget Review Specialist",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZF%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "avatarUrl": "/avatars/emp_22.webp",
+      "city": "纽约",
+      "regionKey": "north_america",
+      "primaryRole": "staff",
       "primaryDeptId": "DEPT_FIN_FPNA",
       "deptIds": [
         "DEPT_FIN_FPNA",
@@ -1518,7 +1648,10 @@
       "attributes": {
         "email": "zhiwei.fang@novapulse.demo",
         "jobTitle": "资深预算评审专员",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%233B0764%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23E879F9%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EZF%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "avatarUrl": "/avatars/emp_22.webp",
+        "city": "纽约",
+        "regionKey": "north_america",
+        "primaryRole": "staff",
         "deptIds": [
           "DEPT_FIN_FPNA",
           "DEPT_FINANCE_OPS"
@@ -1541,9 +1674,12 @@
       "name": "傅嘉禾",
       "nameEn": "Jiahe Fu",
       "email": "jiahe.fu@novapulse.demo",
-      "jobTitle": "商业合规经理",
-      "jobTitleEn": "Commercial Compliance Manager",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJF%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "亚太商业合规经理",
+      "jobTitleEn": "APAC Compliance Account Lead",
+      "avatarUrl": "/avatars/emp_23.webp",
+      "city": "悉尼",
+      "regionKey": "oceania",
+      "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_FIN_COMPLIANCE",
       "deptIds": [
         "DEPT_FIN_COMPLIANCE",
@@ -1574,8 +1710,11 @@
       "externalSubjectId": "np_acct_np_u23",
       "attributes": {
         "email": "jiahe.fu@novapulse.demo",
-        "jobTitle": "商业合规经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%23431407%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23FB923C%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3EJF%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "亚太商业合规经理",
+        "avatarUrl": "/avatars/emp_23.webp",
+        "city": "悉尼",
+        "regionKey": "oceania",
+        "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_FIN_COMPLIANCE",
           "DEPT_FINANCE_OPS"
@@ -1598,9 +1737,12 @@
       "name": "杜临风",
       "nameEn": "Linfeng Du",
       "email": "linfeng.du@novapulse.demo",
-      "jobTitle": "财务核算项目经理",
-      "jobTitleEn": "Finance Operations PM",
-      "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ELD%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "jobTitle": "跨境财务核算项目经理",
+      "jobTitleEn": "Cross-Border Finance PM",
+      "avatarUrl": "/avatars/emp_24.webp",
+      "city": "深圳",
+      "regionKey": "mainland",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_FIN_COMPLIANCE",
       "deptIds": [
         "DEPT_FIN_COMPLIANCE",
@@ -1631,8 +1773,11 @@
       "externalSubjectId": "np_acct_np_u24",
       "attributes": {
         "email": "linfeng.du@novapulse.demo",
-        "jobTitle": "财务核算项目经理",
-        "avatarUrl": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2272%22%20height%3D%2272%22%20viewBox%3D%220%200%2072%2072%22%3E%3Crect%20width%3D%2272%22%20height%3D%2272%22%20rx%3D%2218%22%20fill%3D%22%231E1B4B%22%2F%3E%3Ccircle%20cx%3D%2258%22%20cy%3D%2214%22%20r%3D%2218%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.18%22%2F%3E%3Ccircle%20cx%3D%2214%22%20cy%3D%2260%22%20r%3D%2214%22%20fill%3D%22%23818CF8%22%20fill-opacity%3D%220.14%22%2F%3E%3Ctext%20x%3D%2236%22%20y%3D%2242%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csystem-ui%2Csans-serif%22%20font-size%3D%2223%22%20font-weight%3D%22600%22%20fill%3D%22%23F8FAFC%22%20letter-spacing%3D%220.5%22%3ELD%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "jobTitle": "跨境财务核算项目经理",
+        "avatarUrl": "/avatars/emp_24.webp",
+        "city": "深圳",
+        "regionKey": "mainland",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_FIN_COMPLIANCE",
           "DEPT_FINANCE_OPS"

@@ -65,6 +65,17 @@ interface ParsedPersonTokens {
   secondary: string;
 }
 
+export function resolvePrimaryPersonRole(input: {
+  readonly isPm: boolean;
+  readonly isAm: boolean;
+  readonly isRd: boolean;
+}): PersonRoleTag {
+  if (input.isPm) return 'delivery_pm';
+  if (input.isAm) return 'account_manager';
+  if (input.isRd) return 'rd_staff';
+  return 'staff';
+}
+
 const r2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
 
 function parsePersonTokens(raw: string): ParsedPersonTokens {
@@ -876,17 +887,31 @@ export function buildPeopleTableRows(
       }
     }
 
-    const roles: PersonRoleTag[] = [];
-    if (acc.isPm) roles.push('delivery_pm');
-    if (acc.isAm) roles.push('account_manager');
-    if (
+    const rawDirPrimaryRole =
+      (dirMatch as { primaryRole?: string; attributes?: { primaryRole?: string } } | null)
+        ?.primaryRole ??
+      (dirMatch as { primaryRole?: string; attributes?: { primaryRole?: string } } | null)
+        ?.attributes?.primaryRole;
+    const explicitDirRole: PersonRoleTag | null =
+      rawDirPrimaryRole === 'delivery_pm' ||
+      rawDirPrimaryRole === 'account_manager' ||
+      rawDirPrimaryRole === 'rd_staff' ||
+      rawDirPrimaryRole === 'staff'
+        ? rawDirPrimaryRole
+        : null;
+
+    const isRd =
       acc.rdManhourCostCny > 0 ||
       /产研|研发|产品/.test(costCenter) ||
-      /产研|研发|产品/.test(l2DeptName ?? '')
-    ) {
-      roles.push('rd_staff');
-    }
-    if (roles.length === 0) roles.push('staff');
+      /产研|研发|产品/.test(l2DeptName ?? '');
+    const primaryRole =
+      explicitDirRole ??
+      resolvePrimaryPersonRole({
+        isPm: acc.isPm,
+        isAm: acc.isAm,
+        isRd,
+      });
+    const roles: PersonRoleTag[] = [primaryRole];
 
     const rowLaborDenied =
       laborDenied ||

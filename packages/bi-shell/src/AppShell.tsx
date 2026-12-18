@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Eye, EyeOff, LayoutGrid, Loader2, Star } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import type {
@@ -18,7 +18,6 @@ import {
 import { ToastStack, ToastStackProvider } from '@local-bi/ui-kit/arc/toast-stack/toast-stack.tsx';
 import { Tooltip } from '@local-bi/ui-kit/arc/tooltip/tooltip.tsx';
 import { AppShellProvider, useAppShell } from './AppShellContext.tsx';
-import { AppSettingsModal } from './components/SettingsModal.tsx';
 import {
   AppSidebarFooter,
   AppSidebarFooterCollapsed,
@@ -29,6 +28,12 @@ import { AppLoginPage } from './pages/LoginPage.tsx';
 import { AppStatusPage } from './pages/StatusPage.tsx';
 import { normalizeShellPath } from './routing/route-state.ts';
 import styles from './AppShell.module.css';
+
+const AppSettingsModal = lazy(() =>
+  import('./components/SettingsModal.tsx').then((m) => ({
+    default: m.AppSettingsModal,
+  })),
+);
 
 function hasDeviceUserCodeInSearch(search: string): boolean {
   const value = new URLSearchParams(search).get('user_code');
@@ -308,33 +313,37 @@ function DefaultAppShellFrame({
         </main>
       </ScreenShell>
 
-      <AppSettingsModal
-        open={settingsOpen}
-        onClose={closeSettings}
-        section={settingsSection}
-        onSectionChange={setSettingsSection}
-        locale={locale}
-        onLocaleChange={runtime.setLocale}
-        user={userDisplay}
-        privacyMask={runtime.privacyMask}
-        isAuthenticated={runtime.authPhase === 'authenticated'}
-        apiBaseUrl={runtime.apiBaseUrl}
-        fetchProtected={runtime.fetchProtected}
-        fetchImpl={runtime.fetchImpl}
-        onLogout={runtime.logout}
-        appearance={appearance}
-        onAppearanceChange={setAppearance}
-        lightTheme={lightTheme}
-        onLightThemeChange={setLightTheme}
-        darkTheme={darkTheme}
-        onDarkThemeChange={setDarkTheme}
-        contrast={contrast}
-        onContrastChange={setContrast}
-        reduceMotion={reduceMotion}
-        onReduceMotionChange={setReduceMotion}
-        resolvedTimezone={resolvedTimezone}
-        onTimezoneChange={setTimezonePreference}
-      />
+      {settingsOpen ? (
+        <Suspense fallback={null}>
+          <AppSettingsModal
+            open={settingsOpen}
+            onClose={closeSettings}
+            section={settingsSection}
+            onSectionChange={setSettingsSection}
+            locale={locale}
+            onLocaleChange={runtime.setLocale}
+            user={userDisplay}
+            privacyMask={runtime.privacyMask}
+            isAuthenticated={runtime.authPhase === 'authenticated'}
+            apiBaseUrl={runtime.apiBaseUrl}
+            fetchProtected={runtime.fetchProtected}
+            fetchImpl={runtime.fetchImpl}
+            onLogout={runtime.logout}
+            appearance={appearance}
+            onAppearanceChange={setAppearance}
+            lightTheme={lightTheme}
+            onLightThemeChange={setLightTheme}
+            darkTheme={darkTheme}
+            onDarkThemeChange={setDarkTheme}
+            contrast={contrast}
+            onContrastChange={setContrast}
+            reduceMotion={reduceMotion}
+            onReduceMotionChange={setReduceMotion}
+            resolvedTimezone={resolvedTimezone}
+            onTimezoneChange={setTimezonePreference}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -31,10 +31,7 @@ import {
 } from 'lucide-react';
 import { AiMascot } from '@local-bi/ui-kit/arc/ai-mascot/ai-mascot.tsx';
 import { Avatar } from '@local-bi/ui-kit/arc/avatar/avatar.tsx';
-import {
-  CommandPalette,
-  type CommandItem,
-} from '@local-bi/ui-kit/arc/command-palette/command-palette.tsx';
+import type { CommandItem } from '@local-bi/ui-kit/arc/command-palette/command-palette.tsx';
 import { Dialog, DialogContent } from '@local-bi/ui-kit/arc/dialog/dialog.tsx';
 import {
   ScreenShell,
@@ -83,11 +80,20 @@ import {
   parsePermissionsTabParam,
   type PermissionsTabId,
 } from '../../lib/permissions-tabs.ts';
-import { AiAssistantPanel } from './AiAssistantPanel.tsx';
-import { PersonaSwitcher } from './PersonaSwitcher.tsx';
-import { SettingsModal } from './SettingsModal.tsx';
 import { SidebarFooter, SidebarFooterCollapsed } from './SidebarFooter.tsx';
 import styles from './WorkbenchShell.module.css';
+
+const AiAssistantPanel = lazy(() =>
+  import('./AiAssistantPanel.tsx').then((m) => ({ default: m.AiAssistantPanel })),
+);
+const SettingsModal = lazy(() =>
+  import('./SettingsModal.tsx').then((m) => ({ default: m.SettingsModal })),
+);
+const CommandPalette = lazy(() =>
+  import('@local-bi/ui-kit/arc/command-palette/command-palette.tsx').then((m) => ({
+    default: m.CommandPalette,
+  })),
+);
 
 export {
   computeVisibleEntityLists,
@@ -2063,8 +2069,6 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
             </>
           )}
 
-          <PersonaSwitcher compact />
-
           <Tooltip
             content={`${privacyMask ? t.privacy.privacyMaskOn : t.privacy.privacyMaskLabel} (⌘⇧M)`}
             side="bottom"
@@ -2165,7 +2169,11 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
         rightPanel={
           AI_FEATURES_ENABLED
             ? {
-                content: <AiAssistantPanel />,
+                content: aiOpen ? (
+                  <Suspense fallback={null}>
+                    <AiAssistantPanel />
+                  </Suspense>
+                ) : null,
                 label: t.app.aiTitle,
                 open: aiOpen,
                 onOpenChange: setAiOpen,
@@ -2187,7 +2195,11 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
         </main>
       </ScreenShell>
 
-      <SettingsModal />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal />
+        </Suspense>
+      )}
 
       <Dialog open={paletteOpen} onOpenChange={setPaletteOpen}>
         <DialogContent
@@ -2198,22 +2210,26 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
           overlayClassName={styles.searchDialogOverlay}
           contentClassName={styles.searchDialog}
         >
-          <CommandPalette
-            items={commandItems}
-            emptyQueryItems={curatedCommandItems}
-            emptyQueryHint={
-              locale === 'zh'
-                ? '输入关键词搜索全部数据与快捷命令'
-                : 'Type to search across all workspace data and commands'
-            }
-            maxResultsPerGroup={6}
-            maxResultsTotal={24}
-            placeholder={t.app.searchPlaceholder}
-            label={t.app.searchPlaceholder}
-            autoFocus
-            onSelect={handleCommandSelect}
-            onClose={() => setPaletteOpen(false)}
-          />
+          {paletteOpen && (
+            <Suspense fallback={null}>
+              <CommandPalette
+                items={commandItems}
+                emptyQueryItems={curatedCommandItems}
+                emptyQueryHint={
+                  locale === 'zh'
+                    ? '输入关键词搜索全部数据与快捷命令'
+                    : 'Type to search across all workspace data and commands'
+                }
+                maxResultsPerGroup={6}
+                maxResultsTotal={24}
+                placeholder={t.app.searchPlaceholder}
+                label={t.app.searchPlaceholder}
+                autoFocus
+                onSelect={handleCommandSelect}
+                onClose={() => setPaletteOpen(false)}
+              />
+            </Suspense>
+          )}
         </DialogContent>
       </Dialog>
     </div>
