@@ -1,0 +1,16 @@
+export { ActivitiesPage } from '../pages/ActivitiesPage.tsx';
+export { ClientDetailPage } from '../pages/ClientDetailPage.tsx';
+export { ClientsTablePage } from '../pages/ClientsTablePage.tsx';
+export { DepartmentDetailPage } from '../pages/DepartmentDetailPage.tsx';
+export { DepartmentTablePage } from '../pages/DepartmentTablePage.tsx';
+export { DepartmentsPage } from '../pages/DepartmentsPage.tsx';
+export { FunnelPage } from '../pages/FunnelPage.tsx';
+export { ManagerEfficiencyPage } from '../pages/ManagerEfficiencyPage.tsx';
+export { MonthOverviewPage } from '../pages/MonthOverviewPage.tsx';
+export { OverviewPage } from '../pages/OverviewPage.tsx';
+export { PeopleCostPage } from '../pages/PeopleCostPage.tsx';
+export { PeopleTablePage } from '../pages/PeopleTablePage.tsx';
+export { PersonDetailPage } from '../pages/PersonDetailPage.tsx';
+export { PivotPage } from '../pages/PivotPage.tsx';
+export { ProjectDetailPage } from '../pages/ProjectDetailPage.tsx';
+export { ProjectsPage } from '../pages/ProjectsPage.tsx';

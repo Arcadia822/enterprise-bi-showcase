@@ -80,6 +80,7 @@ import {
   parsePermissionsTabParam,
   type PermissionsTabId,
 } from '../../lib/permissions-tabs.ts';
+import { prefetchWorkspacePages } from '../../lib/route-preload.tsx';
 import { SidebarFooter, SidebarFooterCollapsed } from './SidebarFooter.tsx';
 import styles from './WorkbenchShell.module.css';
 
@@ -587,6 +588,9 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
     commandItems: CommandItem[];
     curatedCommandItems: CommandItem[];
   }>(() => {
+    if (!paletteOpen) {
+      return { commandItems: [], curatedCommandItems: [] };
+    }
     const quickNavGroup = locale === 'zh' ? '快捷导航' : 'Quick Navigation';
     const pagesGroup = locale === 'zh' ? '工作台页面' : 'Pages';
     const deptsGroup = locale === 'zh' ? '业务部门' : 'Departments';
@@ -1046,6 +1050,7 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
     maskContract,
     maskName,
     maskProject,
+    paletteOpen,
     overviewTargetRoute,
     privacyMask,
     resolvedScheme,
@@ -1551,7 +1556,11 @@ export function WorkbenchShell({ children }: { children: ReactNode }) {
   const clientParentLabel = t.topNav.clients;
 
   const customHeader = (
-    <header className={styles.header}>
+    <header
+      className={styles.header}
+      onPointerEnter={() => void prefetchWorkspacePages()}
+      onTouchStart={() => void prefetchWorkspacePages()}
+    >
       <div className={styles.headerRow}>
         <div className={styles.headerLeft}>
           <div className={styles.titleGroup}>

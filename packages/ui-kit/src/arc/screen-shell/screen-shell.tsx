@@ -286,18 +286,29 @@ function useEdgeFade<T extends HTMLElement>(enabled = true) {
         element.removeAttribute(attr);
       }
     };
+    let rafId: number | null = null;
     const update = () => {
+      rafId = null;
       setFlagAttr("data-fade-top", element.scrollTop > 1);
       setFlagAttr("data-fade-bottom", element.scrollTop + element.clientHeight < element.scrollHeight - 1);
     };
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(update);
+    };
     update();
-    element.addEventListener("scroll", update, { passive: true });
-    const observer = new ResizeObserver(update);
+    element.addEventListener("scroll", scheduleUpdate, { passive: true });
+    const observer = new ResizeObserver(scheduleUpdate);
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
-    const mutations = new MutationObserver(update);
+    const mutations = new MutationObserver(scheduleUpdate);
     mutations.observe(element, { childList: true, subtree: true });
-    return () => { element.removeEventListener("scroll", update); observer.disconnect(); mutations.disconnect(); };
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      element.removeEventListener("scroll", scheduleUpdate);
+      observer.disconnect();
+      mutations.disconnect();
+    };
   }, [enabled]);
   return ref;
 }

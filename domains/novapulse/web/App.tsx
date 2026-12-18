@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { MotionConfig, motion, useReducedMotion } from 'motion/react';
 import type { BiShellRuntimeContext, DomainShellConfig } from '@local-bi/contracts';
 import { AppShellHost } from '@local-bi/app-shell/shell';
 import '@local-bi/app-shell/shell.css';
@@ -13,6 +13,27 @@ import { WorkbenchProvider, useWorkbench } from './context/workbench-context.tsx
 import { I18nProvider, useI18n } from './i18n/context.tsx';
 import type { RouteId } from './data/types.ts';
 import { getFirstAllowedRoute, isPageAllowed } from './lib/permissions-scope.ts';
+import {
+  ActivitiesRoute,
+  ClientDetailRoute,
+  ClientsTableRoute,
+  DepartmentDetailRoute,
+  DepartmentTableRoute,
+  DepartmentsRoute,
+  FunnelRoute,
+  ManagerEfficiencyRoute,
+  MonthOverviewRoute,
+  OverviewRoute,
+  PeopleCostRoute,
+  PeopleTableRoute,
+  PermissionsRoute,
+  PersonDetailRoute,
+  PivotRoute,
+  ProjectDetailRoute,
+  ProjectsRoute,
+  prefetchWorkspacePages,
+} from './lib/route-preload.tsx';
+import { TodayOverviewPage } from './pages/TodayOverviewPage.tsx';
 
 const DrilldownModal = lazy(() =>
   import('./components/workbench/DrilldownModal.tsx').then((m) => ({
@@ -20,70 +41,33 @@ const DrilldownModal = lazy(() =>
   })),
 );
 
-const ActivitiesPage = lazy(() =>
-  import('./pages/ActivitiesPage.tsx').then((m) => ({ default: m.ActivitiesPage })),
-);
-const ClientDetailPage = lazy(() =>
-  import('./pages/ClientDetailPage.tsx').then((m) => ({ default: m.ClientDetailPage })),
-);
-const ClientsTablePage = lazy(() =>
-  import('./pages/ClientsTablePage.tsx').then((m) => ({ default: m.ClientsTablePage })),
-);
-const DepartmentDetailPage = lazy(() =>
-  import('./pages/DepartmentDetailPage.tsx').then((m) => ({ default: m.DepartmentDetailPage })),
-);
-const DepartmentTablePage = lazy(() =>
-  import('./pages/DepartmentTablePage.tsx').then((m) => ({ default: m.DepartmentTablePage })),
-);
-const DepartmentsPage = lazy(() =>
-  import('./pages/DepartmentsPage.tsx').then((m) => ({ default: m.DepartmentsPage })),
-);
 const DeviceVerifyPage = lazy(() =>
   import('./pages/DeviceVerifyPage.tsx').then((m) => ({ default: m.DeviceVerifyPage })),
-);
-const FunnelPage = lazy(() =>
-  import('./pages/FunnelPage.tsx').then((m) => ({ default: m.FunnelPage })),
 );
 const LoginPage = lazy(() =>
   import('./pages/LoginPage.tsx').then((m) => ({ default: m.LoginPage })),
 );
-const ManagerEfficiencyPage = lazy(() =>
-  import('./pages/ManagerEfficiencyPage.tsx').then((m) => ({ default: m.ManagerEfficiencyPage })),
-);
-const MonthOverviewPage = lazy(() =>
-  import('./pages/MonthOverviewPage.tsx').then((m) => ({ default: m.MonthOverviewPage })),
-);
-const OverviewPage = lazy(() =>
-  import('./pages/OverviewPage.tsx').then((m) => ({ default: m.OverviewPage })),
-);
-const PeopleCostPage = lazy(() =>
-  import('./pages/PeopleCostPage.tsx').then((m) => ({ default: m.PeopleCostPage })),
-);
-const PeopleTablePage = lazy(() =>
-  import('./pages/PeopleTablePage.tsx').then((m) => ({ default: m.PeopleTablePage })),
-);
-const PermissionsPage = lazy(() =>
-  import('./pages/PermissionsPage.tsx').then((m) => ({ default: m.PermissionsPage })),
-);
-const PersonDetailPage = lazy(() =>
-  import('./pages/PersonDetailPage.tsx').then((m) => ({ default: m.PersonDetailPage })),
-);
-const PivotPage = lazy(() =>
-  import('./pages/PivotPage.tsx').then((m) => ({ default: m.PivotPage })),
-);
-const ProjectDetailPage = lazy(() =>
-  import('./pages/ProjectDetailPage.tsx').then((m) => ({ default: m.ProjectDetailPage })),
-);
-const ProjectsPage = lazy(() =>
-  import('./pages/ProjectsPage.tsx').then((m) => ({ default: m.ProjectsPage })),
-);
 const StatusPage = lazy(() =>
   import('./pages/StatusPage.tsx').then((m) => ({ default: m.StatusPage })),
 );
-const TodayOverviewPage = lazy(() =>
-  import('./pages/TodayOverviewPage.tsx').then((m) => ({ default: m.TodayOverviewPage })),
-);
 
+const ActivitiesPage = ActivitiesRoute.Component;
+const ClientDetailPage = ClientDetailRoute.Component;
+const ClientsTablePage = ClientsTableRoute.Component;
+const DepartmentDetailPage = DepartmentDetailRoute.Component;
+const DepartmentTablePage = DepartmentTableRoute.Component;
+const DepartmentsPage = DepartmentsRoute.Component;
+const FunnelPage = FunnelRoute.Component;
+const ManagerEfficiencyPage = ManagerEfficiencyRoute.Component;
+const MonthOverviewPage = MonthOverviewRoute.Component;
+const OverviewPage = OverviewRoute.Component;
+const PeopleCostPage = PeopleCostRoute.Component;
+const PeopleTablePage = PeopleTableRoute.Component;
+const PermissionsPage = PermissionsRoute.Component;
+const PersonDetailPage = PersonDetailRoute.Component;
+const PivotPage = PivotRoute.Component;
+const ProjectDetailPage = ProjectDetailRoute.Component;
+const ProjectsPage = ProjectsRoute.Component;
 const enterEase = [...motionTokens.ease.enter] as [number, number, number, number];
 const NON_FULL_BLEED_SLOT_MIN_HEIGHT =
   'calc(100dvh - var(--topbar-height, var(--control-height-lg, 44px)) - var(--space-8, 24px) - 16px)';
@@ -254,6 +238,41 @@ function NovaPulseRouteView() {
     Boolean(authUser?.roles.includes('platform_admin')) &&
     effectivePermissions.isAdmin === true;
 
+  const pageKey =
+    route === 'project-detail'
+      ? `project-detail:${selectedProjectContract ?? ''}`
+      : route === 'person-detail'
+        ? `person-detail:${selectedPersonKey ?? ''}`
+        : route === 'department-detail'
+          ? `department-detail:${selectedDepartmentKey ?? ''}`
+          : route === 'client-detail'
+            ? `client-detail:${selectedClientKey ?? ''}`
+            : route;
+
+  // Warm the consolidated workspace pages bundle in the background once initial data is ready
+  // so every subsequent page switch is synchronous with zero Suspense spinner or network wait.
+  useEffect(() => {
+    if (!datasetReady || typeof window === 'undefined') {
+      return undefined;
+    }
+    let idleId: number | null = null;
+    let timerId: number | undefined;
+    const runPrefetch = () => {
+      void prefetchWorkspacePages();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(runPrefetch, { timeout: 300 });
+    } else {
+      timerId = window.setTimeout(runPrefetch, 80);
+    }
+    return () => {
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      window.clearTimeout(timerId);
+    };
+  }, [datasetReady]);
+
   const renderPage = () => {
     if (route === 'permissions') {
       if (!isConfirmedAdmin) {
@@ -338,17 +357,6 @@ function NovaPulseRouteView() {
     return renderPageByRoute(effectiveRoute);
   };
 
-  const pageKey =
-    route === 'project-detail'
-      ? `project-detail:${selectedProjectContract ?? ''}`
-      : route === 'person-detail'
-        ? `person-detail:${selectedPersonKey ?? ''}`
-        : route === 'department-detail'
-          ? `department-detail:${selectedDepartmentKey ?? ''}`
-          : route === 'client-detail'
-            ? `client-detail:${selectedClientKey ?? ''}`
-            : route;
-
   const isFullBleed =
     route === 'projects' ||
     route === 'clients' ||
@@ -358,48 +366,38 @@ function NovaPulseRouteView() {
     route === 'permissions';
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={pageKey}
-        style={
-          isFullBleed
-            ? {
-                display: 'flex',
-                flexDirection: 'column',
-                flex: 1,
-                height: '100%',
-                minHeight: 0,
-                width: '100%',
-              }
-            : {
-                display: 'flex',
-                flexDirection: 'column',
-                flex: 1,
-                minHeight: NON_FULL_BLEED_SLOT_MIN_HEIGHT,
-                width: '100%',
-              }
-        }
-        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={
-          reduced
-            ? { opacity: 0, transition: { duration: 0 } }
-            : { opacity: 0, transition: { duration: motionTokens.duration.instant } }
-        }
-        transition={
-          reduced
-            ? { duration: 0 }
-            : {
-                opacity: { duration: motionTokens.duration.standard, ease: enterEase },
-                y: motionTokens.spring.smooth,
-              }
-        }
-      >
-        <Suspense fallback={<RouteLoadingFallback />}>
-          {renderPage()}
-        </Suspense>
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={pageKey}
+      style={
+        isFullBleed
+          ? {
+              display: 'flex',
+              flexDirection: 'column',
+              flex: 1,
+              height: '100%',
+              minHeight: 0,
+              width: '100%',
+            }
+          : {
+              display: 'flex',
+              flexDirection: 'column',
+              flex: 1,
+              minHeight: NON_FULL_BLEED_SLOT_MIN_HEIGHT,
+              width: '100%',
+            }
+      }
+      initial={reduced ? false : { opacity: 0.92 }}
+      animate={{ opacity: 1 }}
+      transition={
+        reduced
+          ? { duration: 0 }
+          : { duration: motionTokens.duration.instant, ease: enterEase }
+      }
+    >
+      <Suspense fallback={<RouteLoadingFallback />}>
+        {renderPage()}
+      </Suspense>
+    </motion.div>
   );
 }
 

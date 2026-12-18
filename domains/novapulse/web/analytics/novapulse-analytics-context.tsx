@@ -2209,8 +2209,12 @@ export function NovaPulseAnalyticsProvider({
             },
           }));
 
-          // Lazily warm up DuckDB-WASM & Parquet slices in the background after first paint!
-          if (hasWorkerRuntime) {
+          // Wave-0 JSON bootstrap already hydrates the complete V3-authorized showcase dataset
+          // in memory (and serves drilldown/pivot queries in <1ms). Only run eager DuckDB-WASM
+          // background warmup when a custom engineFactory is explicitly injected (e.g. tests);
+          // skipping the unconditional 18MB+ WASM + Parquet download avoids saturating mobile
+          // bandwidth and WebContent memory.
+          if (engineFactory && hasWorkerRuntime) {
             const triggerBgWarmup = () => {
               if (epoch !== bootEpochRef.current || controller.signal.aborted) return;
               void hydrateViaDuckDb(true).catch(() => undefined);
