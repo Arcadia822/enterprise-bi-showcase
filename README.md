@@ -11,10 +11,10 @@ All company identities, departments, personnel, clients, contracts, and financia
 - **Interactive V3 Permissions & Row-Level Security Sandbox**:
   - Switch between **5 built-in personas** in one click from the sidebar or simulated login page:
     1. `超级管理员 · 林致远` (Full executive access + V3 Permissions Workbench)
-    2. `华东大区总监 · 苏明月` (Org-scoped to 华东交付部)
-    3. `项目交付经理 · 陈景行` (Delivery & project scope, labor cost restricted)
-    4. `财务分析师 · 周安宁` (Collections, AR, budget & cashflow focus)
-    5. `受限访客 · 顾晓禾` (Minimal read-only overview & activities scope)
+    2. `亚太大区总监 · 苏明月` (Org-scoped to 亚太大区交付部)
+    3. `项目交付经理 · 陈景行` (Org-scoped to 东南亚与中东方案部, labor cost restricted)
+    4. `财务分析师 · 周安宁` (Group-wide collections, AR, budget & cashflow focus)
+    5. `受限访客 · 顾晓禾` (Minimal read-only overview & activities scoped to 美洲行业部)
   - Edit roles, page visibility grants, and Tab-3 Row-Level Security (RLS) condition trees directly in `/permissions` — persisted in `localStorage` and compiled in real time via `@local-bi/platform-core/permissions`.
   - Click **「重置演示数据 / Reset Demo Data」** at any time to restore the default sandbox state.
 

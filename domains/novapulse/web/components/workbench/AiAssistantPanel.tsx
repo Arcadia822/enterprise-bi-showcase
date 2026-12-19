@@ -50,6 +50,7 @@ import {
   getOpenAiToolDefinitions,
   type ShowcaseMcpToolResult,
 } from '../../showcase/mcp-tool-runner.ts';
+import { SHOWCASE_PERSONAS } from '../../showcase/sandbox-store.ts';
 import styles from './AiAssistantPanel.module.css';
 
 export const BYOK_SESSION_STORAGE_KEY = 'novapulse_ai_byok_session_v1';
@@ -171,7 +172,23 @@ function selectLocalMcpCallForPrompt(
   effectivePermissions?: EffectivePermissionsResponse | null,
 ): { readonly tool: string; readonly args: Record<string, unknown> } {
   const lower = prompt.toLowerCase();
-  if (lower.includes('权限') || lower.includes('permission') || lower.includes('rls') || lower.includes('能看')) {
+  if (
+    lower.includes('权限') ||
+    lower.includes('permission') ||
+    lower.includes('rls') ||
+    lower.includes('能看') ||
+    lower.includes('行级') ||
+    lower.includes('数据隔离') ||
+    lower.includes('隔离规则') ||
+    lower.includes('组织树') ||
+    lower.includes('向下继承') ||
+    lower.includes('演示身份') ||
+    lower.includes('row-level') ||
+    lower.includes('page access') ||
+    lower.includes('org-tree') ||
+    lower.includes('personas') ||
+    lower.includes('isolation')
+  ) {
     return { tool: 'bi_get_active_permissions', args: {} };
   }
   if (
@@ -301,12 +318,75 @@ export function buildAiGroundedAnswer(
         allowedPages: string[];
         dataSources: Record<string, { allowed: boolean; mode: string }>;
       };
+      const promptLower = prompt.toLowerCase();
+      const isPersonaComparison =
+        promptLower.includes('演示身份') ||
+        promptLower.includes('行级') ||
+        promptLower.includes('row-level') ||
+        promptLower.includes('page access') ||
+        promptLower.includes('personas') ||
+        promptLower.includes('isolation');
+      const isInheritanceExplain =
+        promptLower.includes('组织树') ||
+        promptLower.includes('向下继承') ||
+        promptLower.includes('隔离规则') ||
+        promptLower.includes('org-tree') ||
+        promptLower.includes('inheritance') ||
+        promptLower.includes('exclusions');
+
       const dsLines = Object.entries(data.dataSources)
         .map(
           ([k, v]) =>
             `- \`${k}\`: **${v.allowed ? (isZh ? `允许 (${v.mode})` : `Allowed (${v.mode})`) : (isZh ? '拒绝 (denied)' : 'Denied')}**`,
         )
         .join('\n');
+
+      if (isPersonaComparison) {
+        const personaLines = SHOWCASE_PERSONAS.map((p, idx) => {
+          const activeTag = p.userId === data.userId ? (isZh ? '（当前）' : ' (Active)') : '';
+          return isZh
+            ? `${idx + 1}. **${p.badgeZh} · ${p.nameZh}**${activeTag}（${p.deptLabelZh}）：${p.descZh}`
+            : `${idx + 1}. **${p.badgeEn} · ${p.nameEn}**${activeTag} (${p.deptLabelEn}): ${p.descEn}`;
+        }).join('\n');
+        return {
+          reasoning: isZh
+            ? '调用 `bi_get_active_permissions` 结合 5 个全球演示身份的 V3 策略，对比页面访问范围与行级数据隔离差异。'
+            : 'Calling `bi_get_active_permissions` alongside the 5 global personas to compare page access and V3 row-level isolation.',
+          toolName: toolDisplay,
+          mcpToolKey: plan.tool,
+          mcpArgs: plan.args,
+          toolSummary: mcpResult.scopeNote,
+          toolInput: [`bi_get_active_permissions()`],
+          markdown: isZh
+            ? `**全球演示身份页面权限与 V3 行级隔离对比**\n\n- **当前生效身份**：\`${data.userId}\`（${mcpResult.scopeNote}）\n\n**5 大演示身份隔离边界：**\n${personaLines}\n\n**当前身份数据源策略：**\n${dsLines}`
+            : `**Global Persona Page Access & V3 Row-Level Isolation**\n\n- **Active Identity**: \`${data.userId}\` (${mcpResult.scopeNote})\n\n**5 Built-In Global Personas:**\n${personaLines}\n\n**Active Data Source Policies:**\n${dsLines}`,
+        };
+      }
+
+      if (isInheritanceExplain) {
+        const periodPolicy = data.dataSources.period_expenses;
+        const periodStatus = periodPolicy?.allowed
+          ? isZh
+            ? `允许 (${periodPolicy.mode})`
+            : `Allowed (${periodPolicy.mode})`
+          : isZh
+            ? '拒绝 (denied)'
+            : 'Denied';
+        return {
+          reasoning: isZh
+            ? '调用 `bi_get_active_permissions` 核验当前身份的组织树继承与研发期间费用隔离策略。'
+            : 'Calling `bi_get_active_permissions` to inspect org-tree downward inheritance and R&D period expense isolation.',
+          toolName: toolDisplay,
+          mcpToolKey: plan.tool,
+          mcpArgs: plan.args,
+          toolSummary: mcpResult.scopeNote,
+          toolInput: [`bi_get_active_permissions()`],
+          markdown: isZh
+            ? `**V3 组织树向下继承与研发期间费用隔离规则**\n\n- **组织树向下继承（\`org_self_and_descendants\`）**：授权至任一全球一级业务部（如亚太大区交付部、东南亚与中东方案部、欧洲企业与政务部、美洲行业部）时，RLS 条件自动向下覆盖其所有二级交付/方案子团队，且严格隔离其他大区及同级部门数据。\n- **研发期间费用隔离（\`period_expenses\`）**：划归「研发期间费用归集」的产研工时等期间费用默认从各业务部经营净现金流与常规台账中剔除，仅当当前角色的 \`period_expenses\` 数据源获授权时才开放明细核查。\n- **当前身份（\`${data.userId}\`）状态**：范围 **${mcpResult.scopeNote}** | \`period_expenses\`：**${periodStatus}**`
+            : `**V3 Org-Tree Inheritance & R&D Period Expense Isolation**\n\n- **Downward Org-Tree Inheritance (\`org_self_and_descendants\`)**: Granting a global L1 department (APAC Delivery, SEA & MEA Solutions, Europe Enterprise & Public, Americas Industry) automatically covers all descendant L2 sub-teams while strictly blocking sibling departments.\n- **R&D Period Expense Exclusion (\`period_expenses\`)**: R&D period pool entries are excluded from business-unit operating cashflow by default and are only exposed when the active persona is granted \`period_expenses\` access.\n- **Active Identity (\`${data.userId}\`)**: Scope **${mcpResult.scopeNote}** | \`period_expenses\`: **${periodStatus}**`,
+        };
+      }
+
       return {
         reasoning: isZh
           ? '调用 `bi_get_active_permissions` 实时读取当前会话的 V3 有效权限快照。'

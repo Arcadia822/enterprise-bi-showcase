@@ -20,10 +20,12 @@ import {
   NOVAPULSE_L2_DEPARTMENTS,
 } from '../domains/novapulse/contracts/domain-taxonomy.ts';
 import {
+  buildAuthorizedBootstrapDataset,
   unpackShowcaseBootstrap,
   type ShowcaseBootstrapBundle,
 } from '../domains/novapulse/web/showcase/bootstrap-loader.ts';
-import type { RouteId } from '../domains/novapulse/web/data/types.ts';
+import { buildAiGroundedAnswer } from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
+import type { DirectoryUserItem, RouteId } from '../domains/novapulse/web/data/types.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dir, '..');
 const SHOWCASE_DATA_DIR = path.join(REPO_ROOT, 'apps', 'web', 'public', 'showcase-data');
@@ -243,6 +245,69 @@ describe('SHOWCASE-UX6: AI Dialog Clean Header & Page-Aware ZH/EN Preset Prompts
     // Different pages produce distinct prompts
     expect(translations.zh.ai.suggestions.overview).not.toEqual(translations.zh.ai.suggestions.projects);
     expect(translations.en.ai.suggestions.overview).not.toEqual(translations.en.ai.suggestions.permissions);
+  });
+
+  test('routes all 3 /permissions ZH and EN preset prompts accurately to bi_get_active_permissions', () => {
+    const directory = JSON.parse(
+      fs.readFileSync(path.join(SHOWCASE_DATA_DIR, 'directory.json'), 'utf8'),
+    ) as ShowcaseDirectoryFile;
+    const directoryUsers: DirectoryUserItem[] = directory.users.map((u) => ({
+      ...u,
+      name: u.name ?? u.displayName,
+      departmentPath: u.departmentPath ?? [],
+    }));
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(SHOWCASE_DATA_DIR, 'manifest.json'), 'utf8'),
+    ) as ShowcaseManifestFile;
+    const rawBootstrap = JSON.parse(
+      fs.readFileSync(path.join(SHOWCASE_DATA_DIR, 'bootstrap.json'), 'utf8'),
+    ) as ShowcaseBootstrapBundle;
+    const bootstrap = unpackShowcaseBootstrap(rawBootstrap);
+
+    const engine = new ShowcaseSandboxEngine(async () => new Response('', { status: 404 }));
+    engine.seedStaticData(directory, manifest);
+    engine.switchPersona('np_u01');
+    const eff = engine.resolveEffectiveForIdentity(engine.getActiveIdentity());
+    const { dataset } = buildAuthorizedBootstrapDataset({
+      bootstrap,
+      effectivePermissions: eff,
+      taxonomy: engine.buildTaxonomyManifest(),
+    });
+
+    for (const locale of ['zh', 'en'] as const) {
+      const ctx = {
+        locale,
+        role: 'ops_admin' as const,
+        departmentScope: 'all' as const,
+        dataset,
+        effectivePermissions: eff,
+        allowPeriodExpenseDetail: true,
+        directoryUsers,
+        getDepartmentLabel: (k: string) => k,
+        getCategoryLabel: (k: string) => k,
+        formatCompactCurrency: (n: number) => `¥${Math.round(n)}`,
+        formatCurrency: (n: number) => `¥${Math.round(n)}`,
+        maskText: (s: string) => s,
+        maskName: (s: string) => s,
+        maskProject: (s: string) => s,
+        maskContract: (s: string) => s,
+      };
+      const prompts = translations[locale].ai.suggestions.permissions;
+      expect(prompts.length).toBe(3);
+
+      const ans0 = buildAiGroundedAnswer(prompts[0]!, ctx);
+      expect(ans0.mcpToolKey).toBe('bi_get_active_permissions');
+
+      const ans1 = buildAiGroundedAnswer(prompts[1]!, ctx);
+      expect(ans1.mcpToolKey).toBe('bi_get_active_permissions');
+      expect(ans1.markdown).toContain(locale === 'zh' ? '亚太大区交付部' : 'APAC Delivery');
+      expect(ans1.markdown).not.toContain('全球项目区域收支分布');
+
+      const ans2 = buildAiGroundedAnswer(prompts[2]!, ctx);
+      expect(ans2.mcpToolKey).toBe('bi_get_active_permissions');
+      expect(ans2.markdown).toContain('org_self_and_descendants');
+      expect(ans2.markdown).toContain('period_expenses');
+    }
   });
 });
 
