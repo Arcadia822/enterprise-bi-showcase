@@ -70,8 +70,13 @@ import {
   type ActivitySummarySegment,
 } from './activities-descriptors.ts';
 import {
+  DEFAULT_INITIAL_UNREAD_COUNT,
+  MAX_DAILY_ACTIVITY_ITEMS,
+  curateActivitiesPerDay,
+  isActivityItemUnread,
   readStoredActivityReadIds,
   resolveActivitiesReadStorageKey,
+  resolveDefaultUnreadIdSet,
   writeStoredActivityReadIds,
 } from './activities-unread.ts';
 import styles from './ActivitiesPage.module.css';
@@ -1104,7 +1109,7 @@ export function ActivitiesPage() {
         a.id.localeCompare(b.id),
     );
 
-    return items;
+    return curateActivitiesPerDay(items, MAX_DAILY_ACTIVITY_ITEMS);
   }, [
     activityAllowedSet,
     allowPeriodExpenseDetail,
@@ -1126,9 +1131,18 @@ export function ActivitiesPage() {
     txt,
   ]);
 
+  const defaultUnreadIds = useMemo(
+    () => resolveDefaultUnreadIdSet(allVisibleItems, DEFAULT_INITIAL_UNREAD_COUNT),
+    [allVisibleItems],
+  );
+
   const unreadCount = useMemo(
-    () => allVisibleItems.reduce((acc, item) => acc + (readIds.has(item.id) ? 0 : 1), 0),
-    [allVisibleItems, readIds],
+    () =>
+      allVisibleItems.reduce(
+        (acc, item) => acc + (isActivityItemUnread(item.id, defaultUnreadIds, readIds) ? 1 : 0),
+        0,
+      ),
+    [allVisibleItems, defaultUnreadIds, readIds],
   );
 
   const handleMarkAllRead = useCallback(() => {
@@ -1460,7 +1474,7 @@ export function ActivitiesPage() {
                     {group.items.map((item) => {
                       const descriptor = getActivityDescriptor(item.kind, ACTIVITY_DESCRIPTOR_REGISTRY);
                       const isSelected = selectedItem?.id === item.id;
-                      const isUnread = !readIds.has(item.id);
+                      const isUnread = isActivityItemUnread(item.id, defaultUnreadIds, readIds);
                       const compactSummary = descriptor.getCompactSummary(item, locale);
                       const resolvedActor = item.actorName
                         ? resolveDirectoryUser({ userId: item.actorUserId, name: item.actorName })

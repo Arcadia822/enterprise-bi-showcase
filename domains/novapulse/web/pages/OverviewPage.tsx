@@ -2020,15 +2020,15 @@ export function OverviewPage() {
       officeMapHubs
         .slice(0, 4)
         .map((h) => (isZh ? h.cityZh : h.cityEn))
-        .join(isZh ? '、' : ', ') || txt('全球主要枢纽', 'global hubs');
+        .join(isZh ? '、' : ', ') || txt('主要项目城市', 'key project cities');
     return {
-      chartTitle: txt('全球办公枢纽与项目回款分布', 'Global Office Hubs & Collections'),
+      chartTitle: txt('全球项目区域收支分布', 'Global Project Revenue & Spend'),
       answer: {
         segments: [
           {
             text: txt(
-              `${periodRangeLabel} 全球 ${officeMapHubs.length} 个办公枢纽项目合计实收 `,
-              `${periodRangeLabel} receipts across ${officeMapHubs.length} global hubs total `,
+              `${periodRangeLabel} 全球 ${officeMapHubs.length} 个项目城市合计实收 `,
+              `${periodRangeLabel} receipts across ${officeMapHubs.length} global project cities total `,
             ),
           },
           {
@@ -2037,7 +2037,7 @@ export function OverviewPage() {
           },
           {
             text: txt(
-              `，主要由 ${hubSummary} 等核心枢纽贡献回款。`,
+              `，主要由 ${hubSummary} 等核心项目区域贡献收入。`,
               `, led by ${hubSummary}.`,
             ),
           },
@@ -2046,8 +2046,8 @@ export function OverviewPage() {
       },
       followUps: [],
       askAiPrompt: txt(
-        `基于全球办公枢纽回款与项目分布，分析 ${hubSummary} 等核心区域的回款贡献与海外交付拓展机会。`,
-        `Analyze YTD global office hub collections and delivery opportunities across ${hubSummary}.`,
+        `基于全球项目区域收入与支出分布，分析 ${hubSummary} 等核心城市的回款贡献与海外交付拓展机会。`,
+        `Analyze YTD global project region revenue and spend across ${hubSummary}.`,
       ),
     };
   }, [formatCompactCurrency, isZh, officeMapHubs, periodRangeLabel, snapshot.ytdCollectionCny]);
@@ -2081,30 +2081,6 @@ export function OverviewPage() {
         </DashboardGrid>
       ) : (
       <DashboardGrid>
-        <GridPanel span={12} as="div" surface="plain">
-          <OfficeMap
-            locale={locale}
-            title={txt(`全球办公枢纽 · 年度版图（${periodRangeLabel}）`, `Global Office Footprint · ${periodRangeLabel}`)}
-            hubs={officeMapHubs}
-            masked={privacyMask}
-            formatAmount={(v) => formatCompactCurrency(v)}
-            headerExtra={<ChartAiTrigger {...officeMapAi.triggerProps} />}
-            data-testid="year-office-map"
-          />
-          <ChartAiDrawer
-            {...officeMapAi.drawerProps}
-            renderChart={() => (
-              <OfficeMap
-                locale={locale}
-                title={txt(`全球办公枢纽 · 年度版图（${periodRangeLabel}）`, `Global Office Footprint · ${periodRangeLabel}`)}
-                hubs={officeMapHubs}
-                masked={privacyMask}
-                formatAmount={(v) => formatCompactCurrency(v)}
-              />
-            )}
-          />
-        </GridPanel>
-
         <GridPanel span={3} as="article" surface="card" className={styles.kpiPanel}>
           <div className={styles.kpiTop}>
             <p className={styles.kpiLabel}>{t.kpi.ytdCollection}</p>
@@ -2313,6 +2289,30 @@ export function OverviewPage() {
                   emptyLabel={t.drilldown.noRecords}
                 />
               </div>
+            )}
+          />
+        </GridPanel>
+
+        <GridPanel span={12} as="div" surface="plain">
+          <OfficeMap
+            locale={locale}
+            title={txt(`全球项目区域收支分布（${periodRangeLabel}）`, `Global Project Revenue & Spend · ${periodRangeLabel}`)}
+            hubs={officeMapHubs}
+            masked={privacyMask}
+            formatAmount={(v) => formatCompactCurrency(v)}
+            headerExtra={<ChartAiTrigger {...officeMapAi.triggerProps} />}
+            data-testid="year-office-map"
+          />
+          <ChartAiDrawer
+            {...officeMapAi.drawerProps}
+            renderChart={() => (
+              <OfficeMap
+                locale={locale}
+                title={txt(`全球项目区域收支分布（${periodRangeLabel}）`, `Global Project Revenue & Spend · ${periodRangeLabel}`)}
+                hubs={officeMapHubs}
+                masked={privacyMask}
+                formatAmount={(v) => formatCompactCurrency(v)}
+              />
             )}
           />
         </GridPanel>

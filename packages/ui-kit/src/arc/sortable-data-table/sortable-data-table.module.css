@@ -12,7 +12,8 @@
 
 .table th, .table td { --cell-base: var(--surface); --cell-fill: var(--cell-base); background-color: var(--cell-fill); white-space: nowrap; vertical-align: middle; transition: background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard); }
 .table th[data-sorted], .table td[data-sorted] { --cell-base: var(--column-tint); }
-.table th { height: 40px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: var(--text-sm); font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table th { height: 40px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:global(:root[data-theme="dark"]) .table th { --cell-base: color-mix(in oklab, var(--surface-muted) 56%, var(--surface)); }
 .table th[data-sortable] { padding: 0; }
 .table th[data-sorted] { color: var(--foreground); }
 .table tbody tr { height: 40px; }

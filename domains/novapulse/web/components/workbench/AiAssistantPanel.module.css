@@ -34,17 +34,11 @@
   flex: none;
 }
 
-.mcpStatusPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  border: 1px solid color-mix(in oklab, var(--tone-teal) 28%, var(--border));
-  background: color-mix(in oklab, var(--tone-teal) 10%, var(--surface));
-  color: var(--tone-teal);
-  font-size: 11px;
-  font-weight: 500;
+.topTitle {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--foreground);
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

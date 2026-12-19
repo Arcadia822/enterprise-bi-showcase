@@ -798,17 +798,6 @@ export function TodayOverviewPage() {
         </DashboardGrid>
       ) : (
       <DashboardGrid>
-        <GridPanel span={12} as="div" surface="plain">
-          <OfficeMap
-            locale={locale}
-            title={txt(`全球办公枢纽 · 今日实况（${todayDateLabel}）`, `Global Office Hubs · Today (${todayDateLabel})`)}
-            hubs={officeMapHubs}
-            masked={privacyMask}
-            formatAmount={(v) => formatCompactCurrency(v)}
-            data-testid="today-office-map"
-          />
-        </GridPanel>
-
         <GridPanel span={3} as="div" surface="plain">
           <motion.button
             type="button"
@@ -1203,6 +1192,17 @@ export function TodayOverviewPage() {
               </div>
             </div>
           )}
+        </GridPanel>
+
+        <GridPanel span={12} as="div" surface="plain">
+          <OfficeMap
+            locale={locale}
+            title={txt(`全球项目区域收支 · 今日（${todayDateLabel}）`, `Global Project Revenue & Spend · Today (${todayDateLabel})`)}
+            hubs={officeMapHubs}
+            masked={privacyMask}
+            formatAmount={(v) => formatCompactCurrency(v)}
+            data-testid="today-office-map"
+          />
         </GridPanel>
 
         <GridPanel span={6} as="section" surface="card" className={styles.cardPanel}>

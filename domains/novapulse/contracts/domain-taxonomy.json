@@ -8,10 +8,10 @@
         "key": "east_delivery",
         "canonicalId": "DEPT_EAST_DELIVERY",
         "sandboxDeptId": "DEPT_EAST_DELIVERY",
-        "labelZh": "华东交付部",
-        "labelEn": "East China Delivery",
-        "sandboxLabelZh": "华东交付部",
-        "sandboxLabelEn": "East China Delivery",
+        "labelZh": "亚太大区交付部",
+        "labelEn": "APAC Delivery",
+        "sandboxLabelZh": "亚太大区交付部",
+        "sandboxLabelEn": "APAC Delivery",
         "parentOrgZh": "星澜数智科技",
         "parentOrgEn": "NovaPulse Technologies",
         "sourceAliases": [
@@ -20,17 +20,19 @@
           "DEPT_EAST_DELIVERY",
           "华东交付部",
           "华东大区",
-          "East China Delivery"
+          "East China Delivery",
+          "亚太大区交付部",
+          "APAC Delivery"
         ]
       },
       {
         "key": "south_solutions",
         "canonicalId": "DEPT_SOUTH_SOLUTIONS",
         "sandboxDeptId": "DEPT_SOUTH_SOLUTIONS",
-        "labelZh": "华南方案部",
-        "labelEn": "South China Solutions",
-        "sandboxLabelZh": "华南方案部",
-        "sandboxLabelEn": "South China Solutions",
+        "labelZh": "东南亚与中东方案部",
+        "labelEn": "SEA & MEA Solutions",
+        "sandboxLabelZh": "东南亚与中东方案部",
+        "sandboxLabelEn": "SEA & MEA Solutions",
         "parentOrgZh": "星澜数智科技",
         "parentOrgEn": "NovaPulse Technologies",
         "sourceAliases": [
@@ -39,17 +41,19 @@
           "DEPT_SOUTH_SOLUTIONS",
           "华南方案部",
           "华南大区",
-          "South China Solutions"
+          "South China Solutions",
+          "东南亚与中东方案部",
+          "SEA & MEA Solutions"
         ]
       },
       {
         "key": "north_gov",
         "canonicalId": "DEPT_NORTH_GOV",
         "sandboxDeptId": "DEPT_NORTH_GOV",
-        "labelZh": "华北政务部",
-        "labelEn": "North China Public Sector",
-        "sandboxLabelZh": "华北政务部",
-        "sandboxLabelEn": "North China Public Sector",
+        "labelZh": "欧洲企业与政务部",
+        "labelEn": "Europe Enterprise & Public",
+        "sandboxLabelZh": "欧洲企业与政务部",
+        "sandboxLabelEn": "Europe Enterprise & Public",
         "parentOrgZh": "星澜数智科技",
         "parentOrgEn": "NovaPulse Technologies",
         "sourceAliases": [
@@ -58,17 +62,19 @@
           "DEPT_NORTH_GOV",
           "华北政务部",
           "华北大区",
-          "North China Public Sector"
+          "North China Public Sector",
+          "欧洲企业与政务部",
+          "Europe Enterprise & Public"
         ]
       },
       {
         "key": "southwest_ind",
         "canonicalId": "DEPT_SOUTHWEST_IND",
         "sandboxDeptId": "DEPT_SOUTHWEST_IND",
-        "labelZh": "西南行业部",
-        "labelEn": "Southwest Industry",
-        "sandboxLabelZh": "西南行业部",
-        "sandboxLabelEn": "Southwest Industry",
+        "labelZh": "美洲行业部",
+        "labelEn": "Americas Industry",
+        "sandboxLabelZh": "美洲行业部",
+        "sandboxLabelEn": "Americas Industry",
         "parentOrgZh": "星澜数智科技",
         "parentOrgEn": "NovaPulse Technologies",
         "sourceAliases": [
@@ -77,17 +83,19 @@
           "DEPT_SOUTHWEST_IND",
           "西南行业部",
           "西南大区",
-          "Southwest Industry"
+          "Southwest Industry",
+          "美洲行业部",
+          "Americas Industry"
         ]
       },
       {
         "key": "product_rd",
         "canonicalId": "DEPT_PRODUCT_RD",
         "sandboxDeptId": "DEPT_PRODUCT_RD",
-        "labelZh": "产品研发部",
-        "labelEn": "Product & R&D",
-        "sandboxLabelZh": "产品研发部",
-        "sandboxLabelEn": "Product & R&D",
+        "labelZh": "全球产品研发部",
+        "labelEn": "Global Product & R&D",
+        "sandboxLabelZh": "全球产品研发部",
+        "sandboxLabelEn": "Global Product & R&D",
         "parentOrgZh": "星澜数智科技",
         "parentOrgEn": "NovaPulse Technologies",
         "sourceAliases": [
@@ -96,17 +104,19 @@
           "DEPT_PRODUCT_RD",
           "产品研发部",
           "产研部",
-          "Product & R&D"
+          "Product & R&D",
+          "全球产品研发部",
+          "Global Product & R&D"
         ]
       },
       {
         "key": "finance_ops",
         "canonicalId": "DEPT_FINANCE_OPS",
         "sandboxDeptId": "DEPT_FINANCE_OPS",
-        "labelZh": "经营财务部",
-        "labelEn": "Finance & Operations",
-        "sandboxLabelZh": "经营财务部",
-        "sandboxLabelEn": "Finance & Operations",
+        "labelZh": "全球经营财务部",
+        "labelEn": "Global Finance & Ops",
+        "sandboxLabelZh": "全球经营财务部",
+        "sandboxLabelEn": "Global Finance & Ops",
         "parentOrgZh": "星澜数智科技",
         "parentOrgEn": "NovaPulse Technologies",
         "sourceAliases": [
@@ -115,7 +125,9 @@
           "DEPT_FINANCE_OPS",
           "经营财务部",
           "财经部",
-          "Finance & Operations"
+          "Finance & Operations",
+          "全球经营财务部",
+          "Global Finance & Ops"
         ]
       }
     ],
@@ -161,13 +173,15 @@
         "canonicalId": "DEPT_EAST_FINANCE",
         "l1Key": "east_delivery",
         "l1DeptId": "DEPT_EAST_DELIVERY",
-        "labelZh": "华东金融交付组",
-        "labelEn": "East Finance Delivery",
+        "labelZh": "东亚金融交付组",
+        "labelEn": "East Asia Finance Delivery",
         "sourceAliases": [
           "east_finance_team",
           "DEPT_EAST_FINANCE",
           "华东金融交付组",
-          "East Finance Delivery"
+          "East Finance Delivery",
+          "东亚金融交付组",
+          "East Asia Finance Delivery"
         ]
       },
       {
@@ -175,13 +189,15 @@
         "canonicalId": "DEPT_EAST_MFG",
         "l1Key": "east_delivery",
         "l1DeptId": "DEPT_EAST_DELIVERY",
-        "labelZh": "华东制造交付组",
-        "labelEn": "East Mfg Delivery",
+        "labelZh": "日韩澳新制造交付组",
+        "labelEn": "JP/KR & ANZ Mfg Delivery",
         "sourceAliases": [
           "east_mfg_team",
           "DEPT_EAST_MFG",
           "华东制造交付组",
-          "East Mfg Delivery"
+          "East Mfg Delivery",
+          "日韩澳新制造交付组",
+          "JP/KR & ANZ Mfg Delivery"
         ]
       },
       {
@@ -189,13 +205,15 @@
         "canonicalId": "DEPT_SOUTH_ENERGY",
         "l1Key": "south_solutions",
         "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
-        "labelZh": "华南能源方案组",
-        "labelEn": "South Energy Solutions",
+        "labelZh": "东南亚能源方案组",
+        "labelEn": "SEA Energy Solutions",
         "sourceAliases": [
           "south_energy_team",
           "DEPT_SOUTH_ENERGY",
           "华南能源方案组",
-          "South Energy Solutions"
+          "South Energy Solutions",
+          "东南亚能源方案组",
+          "SEA Energy Solutions"
         ]
       },
       {
@@ -203,13 +221,15 @@
         "canonicalId": "DEPT_SOUTH_RETAIL",
         "l1Key": "south_solutions",
         "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
-        "labelZh": "华南零售方案组",
-        "labelEn": "South Retail Solutions",
+        "labelZh": "中东零售与电网组",
+        "labelEn": "MEA Retail & Grid",
         "sourceAliases": [
           "south_retail_team",
           "DEPT_SOUTH_RETAIL",
           "华南零售方案组",
-          "South Retail Solutions"
+          "South Retail Solutions",
+          "中东零售与电网组",
+          "MEA Retail & Grid"
         ]
       },
       {
@@ -217,13 +237,15 @@
         "canonicalId": "DEPT_NORTH_DIGIGOV",
         "l1Key": "north_gov",
         "l1DeptId": "DEPT_NORTH_GOV",
-        "labelZh": "华北智慧政务组",
-        "labelEn": "North Smart Gov",
+        "labelZh": "西欧公共服务组",
+        "labelEn": "Western Europe Public",
         "sourceAliases": [
           "north_digital_gov",
           "DEPT_NORTH_DIGIGOV",
           "华北智慧政务组",
-          "North Smart Gov"
+          "North Smart Gov",
+          "西欧公共服务组",
+          "Western Europe Public"
         ]
       },
       {
@@ -231,13 +253,15 @@
         "canonicalId": "DEPT_NORTH_SOE",
         "l1Key": "north_gov",
         "l1DeptId": "DEPT_NORTH_GOV",
-        "labelZh": "华北央企服务组",
-        "labelEn": "North Enterprise Services",
+        "labelZh": "英德工业金融组",
+        "labelEn": "UK & DACH Industrial",
         "sourceAliases": [
           "north_soe_team",
           "DEPT_NORTH_SOE",
           "华北央企服务组",
-          "North Enterprise Services"
+          "North Enterprise Services",
+          "英德工业金融组",
+          "UK & DACH Industrial"
         ]
       },
       {
@@ -245,13 +269,15 @@
         "canonicalId": "DEPT_SW_MFG",
         "l1Key": "southwest_ind",
         "l1DeptId": "DEPT_SOUTHWEST_IND",
-        "labelZh": "西南智造行业组",
-        "labelEn": "SW Smart Mfg",
+        "labelZh": "北美云与智造组",
+        "labelEn": "North America Cloud & Mfg",
         "sourceAliases": [
           "sw_smart_mfg",
           "DEPT_SW_MFG",
           "西南智造行业组",
-          "SW Smart Mfg"
+          "SW Smart Mfg",
+          "北美云与智造组",
+          "North America Cloud & Mfg"
         ]
       },
       {
@@ -259,13 +285,15 @@
         "canonicalId": "DEPT_SW_HEALTH",
         "l1Key": "southwest_ind",
         "l1DeptId": "DEPT_SOUTHWEST_IND",
-        "labelZh": "西南医疗行业组",
-        "labelEn": "SW Healthcare",
+        "labelZh": "拉美医疗与物流组",
+        "labelEn": "LATAM Healthcare & Logistics",
         "sourceAliases": [
           "sw_healthcare",
           "DEPT_SW_HEALTH",
           "西南医疗行业组",
-          "SW Healthcare"
+          "SW Healthcare",
+          "拉美医疗与物流组",
+          "LATAM Healthcare & Logistics"
         ]
       },
       {
@@ -273,13 +301,15 @@
         "canonicalId": "DEPT_RD_PLATFORM",
         "l1Key": "product_rd",
         "l1DeptId": "DEPT_PRODUCT_RD",
-        "labelZh": "核心平台研发组",
-        "labelEn": "Core Platform R&D",
+        "labelZh": "亚太平台研发组",
+        "labelEn": "APAC Platform R&D",
         "sourceAliases": [
           "rd_platform_core",
           "DEPT_RD_PLATFORM",
           "核心平台研发组",
-          "Core Platform R&D"
+          "Core Platform R&D",
+          "亚太平台研发组",
+          "APAC Platform R&D"
         ]
       },
       {
@@ -287,13 +317,15 @@
         "canonicalId": "DEPT_RD_DATA",
         "l1Key": "product_rd",
         "l1DeptId": "DEPT_PRODUCT_RD",
-        "labelZh": "数据智能研发组",
-        "labelEn": "Data Intelligence R&D",
+        "labelZh": "欧美数据智能研发组",
+        "labelEn": "EMEA & NA Data R&D",
         "sourceAliases": [
           "rd_data_intel",
           "DEPT_RD_DATA",
           "数据智能研发组",
-          "Data Intelligence R&D"
+          "Data Intelligence R&D",
+          "欧美数据智能研发组",
+          "EMEA & NA Data R&D"
         ]
       },
       {
@@ -301,13 +333,15 @@
         "canonicalId": "DEPT_FIN_FPNA",
         "l1Key": "finance_ops",
         "l1DeptId": "DEPT_FINANCE_OPS",
-        "labelZh": "财经运营分析组",
-        "labelEn": "FP&A Operations",
+        "labelZh": "美洲全球财经分析组",
+        "labelEn": "Global FP&A Operations",
         "sourceAliases": [
           "fin_fpna_team",
           "DEPT_FIN_FPNA",
           "财经运营分析组",
-          "FP&A Operations"
+          "FP&A Operations",
+          "美洲全球财经分析组",
+          "Global FP&A Operations"
         ]
       },
       {
@@ -315,13 +349,15 @@
         "canonicalId": "DEPT_FIN_COMPLIANCE",
         "l1Key": "finance_ops",
         "l1DeptId": "DEPT_FINANCE_OPS",
-        "labelZh": "商业合规核算组",
-        "labelEn": "Commercial Compliance",
+        "labelZh": "亚太跨境合规核算组",
+        "labelEn": "APAC Cross-Border Compliance",
         "sourceAliases": [
           "fin_compliance",
           "DEPT_FIN_COMPLIANCE",
           "商业合规核算组",
-          "Commercial Compliance"
+          "Commercial Compliance",
+          "亚太跨境合规核算组",
+          "APAC Cross-Border Compliance"
         ]
       }
     ],
@@ -442,7 +478,7 @@
     {
       "key": "beijing",
       "labelZh": "北京",
-      "labelEn": "Beijing HQ",
+      "labelEn": "Beijing",
       "regionKey": "mainland",
       "countryZh": "中国",
       "countryEn": "China",

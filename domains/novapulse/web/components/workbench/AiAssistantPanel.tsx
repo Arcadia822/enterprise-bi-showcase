@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { KeyRound, ShieldCheck, X } from 'lucide-react';
+import { KeyRound, X } from 'lucide-react';
 import { AiMascot } from '@local-bi/ui-kit/arc/ai-mascot/ai-mascot.tsx';
 import {
   AiChat,
@@ -48,7 +48,6 @@ import {
   SHOWCASE_MCP_TOOLS,
   executeShowcaseMcpTool,
   getOpenAiToolDefinitions,
-  listAuthorizedMcpTools,
   type ShowcaseMcpToolResult,
 } from '../../showcase/mcp-tool-runner.ts';
 import styles from './AiAssistantPanel.module.css';
@@ -175,7 +174,18 @@ function selectLocalMcpCallForPrompt(
   if (lower.includes('权限') || lower.includes('permission') || lower.includes('rls') || lower.includes('能看')) {
     return { tool: 'bi_get_active_permissions', args: {} };
   }
-  if (lower.includes('全球') || lower.includes('海外') || lower.includes('办公') || lower.includes('hub') || lower.includes('office') || lower.includes('global')) {
+  if (
+    lower.includes('全球') ||
+    lower.includes('海外') ||
+    lower.includes('项目区域') ||
+    lower.includes('国家') ||
+    lower.includes('城市') ||
+    lower.includes('办公') ||
+    lower.includes('hub') ||
+    lower.includes('office') ||
+    lower.includes('region') ||
+    lower.includes('global')
+  ) {
     const allowedPeriod =
       !effectivePermissions || effectivePermissions.isAdmin || isPageAllowed('overview', effectivePermissions)
         ? 'year'
@@ -320,6 +330,7 @@ export function buildAiGroundedAnswer(
           country: string;
           region: string;
           collectionCny: number | null;
+          spendCny: number | null;
           projectCount: number;
           headcount: number;
         }>;
@@ -330,25 +341,29 @@ export function buildAiGroundedAnswer(
           (h, idx) =>
             `${idx + 1}. **${h.city}**（${h.country} · ${h.region}）：${
               h.collectionCny !== null
-                ? `${isZh ? '实收' : 'Collected'} **${s.formatCompactCurrency(h.collectionCny)}**`
+                ? `${isZh ? '收入' : 'Revenue'} **${s.formatCompactCurrency(h.collectionCny)}**`
                 : isZh
-                  ? '回款已按 V3 策略隐藏'
-                  : 'Collections redacted'
-            } | ${h.projectCount} ${isZh ? '个项目' : 'projects'} | ${h.headcount} ${isZh ? '人' : 'staff'}`,
+                  ? '收入已按 V3 策略隐藏'
+                  : 'Revenue redacted'
+            }${
+              h.spendCny !== null
+                ? ` | ${isZh ? '支出' : 'Spend'} **${s.formatCompactCurrency(h.spendCny)}**`
+                : ''
+            } | ${h.projectCount} ${isZh ? '个项目' : 'projects'}`,
         )
         .join('\n');
       return {
         reasoning: isZh
-          ? '调用 `bi_query_global_offices` 聚合当前 V3 权限范围内的全球办公枢纽经营指标。'
-          : 'Calling `bi_query_global_offices` across the V3-authorized global office footprint.',
+          ? '调用 `bi_query_global_offices` 聚合当前 V3 权限范围内的全球项目区域收入与支出指标。'
+          : 'Calling `bi_query_global_offices` across V3-authorized global project regions.',
         toolName: toolDisplay,
         mcpToolKey: plan.tool,
         mcpArgs: plan.args,
-        toolSummary: `${data.hubCount} ${isZh ? '个全球枢纽' : 'global hubs'}`,
+        toolSummary: `${data.hubCount} ${isZh ? '个项目城市' : 'project cities'}`,
         toolInput: [`${plan.tool}(${JSON.stringify(plan.args)})`],
         markdown: isZh
-          ? `**全球办公枢纽经营分布（${mcpResult.scopeNote}）**\n\n共覆盖 **${data.hubCount} 个活跃枢纽**：\n${lines || '- 暂无授权枢纽数据'}`
-          : `**Global Office Hubs (${mcpResult.scopeNote})**\n\nCovering **${data.hubCount} active hubs**:\n${lines || '- No authorized hubs'}`,
+          ? `**全球项目区域收支分布（${mcpResult.scopeNote}）**\n\n共覆盖 **${data.hubCount} 个活跃项目城市**：\n${lines || '- 暂无授权区域数据'}`
+          : `**Global Project Revenue & Spend (${mcpResult.scopeNote})**\n\nCovering **${data.hubCount} active project cities**:\n${lines || '- No authorized region data'}`,
       };
     }
 
@@ -608,8 +623,8 @@ export function buildAiGroundedAnswer(
     toolSummary: `${series.length} ${isZh ? '期' : 'months'}`,
     toolInput: [`bi_get_dashboard_summary({ period: "year", department: "${effectiveDept}" })`],
     markdown: isZh
-      ? `**「${deptLabel}」经营概览（${scopedDataset.meta.latestBusinessDay || '实时'}）：**\n\n- **实际回款**：**${s.formatCompactCurrency(totalIn)}** | **支出占用**：**${s.formatCompactCurrency(totalOut)}** | **运营净现金流**：**${s.formatCompactCurrency(net, { signed: true })}**\n- **前三大支出结构**：${mixSummary || '受当前权限限制未开放支出明细'}\n- **重点垫资项目**：${topRisk.length > 0 ? topRisk.map((p) => `${s.maskProject(p.name)}（${s.formatCompactCurrency(p.advanceGapCny)}）`).join('；') : '暂无'}\n${ams.length > 0 ? `- **授权客户经理**：${ams.length} 位，领先为 **${s.maskName(ams[0]?.name ?? '')}**。\n` : ''}\n你可以直接询问全球办公枢纽、项目垫资风险、用工成本或切换左下角角色验证 AI 的实时 V3 权限隔离。`
-      : `**${deptLabel} Operating Summary (as of ${scopedDataset.meta.latestBusinessDay || 'Today'}):**\n\n- **Actual Collection**: **${s.formatCompactCurrency(totalIn)}** | **Spend**: **${s.formatCompactCurrency(totalOut)}** | **Net Cashflow**: **${s.formatCompactCurrency(net, { signed: true })}**\n- **Top Spend Drivers**: ${mixSummary || 'Expenses restricted by active V3 policy'}\n- **Top Advance-Funding Projects**: ${topRisk.length > 0 ? topRisk.map((p) => `${s.maskProject(p.name)} (${s.formatCompactCurrency(p.advanceGapCny)})`).join('; ') : 'None'}\n\nAsk about global office hubs, project risks, people costs, or switch personas to test real-time V3 MCP enforcement.`,
+      ? `**「${deptLabel}」经营概览（${scopedDataset.meta.latestBusinessDay || '实时'}）：**\n\n- **实际回款**：**${s.formatCompactCurrency(totalIn)}** | **支出占用**：**${s.formatCompactCurrency(totalOut)}** | **运营净现金流**：**${s.formatCompactCurrency(net, { signed: true })}**\n- **前三大支出结构**：${mixSummary || '受当前权限限制未开放支出明细'}\n- **重点垫资项目**：${topRisk.length > 0 ? topRisk.map((p) => `${s.maskProject(p.name)}（${s.formatCompactCurrency(p.advanceGapCny)}）`).join('；') : '暂无'}\n${ams.length > 0 ? `- **授权客户经理**：${ams.length} 位，领先为 **${s.maskName(ams[0]?.name ?? '')}**。\n` : ''}\n你可以直接询问全球项目区域收支、项目垫资风险、用工成本或切换左下角角色验证实时权限隔离。`
+      : `**${deptLabel} Operating Summary (as of ${scopedDataset.meta.latestBusinessDay || 'Today'}):**\n\n- **Actual Collection**: **${s.formatCompactCurrency(totalIn)}** | **Spend**: **${s.formatCompactCurrency(totalOut)}** | **Net Cashflow**: **${s.formatCompactCurrency(net, { signed: true })}**\n- **Top Spend Drivers**: ${mixSummary || 'Expenses restricted by active V3 policy'}\n- **Top Advance-Funding Projects**: ${topRisk.length > 0 ? topRisk.map((p) => `${s.maskProject(p.name)} (${s.formatCompactCurrency(p.advanceGapCny)})`).join('; ') : 'None'}\n\nAsk about global project region revenue & spend, project risks, people costs, or switch personas to test real-time V3 permission scoping.`,
   };
 }
 
@@ -671,31 +686,8 @@ export function AiAssistantPanel() {
   const [activeChatTitle, setActiveChatTitle] = useState<string | undefined>(undefined);
   const [byokOpen, setByokOpen] = useState(false);
   const [byokConfig, setByokConfig] = useState<ByokSessionConfig>(() => readByokSessionConfig());
-  const [serverConfigured, setServerConfigured] = useState<boolean | null>(null);
   const idleTimerRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string>(`np_ai_${Math.random().toString(36).slice(2, 10)}`);
-
-  const authorizedToolsCount = useMemo(
-    () => listAuthorizedMcpTools(effectivePermissions).filter((item) => item.authorized).length,
-    [effectivePermissions],
-  );
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/ai/chat', { method: 'GET' })
-      .then((res) => (res.ok ? (res.json() as Promise<{ configured?: boolean }>) : null))
-      .then((json) => {
-        if (active && json && typeof json.configured === 'boolean') {
-          setServerConfigured(json.configured);
-        }
-      })
-      .catch(() => {
-        if (active) setServerConfigured(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const clearIdleTimer = useCallback(() => {
     if (idleTimerRef.current !== null) {
@@ -795,19 +787,17 @@ export function AiAssistantPanel() {
     () => [
       {
         id: 'novapulse-mcp-agent',
-        name:
-          locale === 'zh'
-            ? `NovaPulse MCP 助手 (${authorizedToolsCount}/${SHOWCASE_MCP_TOOLS.length} 工具)`
-            : `NovaPulse MCP Agent (${authorizedToolsCount}/${SHOWCASE_MCP_TOOLS.length} tools)`,
+        name: locale === 'zh' ? 'NovaPulse 经营助手' : 'NovaPulse AI Assistant',
         mark: ClaudeMark,
         color: 'var(--tone-sky)',
       },
     ],
-    [authorizedToolsCount, locale],
+    [locale],
   );
 
   const suggestions = useMemo<ChatSuggestion[]>(() => {
-    const raw = t.ai.suggestions[route] ?? t.ai.suggestions.overview;
+    const routePrompts = t.ai.suggestions[route];
+    const raw = routePrompts && routePrompts.length > 0 ? routePrompts : t.ai.suggestions.overview;
     const icons: ChatSuggestion['icon'][] = ['activity', 'database', 'timer', 'search'];
     return raw.map((label, idx) => ({
       label,
@@ -1066,17 +1056,6 @@ export function AiAssistantPanel() {
   );
 
   const hasByok = Boolean(byokConfig.apiKey);
-  const modeStatusLabel = serverConfigured
-    ? locale === 'zh'
-      ? '云端代理 · MCP 已就绪'
-      : 'Proxy + MCP Ready'
-    : hasByok
-      ? locale === 'zh'
-        ? 'BYOK (会话内存) · MCP 已就绪'
-        : 'BYOK (Session) + MCP'
-      : locale === 'zh'
-        ? '浏览器 MCP 本地沙盒'
-        : 'Local MCP Sandbox';
 
   return (
     <div className={styles.panel}>
@@ -1092,9 +1071,8 @@ export function AiAssistantPanel() {
               decorative
             />
           </span>
-          <span className={styles.mcpStatusPill} data-testid="ai-mcp-status-pill">
-            <ShieldCheck size={12} strokeWidth={2} aria-hidden="true" />
-            <span>{modeStatusLabel}</span>
+          <span className={styles.topTitle} data-testid="ai-panel-title">
+            {locale === 'zh' ? 'AI 经营助手' : 'AI Assistant'}
           </span>
         </div>
 
@@ -1121,8 +1099,8 @@ export function AiAssistantPanel() {
               </div>
               <p className={styles.byokNote}>
                 {locale === 'zh'
-                  ? '仅保存在浏览器 sessionStorage，关闭标签页自动清除，绝不写入 localStorage 或 Git。未配置时自动使用浏览器 MCP 工具引擎。'
-                  : 'Stored strictly in browser sessionStorage (cleared when tab closes, never written to localStorage).'}
+                  ? '仅保存在浏览器 sessionStorage，关闭标签页自动清除，绝不写入 localStorage 或 Git。未配置时自动使用内置数据分析引擎。'
+                  : 'Stored strictly in browser sessionStorage (cleared when tab closes, never written to localStorage). Uses the built-in analytics engine when unconfigured.'}
               </p>
               <label className={styles.byokField}>
                 <span>API Key</span>
@@ -1207,10 +1185,10 @@ export function AiAssistantPanel() {
           suggestions={suggestions}
           greeting={
             locale === 'zh'
-              ? `当前位于「${t.nav[route]}」· 已挂载 ${authorizedToolsCount} 项 V3 权限受控 MCP 工具，想分析哪项经营指标？`
-              : `Viewing ${t.nav[route]} · ${authorizedToolsCount} V3-scoped MCP tools active. What would you like to analyze?`
+              ? `当前位于「${t.nav[route]}」，想了解哪项经营指标或明细？`
+              : `You're on ${t.nav[route]}. What would you like to explore?`
           }
-          placeholder={locale === 'zh' ? '输入经营、全球枢纽或权限测试问题…' : 'Ask about KPIs, global hubs, or V3 scope…'}
+          placeholder={locale === 'zh' ? '输入经营指标、项目区域或明细问题…' : 'Ask about KPIs, project regions, or details…'}
           autoPlay={false}
           onNewChat={() => {
             clearIdleTimer();

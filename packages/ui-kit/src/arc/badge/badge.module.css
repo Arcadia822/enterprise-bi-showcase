@@ -44,9 +44,9 @@
   transition: border-color var(--duration-standard) var(--ease-standard), background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard);
 }
 
-:global(:root[data-theme="dark"]) .badge { --badge-tint: 12%; --badge-ink: 94%; }
+:global(:root[data-theme="dark"]) .badge { --badge-tint: 16%; --badge-ink: 96%; --badge-border: color-mix(in oklab, var(--badge-tone) 24%, transparent); }
 .outline { --badge-border: color-mix(in oklab, var(--badge-tone) 14%, var(--border)); }
-:global(:root[data-theme="dark"]) .outline { --badge-border: color-mix(in oklab, var(--badge-tone) 22%, var(--border)); }
+:global(:root[data-theme="dark"]) .outline { --badge-border: color-mix(in oklab, var(--badge-tone) 34%, var(--border)); }
 
 /* Sizes on the four point grid. The leading edge tightens beside a mark so the visual padding matches the trailing edge. */
 .sm { --badge-height: 20px; --badge-radius: calc(var(--radius-control) - 9px); --badge-pad: 8px; --badge-gap: 4px; --badge-icon: 12px; --badge-dot: 5px; font-size: calc(var(--text-xs) - 1px); }

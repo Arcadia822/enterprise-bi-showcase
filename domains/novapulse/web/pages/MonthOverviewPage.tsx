@@ -794,17 +794,6 @@ export function MonthOverviewPage() {
         </DashboardGrid>
       ) : (
       <DashboardGrid>
-        <GridPanel span={12} as="div" surface="plain">
-          <OfficeMap
-            locale={locale}
-            title={txt(`全球办公枢纽 · 本月分布（${currentMonthLabel}）`, `Global Office Hubs · ${currentMonthLabel}`)}
-            hubs={officeMapHubs}
-            masked={privacyMask}
-            formatAmount={(v) => formatCompactCurrency(v)}
-            data-testid="month-office-map"
-          />
-        </GridPanel>
-
         <GridPanel span={3} as="article" surface="card" className={styles.kpiPanel}>
           <div className={styles.kpiTop}>
             <p className={styles.kpiLabel}>{txt('本月实际回款', 'MTD Receipts')}</p>
@@ -1014,6 +1003,17 @@ export function MonthOverviewPage() {
                 )}
               </div>
             )}
+          />
+        </GridPanel>
+
+        <GridPanel span={12} as="div" surface="plain">
+          <OfficeMap
+            locale={locale}
+            title={txt(`全球项目区域收支 · 本月（${currentMonthLabel}）`, `Global Project Revenue & Spend · ${currentMonthLabel}`)}
+            hubs={officeMapHubs}
+            masked={privacyMask}
+            formatAmount={(v) => formatCompactCurrency(v)}
+            data-testid="month-office-map"
           />
         </GridPanel>
 

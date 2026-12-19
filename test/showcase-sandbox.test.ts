@@ -48,7 +48,7 @@ describe('NovaPulse BI Showcase V3 Permissions Sandbox', () => {
     expect(adminEff.isAdmin).toBe(true);
     expect(adminEff.allowedPages).toContain('*');
 
-    // 2. East China Regional Director (苏明月)
+    // 2. APAC Regional Director (苏明月)
     engine.switchPersona('np_u02');
     const eastEff = engine.resolveEffectiveForIdentity(engine.getActiveIdentity());
     expect(eastEff.isAdmin).toBe(false);
@@ -72,7 +72,7 @@ describe('NovaPulse BI Showcase V3 Permissions Sandbox', () => {
       cashflow_item: '用工成本 / 离职补偿金',
       outflow_bucket: 'exp_labor',
       l1_dept_id: 'DEPT_SOUTH_SOLUTIONS',
-      attribution_dept: '华南方案部',
+      attribution_dept: '东南亚与中东方案部',
       is_period_expense: false,
     };
     const generalExpenseRow = {
@@ -81,7 +81,7 @@ describe('NovaPulse BI Showcase V3 Permissions Sandbox', () => {
       cashflow_item: '项目采购 / 采购03',
       outflow_bucket: 'exp_proc',
       l1_dept_id: 'DEPT_SOUTH_SOLUTIONS',
-      attribution_dept: '华南方案部',
+      attribution_dept: '东南亚与中东方案部',
       is_period_expense: false,
     };
     expect(isLakehouseExpensesRawRowAllowedByDataSource(laborRow, pmEff)).toBe(false);

@@ -120,45 +120,47 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: oklch(19% 0 0);
-  --surface: oklch(21.5% 0 0);
-  --surface-raised: oklch(24% 0 0);
-  /* Keep muted surfaces and hover states distinct from the base surface in dark mode. */
-  --surface-muted: oklch(26% 0 0);
-  --foreground: oklch(96% 0 0);
-  --text-secondary: oklch(77% 0 0);
-  --text-muted: oklch(64% 0 0);
-  --border: oklch(29% 0 0);
-  --border-subtle: oklch(25% 0 0);
-  --border-strong: oklch(40% 0 0);
+  /* 3-layer dark surface gradient: canvas (L0) -> card/panel (L1) -> floating/popover (L2). */
+  --background: oklch(14.5% .008 265);
+  --surface: oklch(20.5% .009 265);
+  --surface-muted: oklch(24.8% .01 265);
+  --surface-raised: oklch(27.8% .011 265);
+  /* Calibrated WCAG AA+ text hierarchy: primary >= 11:1, secondary/headers >= 6:1, auxiliary >= 4.5:1 across all 3 layers. */
+  --foreground: oklch(95.5% .004 265);
+  --text-secondary: oklch(81.5% .009 265);
+  --text-muted: oklch(71.5% .01 265);
+  --border: oklch(100% 0 0 / .16);
+  --border-subtle: oklch(100% 0 0 / .11);
+  --border-strong: oklch(100% 0 0 / .28);
   --focus-ring: transparent;
-  --accent: oklch(80% 0 0);
-  --accent-strong: oklch(91% 0 0);
-  --accent-subtle: oklch(80% 0 0 / .13);
+  --accent: oklch(82% .008 265);
+  --accent-strong: oklch(94% .005 265);
+  --accent-subtle: oklch(82% .008 265 / .16);
   /* Neutral dark inverts: a near-white track carries a dark thumb, so on and off never read alike. */
-  --control-on: oklch(93% 0 0);
-  --control-glyph: oklch(19% 0 0);
-  --control-track: oklch(33% 0 0);
-  --control-track-hover: oklch(37% 0 0);
+  --control-on: oklch(94% .004 265);
+  --control-glyph: oklch(15% .008 265);
+  --control-track: oklch(34% .01 265);
+  --control-track-hover: oklch(40% .012 265);
   --control-thumb: oklch(97% 0 0);
-  --control-thumb-on: oklch(19% 0 0);
-  --control-fill: oklch(62% 0 0);
-  --control-thumb-shadow: 0 0 0 .5px oklch(0% 0 0 / .3), 0 1px 2px oklch(0% 0 0 / .35), 0 2px 6px oklch(0% 0 0 / .2);
-  --tone-teal: oklch(79% .13 182);
-  --tone-sky: oklch(79% .095 236);
-  --tone-orchid: oklch(76% .15 322);
-  --tone-violet: oklch(74% .125 290);
-  --tone-rose: oklch(71% .155 8);
-  --tone-amber: oklch(83% .12 78);
-  --tone-green: oklch(79% .14 162);
+  --control-thumb-on: oklch(15% .008 265);
+  --control-fill: oklch(68% .01 265);
+  --control-thumb-shadow: 0 0 0 .5px oklch(0% 0 0 / .35), 0 1px 2px oklch(0% 0 0 / .42), 0 2px 6px oklch(0% 0 0 / .28);
+  /* Rich dark-surface semantic tones: higher chroma + calibrated lightness for >= 4.5:1 contrast on dark cards. */
+  --tone-teal: oklch(80% .145 180);
+  --tone-sky: oklch(78% .145 234);
+  --tone-orchid: oklch(77% .175 324);
+  --tone-violet: oklch(76% .165 288);
+  --tone-rose: oklch(74% .195 14);
+  --tone-amber: oklch(84% .165 78);
+  --tone-green: oklch(79% .175 154);
   --success: var(--tone-green);
   --warning: var(--tone-amber);
   --danger: var(--tone-rose);
   --info: var(--tone-sky);
-  --shadow-resting: 0 1px 2px oklch(0% 0 0 / .18);
-  --shadow-raised: 0 8px 22px oklch(0% 0 0 / .22);
-  --shadow-floating: 0 22px 55px oklch(0% 0 0 / .34);
-  --scrim: oklch(5% 0 0 / 62%);
+  --shadow-resting: 0 1px 3px oklch(0% 0 0 / .32);
+  --shadow-raised: 0 8px 24px -4px oklch(0% 0 0 / .42), 0 2px 6px oklch(0% 0 0 / .24);
+  --shadow-floating: 0 18px 48px -6px oklch(0% 0 0 / .58), 0 4px 14px oklch(0% 0 0 / .36);
+  --scrim: oklch(5% 0 0 / 68%);
   --arc-gradient-from: oklch(38% .05 300);
   --arc-gradient-to: oklch(40% .045 60);
   --arc-gradient-foreground: oklch(96% .005 300);
@@ -172,7 +174,7 @@
    across all eight accents in both themes: every pair (not only neighbours) clears CVD ΔE 9 and normal vision ΔE 17. Browsers
    without relative color get the neutral set. Override --series-1 to --series-4 on any element to rebrand a chart. */
 :root { --series-1: #1f7dcf; --series-2: #7128a5; --series-3: #e58f00; --series-4: #009e84; }
-:root[data-theme="dark"] { --series-1: #55adff; --series-2: #9c37be; --series-3: #e66e00; --series-4: #00a861; }
+:root[data-theme="dark"] { --series-1: #5cb8ff; --series-2: #c678ff; --series-3: #ffaa33; --series-4: #2dd49a; }
 @supports (color: oklch(from red clamp(.4, l * sign(max(c - .02, 0)) + .5, .8) c h)) {
   :root {
     --series-1: oklch(from var(--accent) calc(l * sign(max(c - .02, 0)) + .58 * (1 - sign(max(c - .02, 0)))) calc(c * sign(max(c - .02, 0)) + .15 * (1 - sign(max(c - .02, 0)))) calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0)))));
@@ -181,10 +183,10 @@
     --series-4: oklch(from var(--accent) clamp(.45, l * sign(max(c - .02, 0)) + .58 * (1 - sign(max(c - .02, 0))), .76) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 292));
   }
   :root[data-theme="dark"] {
-    --series-1: oklch(from var(--accent) calc(l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0)))) calc(c * sign(max(c - .02, 0)) + .15 * (1 - sign(max(c - .02, 0)))) calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0)))));
-    --series-2: oklch(from var(--accent) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) - 0.19, .665) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 66));
-    --series-3: oklch(from var(--accent) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) + 0.02, .665) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 175));
-    --series-4: oklch(from var(--accent) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) - 0.1, .665) .18 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 270));
+    --series-1: oklch(from var(--accent) clamp(.72, l * sign(max(c - .02, 0)) + .77 * (1 - sign(max(c - .02, 0))), .82) calc(c * sign(max(c - .02, 0)) + .165 * (1 - sign(max(c - .02, 0)))) calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0)))));
+    --series-2: oklch(from var(--accent) clamp(.68, l * sign(max(c - .02, 0)) + .76 * (1 - sign(max(c - .02, 0))) - 0.06, .79) .195 calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0))) + 66));
+    --series-3: oklch(from var(--accent) clamp(.74, l * sign(max(c - .02, 0)) + .81 * (1 - sign(max(c - .02, 0))) + 0.04, .85) .185 calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0))) + 175));
+    --series-4: oklch(from var(--accent) clamp(.70, l * sign(max(c - .02, 0)) + .78 * (1 - sign(max(c - .02, 0))), .82) .175 calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0))) + 278));
   }
 }
 

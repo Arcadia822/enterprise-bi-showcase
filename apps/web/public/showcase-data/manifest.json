@@ -7,7 +7,7 @@
   "isDemoData": true,
   "seed": 20261217,
   "bootstrapUrl": "/showcase-data/bootstrap.json",
-  "bootstrapBytes": 843184,
+  "bootstrapBytes": 885170,
   "summary": {
     "departments": 6,
     "subDepartments": 12,
@@ -23,85 +23,85 @@
       "path": "ads/monthly_cube.parquet",
       "url": "/showcase-data/ads/monthly_cube.parquet",
       "rows": 72,
-      "bytes": 11705,
-      "sha256": "c1d7183b9b96993961ab5f5191a4a8d8488edbac8a517622020f4b51de33b301"
+      "bytes": 12012,
+      "sha256": "02a61acef2c99a3fe053253840f215ca39675128d3353509df8ab20612c722b9"
     },
     "ads/dept_monthly_summary.parquet": {
       "path": "ads/dept_monthly_summary.parquet",
       "url": "/showcase-data/ads/dept_monthly_summary.parquet",
       "rows": 72,
-      "bytes": 13051,
-      "sha256": "3e4d9269c80c403e5522f1372dda0b86a6e6140b0b0552e66c0c830ec7fa6b90"
+      "bytes": 13359,
+      "sha256": "ef195b91d7e3e95e561323ea78688b7ba67d9eef75932a321a0d7296936ba496"
     },
     "ads/daily_cashflow_summary.parquet": {
       "path": "ads/daily_cashflow_summary.parquet",
       "url": "/showcase-data/ads/daily_cashflow_summary.parquet",
-      "rows": 463,
-      "bytes": 16262,
-      "sha256": "603aca2a5ed333010208f5f195a8db9d07aa2406010b5d9b422d67fa0caab687"
+      "rows": 464,
+      "bytes": 16712,
+      "sha256": "f21b201fa83c0856f5bfb4605d42b38d3e26ea3af5b5f84614b7fbdfb85335d3"
     },
     "ads/projects.parquet": {
       "path": "ads/projects.parquet",
       "url": "/showcase-data/ads/projects.parquet",
       "rows": 36,
-      "bytes": 26514,
-      "sha256": "16a02c75e5fb1748cb2b93b003afd0f2c6b47c95cf7074fdc44a4df3a92390b8"
+      "bytes": 27229,
+      "sha256": "7ccd359dcdf65dd8c49eeb4a522a5cfc760f8d9efa01c0b03340ad0784d50520"
     },
     "ads/project_board.parquet": {
       "path": "ads/project_board.parquet",
       "url": "/showcase-data/ads/project_board.parquet",
       "rows": 36,
-      "bytes": 12728,
-      "sha256": "9ce7b9f52df998b9a3ab430198f4427be844a0a9859141a03bb50823918137d4"
+      "bytes": 13128,
+      "sha256": "89344c3716f312c6b77dece9bd64a479460ad1f3928430a2e6c888e34ee30ff4"
     },
     "ads/budget_reviews.parquet": {
       "path": "ads/budget_reviews.parquet",
       "url": "/showcase-data/ads/budget_reviews.parquet",
       "rows": 36,
-      "bytes": 13519,
-      "sha256": "8f700d5860cb788f6ae0e0c966939b93359e578462baa91fadf16497f691745e"
+      "bytes": 13965,
+      "sha256": "361613ca1f7e54b45d9e7320f518b216d6f0d6d4c47bf3ceb970fe67556f5eba"
     },
     "ads/collections.parquet": {
       "path": "ads/collections.parquet",
       "url": "/showcase-data/ads/collections.parquet",
       "rows": 139,
-      "bytes": 29456,
-      "sha256": "546afc5d6c6ba0a220e50ec5d29af0d0e23f5a627889f616df1243bec804b395"
+      "bytes": 30158,
+      "sha256": "f2d3efb33d039f31d5bd0a24b44c8081e0920269c5f0e7219da711ec90cd73da"
     },
     "ads/expenses.parquet": {
       "path": "ads/expenses.parquet",
       "url": "/showcase-data/ads/expenses.parquet",
       "rows": 360,
-      "bytes": 50500,
-      "sha256": "a273a1d985fadd43b3ab680fb80e8bfd9c664088a1e8fc579e4668b2eeb354ca"
+      "bytes": 52014,
+      "sha256": "bcf7db60d6a3f0d3244ec7f6ee73a86adf99f1b060705ddd6b65bd6728680539"
     },
     "ads/account_managers.parquet": {
       "path": "ads/account_managers.parquet",
       "url": "/showcase-data/ads/account_managers.parquet",
-      "rows": 120,
-      "bytes": 15340,
-      "sha256": "2c953aece5e982709596e1ed3736e60fd10544de9efcaddcaa203d41c31f1031"
+      "rows": 108,
+      "bytes": 16042,
+      "sha256": "093abf07d7b2f94dba3ee1e07db82660d33b8b2e0a6283ef3a02536839f33e80"
     },
     "ads/calendar_milestones.parquet": {
       "path": "ads/calendar_milestones.parquet",
       "url": "/showcase-data/ads/calendar_milestones.parquet",
       "rows": 36,
-      "bytes": 8650,
-      "sha256": "a8787f00f5f4042ca2dbcbe7d7715bb8a14ab08f0d8d119d00e6ecd66e73e527"
+      "bytes": 9033,
+      "sha256": "54a86b760fec5cc5dea39252b1c533cd0c5dd8176698c1bf449017f1657a83e2"
     },
     "ads/current_month_daily.parquet": {
       "path": "ads/current_month_daily.parquet",
       "url": "/showcase-data/ads/current_month_daily.parquet",
       "rows": 50,
-      "bytes": 18468,
-      "sha256": "7e33d4f8d54d083877f7f041977daed6efc652068607e0b6c6f790b1e3113f66"
+      "bytes": 19320,
+      "sha256": "4e0d06feaf6cb99d0a52c7a14ff305c88bf3ef741f9e38ee6a0c97a980247c4e"
     },
     "dwd/active_rows.parquet": {
       "path": "dwd/active_rows.parquet",
       "url": "/showcase-data/dwd/active_rows.parquet",
       "rows": 468,
-      "bytes": 40500,
-      "sha256": "8f9667df284d16b375df6fc7aeef424170a7995188bdd1105f5c2b66174ba385"
+      "bytes": 41611,
+      "sha256": "52986ec64dad686a5053981edbf1940c98121291c222e3fc440690805a611675"
     }
   }
 }

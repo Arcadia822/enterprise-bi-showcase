@@ -19,8 +19,8 @@
     {
       "deptId": "DEPT_EAST_DELIVERY",
       "parentDeptId": "DEPT_ROOT",
-      "name": "华东交付部",
-      "nameEn": "East China & APAC Delivery",
+      "name": "亚太大区交付部",
+      "nameEn": "APAC Delivery",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -33,8 +33,8 @@
     {
       "deptId": "DEPT_SOUTH_SOLUTIONS",
       "parentDeptId": "DEPT_ROOT",
-      "name": "华南方案部",
-      "nameEn": "South China & EMEA Solutions",
+      "name": "东南亚与中东方案部",
+      "nameEn": "SEA & MEA Solutions",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -47,8 +47,8 @@
     {
       "deptId": "DEPT_NORTH_GOV",
       "parentDeptId": "DEPT_ROOT",
-      "name": "华北政务部",
-      "nameEn": "North China & Europe Public Sector",
+      "name": "欧洲企业与政务部",
+      "nameEn": "Europe Enterprise & Public",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -61,8 +61,8 @@
     {
       "deptId": "DEPT_SOUTHWEST_IND",
       "parentDeptId": "DEPT_ROOT",
-      "name": "西南行业部",
-      "nameEn": "Southwest & Americas Industry",
+      "name": "美洲行业部",
+      "nameEn": "Americas Industry",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -75,7 +75,7 @@
     {
       "deptId": "DEPT_PRODUCT_RD",
       "parentDeptId": "DEPT_ROOT",
-      "name": "产品研发部",
+      "name": "全球产品研发部",
       "nameEn": "Global Product & R&D",
       "ancestorDeptIds": [
         "DEPT_ROOT"
@@ -89,8 +89,8 @@
     {
       "deptId": "DEPT_FINANCE_OPS",
       "parentDeptId": "DEPT_ROOT",
-      "name": "经营财务部",
-      "nameEn": "Global Finance & Operations",
+      "name": "全球经营财务部",
+      "nameEn": "Global Finance & Ops",
       "ancestorDeptIds": [
         "DEPT_ROOT"
       ],
@@ -103,8 +103,8 @@
     {
       "deptId": "DEPT_EAST_FINANCE",
       "parentDeptId": "DEPT_EAST_DELIVERY",
-      "name": "华东金融交付组",
-      "nameEn": "East Finance Delivery",
+      "name": "东亚金融交付组",
+      "nameEn": "East Asia Finance Delivery",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_EAST_DELIVERY"
@@ -118,8 +118,8 @@
     {
       "deptId": "DEPT_EAST_MFG",
       "parentDeptId": "DEPT_EAST_DELIVERY",
-      "name": "华东制造交付组",
-      "nameEn": "APAC Mfg Delivery",
+      "name": "日韩澳新制造交付组",
+      "nameEn": "JP/KR & ANZ Mfg Delivery",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_EAST_DELIVERY"
@@ -133,7 +133,7 @@
     {
       "deptId": "DEPT_SOUTH_ENERGY",
       "parentDeptId": "DEPT_SOUTH_SOLUTIONS",
-      "name": "华南能源方案组",
+      "name": "东南亚能源方案组",
       "nameEn": "SEA Energy Solutions",
       "ancestorDeptIds": [
         "DEPT_ROOT",
@@ -148,8 +148,8 @@
     {
       "deptId": "DEPT_SOUTH_RETAIL",
       "parentDeptId": "DEPT_SOUTH_SOLUTIONS",
-      "name": "华南零售方案组",
-      "nameEn": "MEA Retail Solutions",
+      "name": "中东零售与电网组",
+      "nameEn": "MEA Retail & Grid",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_SOUTH_SOLUTIONS"
@@ -163,8 +163,8 @@
     {
       "deptId": "DEPT_NORTH_DIGIGOV",
       "parentDeptId": "DEPT_NORTH_GOV",
-      "name": "华北智慧政务组",
-      "nameEn": "North Smart Gov",
+      "name": "西欧公共服务组",
+      "nameEn": "Western Europe Public",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_NORTH_GOV"
@@ -178,8 +178,8 @@
     {
       "deptId": "DEPT_NORTH_SOE",
       "parentDeptId": "DEPT_NORTH_GOV",
-      "name": "华北央企服务组",
-      "nameEn": "Europe Enterprise Services",
+      "name": "英德工业金融组",
+      "nameEn": "UK & DACH Industrial",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_NORTH_GOV"
@@ -193,8 +193,8 @@
     {
       "deptId": "DEPT_SW_MFG",
       "parentDeptId": "DEPT_SOUTHWEST_IND",
-      "name": "西南智造行业组",
-      "nameEn": "North America Smart Mfg",
+      "name": "北美云与智造组",
+      "nameEn": "North America Cloud & Mfg",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_SOUTHWEST_IND"
@@ -208,8 +208,8 @@
     {
       "deptId": "DEPT_SW_HEALTH",
       "parentDeptId": "DEPT_SOUTHWEST_IND",
-      "name": "西南医疗行业组",
-      "nameEn": "LATAM Healthcare Hub",
+      "name": "拉美医疗与物流组",
+      "nameEn": "LATAM Healthcare & Logistics",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_SOUTHWEST_IND"
@@ -223,8 +223,8 @@
     {
       "deptId": "DEPT_RD_PLATFORM",
       "parentDeptId": "DEPT_PRODUCT_RD",
-      "name": "核心平台研发组",
-      "nameEn": "Core Platform R&D",
+      "name": "亚太平台研发组",
+      "nameEn": "APAC Platform R&D",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_PRODUCT_RD"
@@ -238,8 +238,8 @@
     {
       "deptId": "DEPT_RD_DATA",
       "parentDeptId": "DEPT_PRODUCT_RD",
-      "name": "数据智能研发组",
-      "nameEn": "Data Intelligence R&D",
+      "name": "欧美数据智能研发组",
+      "nameEn": "EMEA & NA Data R&D",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_PRODUCT_RD"
@@ -253,7 +253,7 @@
     {
       "deptId": "DEPT_FIN_FPNA",
       "parentDeptId": "DEPT_FINANCE_OPS",
-      "name": "财经运营分析组",
+      "name": "美洲全球财经分析组",
       "nameEn": "Global FP&A Operations",
       "ancestorDeptIds": [
         "DEPT_ROOT",
@@ -268,8 +268,8 @@
     {
       "deptId": "DEPT_FIN_COMPLIANCE",
       "parentDeptId": "DEPT_FINANCE_OPS",
-      "name": "商业合规核算组",
-      "nameEn": "APAC Compliance Hub",
+      "name": "亚太跨境合规核算组",
+      "nameEn": "APAC Cross-Border Compliance",
       "ancestorDeptIds": [
         "DEPT_ROOT",
         "DEPT_FINANCE_OPS"
@@ -288,8 +288,8 @@
       "name": "林致远",
       "nameEn": "Zhiyuan Lin",
       "email": "zhiyuan.lin@novapulse.demo",
-      "jobTitle": "超级管理员 · 经营分析总监",
-      "jobTitleEn": "SuperAdmin · VP of BI",
+      "jobTitle": "超级管理员 · 全球经营分析总监",
+      "jobTitleEn": "SuperAdmin · VP of Global BI",
       "avatarUrl": "/avatars/emp_01.webp",
       "city": "上海",
       "regionKey": "mainland",
@@ -304,13 +304,13 @@
         "DEPT_PRODUCT_RD"
       ],
       "l1DeptId": "DEPT_PRODUCT_RD",
-      "l1DeptName": "产品研发部",
+      "l1DeptName": "全球产品研发部",
       "l2DeptId": "DEPT_RD_PLATFORM",
-      "l2DeptName": "核心平台研发组",
+      "l2DeptName": "亚太平台研发组",
       "departmentPath": [
         "星澜数智科技",
-        "产品研发部",
-        "核心平台研发组"
+        "全球产品研发部",
+        "亚太平台研发组"
       ],
       "status": "active",
       "roles": [
@@ -324,7 +324,7 @@
       "externalSubjectId": "np_acct_np_u01",
       "attributes": {
         "email": "zhiyuan.lin@novapulse.demo",
-        "jobTitle": "超级管理员 · 经营分析总监",
+        "jobTitle": "超级管理员 · 全球经营分析总监",
         "avatarUrl": "/avatars/emp_01.webp",
         "city": "上海",
         "regionKey": "mainland",
@@ -351,8 +351,8 @@
       "name": "苏明月",
       "nameEn": "Mingyue Su",
       "email": "mingyue.su@novapulse.demo",
-      "jobTitle": "华东及亚太大区总监",
-      "jobTitleEn": "East China & APAC Director",
+      "jobTitle": "亚太大区总监",
+      "jobTitleEn": "APAC Regional Director",
       "avatarUrl": "/avatars/emp_02.webp",
       "city": "上海",
       "regionKey": "mainland",
@@ -367,13 +367,13 @@
         "DEPT_EAST_DELIVERY"
       ],
       "l1DeptId": "DEPT_EAST_DELIVERY",
-      "l1DeptName": "华东交付部",
+      "l1DeptName": "亚太大区交付部",
       "l2DeptId": "DEPT_EAST_FINANCE",
-      "l2DeptName": "华东金融交付组",
+      "l2DeptName": "东亚金融交付组",
       "departmentPath": [
         "星澜数智科技",
-        "华东交付部",
-        "华东金融交付组"
+        "亚太大区交付部",
+        "东亚金融交付组"
       ],
       "status": "active",
       "roles": [
@@ -387,7 +387,7 @@
       "externalSubjectId": "np_acct_np_u02",
       "attributes": {
         "email": "mingyue.su@novapulse.demo",
-        "jobTitle": "华东及亚太大区总监",
+        "jobTitle": "亚太大区总监",
         "avatarUrl": "/avatars/emp_02.webp",
         "city": "上海",
         "regionKey": "mainland",
@@ -414,8 +414,8 @@
       "name": "陈景行",
       "nameEn": "Jingxing Chen",
       "email": "jingxing.chen@novapulse.demo",
-      "jobTitle": "高级项目交付经理",
-      "jobTitleEn": "Senior Delivery Manager",
+      "jobTitle": "东南亚与中东交付经理",
+      "jobTitleEn": "SEA & MEA Delivery Manager",
       "avatarUrl": "/avatars/emp_03.webp",
       "city": "新加坡",
       "regionKey": "southeast_asia",
@@ -430,13 +430,13 @@
         "DEPT_SOUTH_SOLUTIONS"
       ],
       "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
-      "l1DeptName": "华南方案部",
+      "l1DeptName": "东南亚与中东方案部",
       "l2DeptId": "DEPT_SOUTH_ENERGY",
-      "l2DeptName": "华南能源方案组",
+      "l2DeptName": "东南亚能源方案组",
       "departmentPath": [
         "星澜数智科技",
-        "华南方案部",
-        "华南能源方案组"
+        "东南亚与中东方案部",
+        "东南亚能源方案组"
       ],
       "status": "active",
       "roles": [
@@ -450,7 +450,7 @@
       "externalSubjectId": "np_acct_np_u03",
       "attributes": {
         "email": "jingxing.chen@novapulse.demo",
-        "jobTitle": "高级项目交付经理",
+        "jobTitle": "东南亚与中东交付经理",
         "avatarUrl": "/avatars/emp_03.webp",
         "city": "新加坡",
         "regionKey": "southeast_asia",
@@ -477,8 +477,8 @@
       "name": "周安宁",
       "nameEn": "Anning Zhou",
       "email": "anning.zhou@novapulse.demo",
-      "jobTitle": "高级财务分析师",
-      "jobTitleEn": "Senior Finance Analyst",
+      "jobTitle": "全球高级财务分析师",
+      "jobTitleEn": "Global Senior Finance Analyst",
       "avatarUrl": "/avatars/emp_04.webp",
       "city": "纽约",
       "regionKey": "north_america",
@@ -493,13 +493,13 @@
         "DEPT_FINANCE_OPS"
       ],
       "l1DeptId": "DEPT_FINANCE_OPS",
-      "l1DeptName": "经营财务部",
+      "l1DeptName": "全球经营财务部",
       "l2DeptId": "DEPT_FIN_FPNA",
-      "l2DeptName": "财经运营分析组",
+      "l2DeptName": "美洲全球财经分析组",
       "departmentPath": [
         "星澜数智科技",
-        "经营财务部",
-        "财经运营分析组"
+        "全球经营财务部",
+        "美洲全球财经分析组"
       ],
       "status": "active",
       "roles": [
@@ -513,7 +513,7 @@
       "externalSubjectId": "np_acct_np_u04",
       "attributes": {
         "email": "anning.zhou@novapulse.demo",
-        "jobTitle": "高级财务分析师",
+        "jobTitle": "全球高级财务分析师",
         "avatarUrl": "/avatars/emp_04.webp",
         "city": "纽约",
         "regionKey": "north_america",
@@ -540,8 +540,8 @@
       "name": "顾晓禾",
       "nameEn": "Xiaohe Gu",
       "email": "xiaohe.gu@novapulse.demo",
-      "jobTitle": "行业运营专员（受限访客）",
-      "jobTitleEn": "Operations Specialist (Viewer)",
+      "jobTitle": "美洲行业运营专员（受限访客）",
+      "jobTitleEn": "Americas Operations Specialist (Viewer)",
       "avatarUrl": "/avatars/emp_05.webp",
       "city": "旧金山",
       "regionKey": "north_america",
@@ -556,13 +556,13 @@
         "DEPT_SOUTHWEST_IND"
       ],
       "l1DeptId": "DEPT_SOUTHWEST_IND",
-      "l1DeptName": "西南行业部",
+      "l1DeptName": "美洲行业部",
       "l2DeptId": "DEPT_SW_MFG",
-      "l2DeptName": "西南智造行业组",
+      "l2DeptName": "北美云与智造组",
       "departmentPath": [
         "星澜数智科技",
-        "西南行业部",
-        "西南智造行业组"
+        "美洲行业部",
+        "北美云与智造组"
       ],
       "status": "active",
       "roles": [
@@ -576,7 +576,7 @@
       "externalSubjectId": "np_acct_np_u05",
       "attributes": {
         "email": "xiaohe.gu@novapulse.demo",
-        "jobTitle": "行业运营专员（受限访客）",
+        "jobTitle": "美洲行业运营专员（受限访客）",
         "avatarUrl": "/avatars/emp_05.webp",
         "city": "旧金山",
         "regionKey": "north_america",
@@ -603,12 +603,12 @@
       "name": "沈知行",
       "nameEn": "Zhixing Shen",
       "email": "zhixing.shen@novapulse.demo",
-      "jobTitle": "华东大客户经理",
-      "jobTitleEn": "East Key Account Manager",
+      "jobTitle": "东亚金融交付项目经理",
+      "jobTitleEn": "East Asia Finance Delivery PM",
       "avatarUrl": "/avatars/emp_06.webp",
       "city": "上海",
       "regionKey": "mainland",
-      "primaryRole": "account_manager",
+      "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_EAST_FINANCE",
       "deptIds": [
         "DEPT_EAST_FINANCE",
@@ -619,13 +619,13 @@
         "DEPT_EAST_DELIVERY"
       ],
       "l1DeptId": "DEPT_EAST_DELIVERY",
-      "l1DeptName": "华东交付部",
+      "l1DeptName": "亚太大区交付部",
       "l2DeptId": "DEPT_EAST_FINANCE",
-      "l2DeptName": "华东金融交付组",
+      "l2DeptName": "东亚金融交付组",
       "departmentPath": [
         "星澜数智科技",
-        "华东交付部",
-        "华东金融交付组"
+        "亚太大区交付部",
+        "东亚金融交付组"
       ],
       "status": "active",
       "roles": [
@@ -639,11 +639,11 @@
       "externalSubjectId": "np_acct_np_u06",
       "attributes": {
         "email": "zhixing.shen@novapulse.demo",
-        "jobTitle": "华东大客户经理",
+        "jobTitle": "东亚金融交付项目经理",
         "avatarUrl": "/avatars/emp_06.webp",
         "city": "上海",
         "regionKey": "mainland",
-        "primaryRole": "account_manager",
+        "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_EAST_FINANCE",
           "DEPT_EAST_DELIVERY"
@@ -662,12 +662,12 @@
     },
     {
       "userId": "np_u07",
-      "displayName": "许清扬",
-      "name": "许清扬",
-      "nameEn": "Qingyang Xu",
-      "email": "qingyang.xu@novapulse.demo",
-      "jobTitle": "亚太制造交付经理",
-      "jobTitleEn": "APAC Mfg Delivery Lead",
+      "displayName": "佐藤健太",
+      "name": "佐藤健太",
+      "nameEn": "Kenta Sato",
+      "email": "kenta.sato@novapulse.demo",
+      "jobTitle": "日韩制造交付经理",
+      "jobTitleEn": "Japan & Korea Mfg Delivery Lead",
       "avatarUrl": "/avatars/emp_07.webp",
       "city": "东京",
       "regionKey": "japan_korea",
@@ -682,13 +682,13 @@
         "DEPT_EAST_DELIVERY"
       ],
       "l1DeptId": "DEPT_EAST_DELIVERY",
-      "l1DeptName": "华东交付部",
+      "l1DeptName": "亚太大区交付部",
       "l2DeptId": "DEPT_EAST_MFG",
-      "l2DeptName": "华东制造交付组",
+      "l2DeptName": "日韩澳新制造交付组",
       "departmentPath": [
         "星澜数智科技",
-        "华东交付部",
-        "华东制造交付组"
+        "亚太大区交付部",
+        "日韩澳新制造交付组"
       ],
       "status": "active",
       "roles": [
@@ -701,8 +701,8 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u07",
       "attributes": {
-        "email": "qingyang.xu@novapulse.demo",
-        "jobTitle": "亚太制造交付经理",
+        "email": "kenta.sato@novapulse.demo",
+        "jobTitle": "日韩制造交付经理",
         "avatarUrl": "/avatars/emp_07.webp",
         "city": "东京",
         "regionKey": "japan_korea",
@@ -725,12 +725,12 @@
     },
     {
       "userId": "np_u08",
-      "displayName": "陆星河",
-      "name": "陆星河",
-      "nameEn": "Xinghe Lu",
-      "email": "xinghe.lu@novapulse.demo",
-      "jobTitle": "制造行业客户总监",
-      "jobTitleEn": "Manufacturing Account Director",
+      "displayName": "Liam Cooper",
+      "name": "Liam Cooper",
+      "nameEn": "Liam Cooper",
+      "email": "liam.cooper@novapulse.demo",
+      "jobTitle": "澳新行业客户总监",
+      "jobTitleEn": "ANZ Industry Account Director",
       "avatarUrl": "/avatars/emp_08.webp",
       "city": "悉尼",
       "regionKey": "oceania",
@@ -745,13 +745,13 @@
         "DEPT_EAST_DELIVERY"
       ],
       "l1DeptId": "DEPT_EAST_DELIVERY",
-      "l1DeptName": "华东交付部",
+      "l1DeptName": "亚太大区交付部",
       "l2DeptId": "DEPT_EAST_MFG",
-      "l2DeptName": "华东制造交付组",
+      "l2DeptName": "日韩澳新制造交付组",
       "departmentPath": [
         "星澜数智科技",
-        "华东交付部",
-        "华东制造交付组"
+        "亚太大区交付部",
+        "日韩澳新制造交付组"
       ],
       "status": "active",
       "roles": [
@@ -764,8 +764,8 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u08",
       "attributes": {
-        "email": "xinghe.lu@novapulse.demo",
-        "jobTitle": "制造行业客户总监",
+        "email": "liam.cooper@novapulse.demo",
+        "jobTitle": "澳新行业客户总监",
         "avatarUrl": "/avatars/emp_08.webp",
         "city": "悉尼",
         "regionKey": "oceania",
@@ -808,13 +808,13 @@
         "DEPT_SOUTH_SOLUTIONS"
       ],
       "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
-      "l1DeptName": "华南方案部",
+      "l1DeptName": "东南亚与中东方案部",
       "l2DeptId": "DEPT_SOUTH_ENERGY",
-      "l2DeptName": "华南能源方案组",
+      "l2DeptName": "东南亚能源方案组",
       "departmentPath": [
         "星澜数智科技",
-        "华南方案部",
-        "华南能源方案组"
+        "东南亚与中东方案部",
+        "东南亚能源方案组"
       ],
       "status": "active",
       "roles": [
@@ -851,10 +851,10 @@
     },
     {
       "userId": "np_u10",
-      "displayName": "宋泊言",
-      "name": "宋泊言",
-      "nameEn": "Boyan Song",
-      "email": "boyan.song@novapulse.demo",
+      "displayName": "Omar Al-Mansoor",
+      "name": "Omar Al-Mansoor",
+      "nameEn": "Omar Al-Mansoor",
+      "email": "omar.almansoor@novapulse.demo",
       "jobTitle": "中东零售客户经理",
       "jobTitleEn": "MEA Retail Account Manager",
       "avatarUrl": "/avatars/emp_10.webp",
@@ -871,13 +871,13 @@
         "DEPT_SOUTH_SOLUTIONS"
       ],
       "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
-      "l1DeptName": "华南方案部",
+      "l1DeptName": "东南亚与中东方案部",
       "l2DeptId": "DEPT_SOUTH_RETAIL",
-      "l2DeptName": "华南零售方案组",
+      "l2DeptName": "中东零售与电网组",
       "departmentPath": [
         "星澜数智科技",
-        "华南方案部",
-        "华南零售方案组"
+        "东南亚与中东方案部",
+        "中东零售与电网组"
       ],
       "status": "active",
       "roles": [
@@ -890,7 +890,7 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u10",
       "attributes": {
-        "email": "boyan.song@novapulse.demo",
+        "email": "omar.almansoor@novapulse.demo",
         "jobTitle": "中东零售客户经理",
         "avatarUrl": "/avatars/emp_10.webp",
         "city": "迪拜",
@@ -914,10 +914,10 @@
     },
     {
       "userId": "np_u11",
-      "displayName": "何沐辰",
-      "name": "何沐辰",
-      "nameEn": "Muchen He",
-      "email": "muchen.he@novapulse.demo",
+      "displayName": "Tariq Al-Harbi",
+      "name": "Tariq Al-Harbi",
+      "nameEn": "Tariq Al-Harbi",
+      "email": "tariq.alharbi@novapulse.demo",
       "jobTitle": "中东交付项目经理",
       "jobTitleEn": "MEA Delivery PM",
       "avatarUrl": "/avatars/emp_11.webp",
@@ -934,13 +934,13 @@
         "DEPT_SOUTH_SOLUTIONS"
       ],
       "l1DeptId": "DEPT_SOUTH_SOLUTIONS",
-      "l1DeptName": "华南方案部",
+      "l1DeptName": "东南亚与中东方案部",
       "l2DeptId": "DEPT_SOUTH_RETAIL",
-      "l2DeptName": "华南零售方案组",
+      "l2DeptName": "中东零售与电网组",
       "departmentPath": [
         "星澜数智科技",
-        "华南方案部",
-        "华南零售方案组"
+        "东南亚与中东方案部",
+        "中东零售与电网组"
       ],
       "status": "active",
       "roles": [
@@ -953,7 +953,7 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u11",
       "attributes": {
-        "email": "muchen.he@novapulse.demo",
+        "email": "tariq.alharbi@novapulse.demo",
         "jobTitle": "中东交付项目经理",
         "avatarUrl": "/avatars/emp_11.webp",
         "city": "利雅得",
@@ -977,15 +977,15 @@
     },
     {
       "userId": "np_u12",
-      "displayName": "唐砚书",
-      "name": "唐砚书",
-      "nameEn": "Yanshu Tang",
-      "email": "yanshu.tang@novapulse.demo",
-      "jobTitle": "华北政务业务总监",
-      "jobTitleEn": "North Public Sector Director",
+      "displayName": "Sophie Laurent",
+      "name": "Sophie Laurent",
+      "nameEn": "Sophie Laurent",
+      "email": "sophie.laurent@novapulse.demo",
+      "jobTitle": "西欧公共服务业务总监",
+      "jobTitleEn": "Western Europe Public Director",
       "avatarUrl": "/avatars/emp_12.webp",
-      "city": "北京",
-      "regionKey": "mainland",
+      "city": "巴黎",
+      "regionKey": "europe",
       "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_NORTH_DIGIGOV",
       "deptIds": [
@@ -997,13 +997,13 @@
         "DEPT_NORTH_GOV"
       ],
       "l1DeptId": "DEPT_NORTH_GOV",
-      "l1DeptName": "华北政务部",
+      "l1DeptName": "欧洲企业与政务部",
       "l2DeptId": "DEPT_NORTH_DIGIGOV",
-      "l2DeptName": "华北智慧政务组",
+      "l2DeptName": "西欧公共服务组",
       "departmentPath": [
         "星澜数智科技",
-        "华北政务部",
-        "华北智慧政务组"
+        "欧洲企业与政务部",
+        "西欧公共服务组"
       ],
       "status": "active",
       "roles": [
@@ -1016,11 +1016,11 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u12",
       "attributes": {
-        "email": "yanshu.tang@novapulse.demo",
-        "jobTitle": "华北政务业务总监",
+        "email": "sophie.laurent@novapulse.demo",
+        "jobTitle": "西欧公共服务业务总监",
         "avatarUrl": "/avatars/emp_12.webp",
-        "city": "北京",
-        "regionKey": "mainland",
+        "city": "巴黎",
+        "regionKey": "europe",
         "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_NORTH_DIGIGOV",
@@ -1040,15 +1040,15 @@
     },
     {
       "userId": "np_u13",
-      "displayName": "韩思齐",
-      "name": "韩思齐",
-      "nameEn": "Siqi Han",
-      "email": "siqi.han@novapulse.demo",
-      "jobTitle": "政务交付项目经理",
-      "jobTitleEn": "Public Sector PM",
+      "displayName": "Bram van Dijk",
+      "name": "Bram van Dijk",
+      "nameEn": "Bram van Dijk",
+      "email": "bram.vandijk@novapulse.demo",
+      "jobTitle": "西欧公共服务项目经理",
+      "jobTitleEn": "Western Europe Public PM",
       "avatarUrl": "/avatars/emp_13.webp",
-      "city": "北京",
-      "regionKey": "mainland",
+      "city": "阿姆斯特丹",
+      "regionKey": "europe",
       "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_NORTH_DIGIGOV",
       "deptIds": [
@@ -1060,13 +1060,13 @@
         "DEPT_NORTH_GOV"
       ],
       "l1DeptId": "DEPT_NORTH_GOV",
-      "l1DeptName": "华北政务部",
+      "l1DeptName": "欧洲企业与政务部",
       "l2DeptId": "DEPT_NORTH_DIGIGOV",
-      "l2DeptName": "华北智慧政务组",
+      "l2DeptName": "西欧公共服务组",
       "departmentPath": [
         "星澜数智科技",
-        "华北政务部",
-        "华北智慧政务组"
+        "欧洲企业与政务部",
+        "西欧公共服务组"
       ],
       "status": "active",
       "roles": [
@@ -1079,11 +1079,11 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u13",
       "attributes": {
-        "email": "siqi.han@novapulse.demo",
-        "jobTitle": "政务交付项目经理",
+        "email": "bram.vandijk@novapulse.demo",
+        "jobTitle": "西欧公共服务项目经理",
         "avatarUrl": "/avatars/emp_13.webp",
-        "city": "北京",
-        "regionKey": "mainland",
+        "city": "阿姆斯特丹",
+        "regionKey": "europe",
         "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_NORTH_DIGIGOV",
@@ -1103,12 +1103,12 @@
     },
     {
       "userId": "np_u14",
-      "displayName": "裴书瑶",
-      "name": "裴书瑶",
-      "nameEn": "Shuyao Pei",
-      "email": "shuyao.pei@novapulse.demo",
-      "jobTitle": "欧洲企业大客户经理",
-      "jobTitleEn": "Europe Enterprise Account Manager",
+      "displayName": "Claire Bennett",
+      "name": "Claire Bennett",
+      "nameEn": "Claire Bennett",
+      "email": "claire.bennett@novapulse.demo",
+      "jobTitle": "英国企业大客户经理",
+      "jobTitleEn": "UK Enterprise Account Manager",
       "avatarUrl": "/avatars/emp_14.webp",
       "city": "伦敦",
       "regionKey": "europe",
@@ -1123,13 +1123,13 @@
         "DEPT_NORTH_GOV"
       ],
       "l1DeptId": "DEPT_NORTH_GOV",
-      "l1DeptName": "华北政务部",
+      "l1DeptName": "欧洲企业与政务部",
       "l2DeptId": "DEPT_NORTH_SOE",
-      "l2DeptName": "华北央企服务组",
+      "l2DeptName": "英德工业金融组",
       "departmentPath": [
         "星澜数智科技",
-        "华北政务部",
-        "华北央企服务组"
+        "欧洲企业与政务部",
+        "英德工业金融组"
       ],
       "status": "active",
       "roles": [
@@ -1142,8 +1142,8 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u14",
       "attributes": {
-        "email": "shuyao.pei@novapulse.demo",
-        "jobTitle": "欧洲企业大客户经理",
+        "email": "claire.bennett@novapulse.demo",
+        "jobTitle": "英国企业大客户经理",
         "avatarUrl": "/avatars/emp_14.webp",
         "city": "伦敦",
         "regionKey": "europe",
@@ -1166,12 +1166,12 @@
     },
     {
       "userId": "np_u15",
-      "displayName": "秦川柏",
-      "name": "秦川柏",
-      "nameEn": "Chuanbai Qin",
-      "email": "chuanbai.qin@novapulse.demo",
-      "jobTitle": "欧洲交付项目经理",
-      "jobTitleEn": "Europe Delivery PM",
+      "displayName": "Lukas Weber",
+      "name": "Lukas Weber",
+      "nameEn": "Lukas Weber",
+      "email": "lukas.weber@novapulse.demo",
+      "jobTitle": "德语区交付项目经理",
+      "jobTitleEn": "DACH Delivery PM",
       "avatarUrl": "/avatars/emp_15.webp",
       "city": "法兰克福",
       "regionKey": "europe",
@@ -1186,13 +1186,13 @@
         "DEPT_NORTH_GOV"
       ],
       "l1DeptId": "DEPT_NORTH_GOV",
-      "l1DeptName": "华北政务部",
+      "l1DeptName": "欧洲企业与政务部",
       "l2DeptId": "DEPT_NORTH_SOE",
-      "l2DeptName": "华北央企服务组",
+      "l2DeptName": "英德工业金融组",
       "departmentPath": [
         "星澜数智科技",
-        "华北政务部",
-        "华北央企服务组"
+        "欧洲企业与政务部",
+        "英德工业金融组"
       ],
       "status": "active",
       "roles": [
@@ -1205,8 +1205,8 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u15",
       "attributes": {
-        "email": "chuanbai.qin@novapulse.demo",
-        "jobTitle": "欧洲交付项目经理",
+        "email": "lukas.weber@novapulse.demo",
+        "jobTitle": "德语区交付项目经理",
         "avatarUrl": "/avatars/emp_15.webp",
         "city": "法兰克福",
         "regionKey": "europe",
@@ -1229,10 +1229,10 @@
     },
     {
       "userId": "np_u16",
-      "displayName": "梁语棠",
-      "name": "梁语棠",
-      "nameEn": "Yutang Liang",
-      "email": "yutang.liang@novapulse.demo",
+      "displayName": "Marcus Vance",
+      "name": "Marcus Vance",
+      "nameEn": "Marcus Vance",
+      "email": "marcus.vance@novapulse.demo",
       "jobTitle": "北美行业客户总监",
       "jobTitleEn": "North America Account Director",
       "avatarUrl": "/avatars/emp_16.webp",
@@ -1249,13 +1249,13 @@
         "DEPT_SOUTHWEST_IND"
       ],
       "l1DeptId": "DEPT_SOUTHWEST_IND",
-      "l1DeptName": "西南行业部",
+      "l1DeptName": "美洲行业部",
       "l2DeptId": "DEPT_SW_MFG",
-      "l2DeptName": "西南智造行业组",
+      "l2DeptName": "北美云与智造组",
       "departmentPath": [
         "星澜数智科技",
-        "西南行业部",
-        "西南智造行业组"
+        "美洲行业部",
+        "北美云与智造组"
       ],
       "status": "active",
       "roles": [
@@ -1268,7 +1268,7 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u16",
       "attributes": {
-        "email": "yutang.liang@novapulse.demo",
+        "email": "marcus.vance@novapulse.demo",
         "jobTitle": "北美行业客户总监",
         "avatarUrl": "/avatars/emp_16.webp",
         "city": "旧金山",
@@ -1292,10 +1292,10 @@
     },
     {
       "userId": "np_u17",
-      "displayName": "谢闻舟",
-      "name": "谢闻舟",
-      "nameEn": "Wenzhou Xie",
-      "email": "wenzhou.xie@novapulse.demo",
+      "displayName": "Hannah Brooks",
+      "name": "Hannah Brooks",
+      "nameEn": "Hannah Brooks",
+      "email": "hannah.brooks@novapulse.demo",
       "jobTitle": "北美智造项目经理",
       "jobTitleEn": "North America Smart Mfg PM",
       "avatarUrl": "/avatars/emp_17.webp",
@@ -1312,13 +1312,13 @@
         "DEPT_SOUTHWEST_IND"
       ],
       "l1DeptId": "DEPT_SOUTHWEST_IND",
-      "l1DeptName": "西南行业部",
+      "l1DeptName": "美洲行业部",
       "l2DeptId": "DEPT_SW_MFG",
-      "l2DeptName": "西南智造行业组",
+      "l2DeptName": "北美云与智造组",
       "departmentPath": [
         "星澜数智科技",
-        "西南行业部",
-        "西南智造行业组"
+        "美洲行业部",
+        "北美云与智造组"
       ],
       "status": "active",
       "roles": [
@@ -1331,7 +1331,7 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u17",
       "attributes": {
-        "email": "wenzhou.xie@novapulse.demo",
+        "email": "hannah.brooks@novapulse.demo",
         "jobTitle": "北美智造项目经理",
         "avatarUrl": "/avatars/emp_17.webp",
         "city": "纽约",
@@ -1355,10 +1355,10 @@
     },
     {
       "userId": "np_u18",
-      "displayName": "温若汐",
-      "name": "温若汐",
-      "nameEn": "Ruoxi Wen",
-      "email": "ruoxi.wen@novapulse.demo",
+      "displayName": "Rafael Silva",
+      "name": "Rafael Silva",
+      "nameEn": "Rafael Silva",
+      "email": "rafael.silva@novapulse.demo",
       "jobTitle": "拉美医疗客户经理",
       "jobTitleEn": "LATAM Healthcare Account Manager",
       "avatarUrl": "/avatars/emp_18.webp",
@@ -1375,13 +1375,13 @@
         "DEPT_SOUTHWEST_IND"
       ],
       "l1DeptId": "DEPT_SOUTHWEST_IND",
-      "l1DeptName": "西南行业部",
+      "l1DeptName": "美洲行业部",
       "l2DeptId": "DEPT_SW_HEALTH",
-      "l2DeptName": "西南医疗行业组",
+      "l2DeptName": "拉美医疗与物流组",
       "departmentPath": [
         "星澜数智科技",
-        "西南行业部",
-        "西南医疗行业组"
+        "美洲行业部",
+        "拉美医疗与物流组"
       ],
       "status": "active",
       "roles": [
@@ -1394,7 +1394,7 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u18",
       "attributes": {
-        "email": "ruoxi.wen@novapulse.demo",
+        "email": "rafael.silva@novapulse.demo",
         "jobTitle": "拉美医疗客户经理",
         "avatarUrl": "/avatars/emp_18.webp",
         "city": "圣保罗",
@@ -1418,10 +1418,10 @@
     },
     {
       "userId": "np_u19",
-      "displayName": "孟长青",
-      "name": "孟长青",
-      "nameEn": "Changqing Meng",
-      "email": "changqing.meng@novapulse.demo",
+      "displayName": "Sofia Herrera",
+      "name": "Sofia Herrera",
+      "nameEn": "Sofia Herrera",
+      "email": "sofia.herrera@novapulse.demo",
       "jobTitle": "拉美交付项目经理",
       "jobTitleEn": "LATAM Delivery PM",
       "avatarUrl": "/avatars/emp_19.webp",
@@ -1438,13 +1438,13 @@
         "DEPT_SOUTHWEST_IND"
       ],
       "l1DeptId": "DEPT_SOUTHWEST_IND",
-      "l1DeptName": "西南行业部",
+      "l1DeptName": "美洲行业部",
       "l2DeptId": "DEPT_SW_HEALTH",
-      "l2DeptName": "西南医疗行业组",
+      "l2DeptName": "拉美医疗与物流组",
       "departmentPath": [
         "星澜数智科技",
-        "西南行业部",
-        "西南医疗行业组"
+        "美洲行业部",
+        "拉美医疗与物流组"
       ],
       "status": "active",
       "roles": [
@@ -1457,7 +1457,7 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u19",
       "attributes": {
-        "email": "changqing.meng@novapulse.demo",
+        "email": "sofia.herrera@novapulse.demo",
         "jobTitle": "拉美交付项目经理",
         "avatarUrl": "/avatars/emp_19.webp",
         "city": "墨西哥城",
@@ -1485,8 +1485,8 @@
       "name": "叶云深",
       "nameEn": "Yunshen Ye",
       "email": "yunshen.ye@novapulse.demo",
-      "jobTitle": "平台架构首席工程师",
-      "jobTitleEn": "Principal Platform Architect",
+      "jobTitle": "亚太平台架构首席工程师",
+      "jobTitleEn": "APAC Principal Platform Architect",
       "avatarUrl": "/avatars/emp_20.webp",
       "city": "杭州",
       "regionKey": "mainland",
@@ -1501,13 +1501,13 @@
         "DEPT_PRODUCT_RD"
       ],
       "l1DeptId": "DEPT_PRODUCT_RD",
-      "l1DeptName": "产品研发部",
+      "l1DeptName": "全球产品研发部",
       "l2DeptId": "DEPT_RD_PLATFORM",
-      "l2DeptName": "核心平台研发组",
+      "l2DeptName": "亚太平台研发组",
       "departmentPath": [
         "星澜数智科技",
-        "产品研发部",
-        "核心平台研发组"
+        "全球产品研发部",
+        "亚太平台研发组"
       ],
       "status": "active",
       "roles": [
@@ -1521,7 +1521,7 @@
       "externalSubjectId": "np_acct_np_u20",
       "attributes": {
         "email": "yunshen.ye@novapulse.demo",
-        "jobTitle": "平台架构首席工程师",
+        "jobTitle": "亚太平台架构首席工程师",
         "avatarUrl": "/avatars/emp_20.webp",
         "city": "杭州",
         "regionKey": "mainland",
@@ -1544,10 +1544,10 @@
     },
     {
       "userId": "np_u21",
-      "displayName": "程景澄",
-      "name": "程景澄",
-      "nameEn": "Jingcheng Cheng",
-      "email": "jingcheng.cheng@novapulse.demo",
+      "displayName": "Elena Rossi",
+      "name": "Elena Rossi",
+      "nameEn": "Elena Rossi",
+      "email": "elena.rossi@novapulse.demo",
       "jobTitle": "欧洲数据智能研发负责人",
       "jobTitleEn": "Europe Data Intelligence Lead",
       "avatarUrl": "/avatars/emp_21.webp",
@@ -1564,13 +1564,13 @@
         "DEPT_PRODUCT_RD"
       ],
       "l1DeptId": "DEPT_PRODUCT_RD",
-      "l1DeptName": "产品研发部",
+      "l1DeptName": "全球产品研发部",
       "l2DeptId": "DEPT_RD_DATA",
-      "l2DeptName": "数据智能研发组",
+      "l2DeptName": "欧美数据智能研发组",
       "departmentPath": [
         "星澜数智科技",
-        "产品研发部",
-        "数据智能研发组"
+        "全球产品研发部",
+        "欧美数据智能研发组"
       ],
       "status": "active",
       "roles": [
@@ -1583,7 +1583,7 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u21",
       "attributes": {
-        "email": "jingcheng.cheng@novapulse.demo",
+        "email": "elena.rossi@novapulse.demo",
         "jobTitle": "欧洲数据智能研发负责人",
         "avatarUrl": "/avatars/emp_21.webp",
         "city": "法兰克福",
@@ -1607,12 +1607,12 @@
     },
     {
       "userId": "np_u22",
-      "displayName": "方知微",
-      "name": "方知微",
-      "nameEn": "Zhiwei Fang",
-      "email": "zhiwei.fang@novapulse.demo",
-      "jobTitle": "资深预算评审专员",
-      "jobTitleEn": "Budget Review Specialist",
+      "displayName": "David Morales",
+      "name": "David Morales",
+      "nameEn": "David Morales",
+      "email": "david.morales@novapulse.demo",
+      "jobTitle": "全球预算评审专员",
+      "jobTitleEn": "Global Budget Review Specialist",
       "avatarUrl": "/avatars/emp_22.webp",
       "city": "纽约",
       "regionKey": "north_america",
@@ -1627,13 +1627,13 @@
         "DEPT_FINANCE_OPS"
       ],
       "l1DeptId": "DEPT_FINANCE_OPS",
-      "l1DeptName": "经营财务部",
+      "l1DeptName": "全球经营财务部",
       "l2DeptId": "DEPT_FIN_FPNA",
-      "l2DeptName": "财经运营分析组",
+      "l2DeptName": "美洲全球财经分析组",
       "departmentPath": [
         "星澜数智科技",
-        "经营财务部",
-        "财经运营分析组"
+        "全球经营财务部",
+        "美洲全球财经分析组"
       ],
       "status": "active",
       "roles": [
@@ -1646,8 +1646,8 @@
       "externalProvider": "mock",
       "externalSubjectId": "np_acct_np_u22",
       "attributes": {
-        "email": "zhiwei.fang@novapulse.demo",
-        "jobTitle": "资深预算评审专员",
+        "email": "david.morales@novapulse.demo",
+        "jobTitle": "全球预算评审专员",
         "avatarUrl": "/avatars/emp_22.webp",
         "city": "纽约",
         "regionKey": "north_america",
@@ -1674,11 +1674,11 @@
       "name": "傅嘉禾",
       "nameEn": "Jiahe Fu",
       "email": "jiahe.fu@novapulse.demo",
-      "jobTitle": "亚太商业合规经理",
+      "jobTitle": "亚太跨境合规客户经理",
       "jobTitleEn": "APAC Compliance Account Lead",
       "avatarUrl": "/avatars/emp_23.webp",
-      "city": "悉尼",
-      "regionKey": "oceania",
+      "city": "中国香港",
+      "regionKey": "hk_macau_tw",
       "primaryRole": "account_manager",
       "primaryDeptId": "DEPT_FIN_COMPLIANCE",
       "deptIds": [
@@ -1690,13 +1690,13 @@
         "DEPT_FINANCE_OPS"
       ],
       "l1DeptId": "DEPT_FINANCE_OPS",
-      "l1DeptName": "经营财务部",
+      "l1DeptName": "全球经营财务部",
       "l2DeptId": "DEPT_FIN_COMPLIANCE",
-      "l2DeptName": "商业合规核算组",
+      "l2DeptName": "亚太跨境合规核算组",
       "departmentPath": [
         "星澜数智科技",
-        "经营财务部",
-        "商业合规核算组"
+        "全球经营财务部",
+        "亚太跨境合规核算组"
       ],
       "status": "active",
       "roles": [
@@ -1710,10 +1710,10 @@
       "externalSubjectId": "np_acct_np_u23",
       "attributes": {
         "email": "jiahe.fu@novapulse.demo",
-        "jobTitle": "亚太商业合规经理",
+        "jobTitle": "亚太跨境合规客户经理",
         "avatarUrl": "/avatars/emp_23.webp",
-        "city": "悉尼",
-        "regionKey": "oceania",
+        "city": "中国香港",
+        "regionKey": "hk_macau_tw",
         "primaryRole": "account_manager",
         "deptIds": [
           "DEPT_FIN_COMPLIANCE",
@@ -1740,8 +1740,8 @@
       "jobTitle": "跨境财务核算项目经理",
       "jobTitleEn": "Cross-Border Finance PM",
       "avatarUrl": "/avatars/emp_24.webp",
-      "city": "深圳",
-      "regionKey": "mainland",
+      "city": "中国香港",
+      "regionKey": "hk_macau_tw",
       "primaryRole": "delivery_pm",
       "primaryDeptId": "DEPT_FIN_COMPLIANCE",
       "deptIds": [
@@ -1753,13 +1753,13 @@
         "DEPT_FINANCE_OPS"
       ],
       "l1DeptId": "DEPT_FINANCE_OPS",
-      "l1DeptName": "经营财务部",
+      "l1DeptName": "全球经营财务部",
       "l2DeptId": "DEPT_FIN_COMPLIANCE",
-      "l2DeptName": "商业合规核算组",
+      "l2DeptName": "亚太跨境合规核算组",
       "departmentPath": [
         "星澜数智科技",
-        "经营财务部",
-        "商业合规核算组"
+        "全球经营财务部",
+        "亚太跨境合规核算组"
       ],
       "status": "active",
       "roles": [
@@ -1775,8 +1775,8 @@
         "email": "linfeng.du@novapulse.demo",
         "jobTitle": "跨境财务核算项目经理",
         "avatarUrl": "/avatars/emp_24.webp",
-        "city": "深圳",
-        "regionKey": "mainland",
+        "city": "中国香港",
+        "regionKey": "hk_macau_tw",
         "primaryRole": "delivery_pm",
         "deptIds": [
           "DEPT_FIN_COMPLIANCE",

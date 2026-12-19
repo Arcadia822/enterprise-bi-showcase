@@ -20,6 +20,7 @@
 .plot { position: relative; grid-area: 1 / 1; min-width: 0; }
 .svg { display: block; overflow: hidden; }
 .grid { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
+:global(:root[data-theme="dark"]) .grid { stroke: color-mix(in oklab, var(--foreground) 14%, transparent); }
 .baseline { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
 .cursor { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
 .mean { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; shape-rendering: crispEdges; }

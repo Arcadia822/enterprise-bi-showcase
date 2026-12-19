@@ -2005,9 +2005,9 @@ export const translations: Record<Locale, TranslationBundle> = {
       simulatorRun: '执行垫资测算',
       suggestions: {
         overview: [
+          '汇总全球项目区域与主要城市的收入、支出及净现金流表现',
           '解释各月度支出波动与峰值原因',
           '列出当前垫资缺口最大的前 3 个项目',
-          '为什么运营口径支出比财务账面更快？',
         ],
         'overview-month': [
           '对比当月累计与上月回款支出变化',
@@ -2093,7 +2093,11 @@ export const translations: Record<Locale, TranslationBundle> = {
         login: [],
         status: [],
         device: [],
-        permissions: [],
+        permissions: [
+          '查看当前角色的 V3 有效权限范围与数据源策略',
+          '对比各全球大区演示身份的页面与行级数据隔离差异',
+          '说明组织树向下继承与研发期间费用隔离规则',
+        ],
       },
     },
     calendarActivities: {
@@ -3422,9 +3426,9 @@ export const translations: Record<Locale, TranslationBundle> = {
       simulatorRun: 'Run Exposure Check',
       suggestions: {
         overview: [
+          'Summarize revenue, spend, and net cashflow across global project regions',
           'Explain monthly spend fluctuations and peak months',
           'Rank the top 3 advance-funding risk projects',
-          'Why is operating cashflow faster than Finance?',
         ],
         'overview-month': [
           'Compare current month collections and spend vs prior month',
@@ -3510,7 +3514,11 @@ export const translations: Record<Locale, TranslationBundle> = {
         login: [],
         status: [],
         device: [],
-        permissions: [],
+        permissions: [
+          'Inspect my active V3 effective permissions and data source policies',
+          'Compare page access and row-level isolation across global personas',
+          'Explain org-tree inheritance and R&D period expense exclusions',
+        ],
       },
     },
     calendarActivities: {

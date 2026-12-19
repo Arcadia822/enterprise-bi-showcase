@@ -48,8 +48,8 @@ L1_DEPTS = [
     {
         "key": "east_delivery",
         "id": "DEPT_EAST_DELIVERY",
-        "name_zh": "华东交付部",
-        "name_en": "East China & APAC Delivery",
+        "name_zh": "亚太大区交付部",
+        "name_en": "APAC Delivery",
         "region_key": "mainland",
         "region_zh": "中国大陆",
         "city": "上海",
@@ -58,8 +58,8 @@ L1_DEPTS = [
     {
         "key": "south_solutions",
         "id": "DEPT_SOUTH_SOLUTIONS",
-        "name_zh": "华南方案部",
-        "name_en": "South China & EMEA Solutions",
+        "name_zh": "东南亚与中东方案部",
+        "name_en": "SEA & MEA Solutions",
         "region_key": "southeast_asia",
         "region_zh": "东南亚",
         "city": "新加坡",
@@ -68,8 +68,8 @@ L1_DEPTS = [
     {
         "key": "north_gov",
         "id": "DEPT_NORTH_GOV",
-        "name_zh": "华北政务部",
-        "name_en": "North China & Europe Public Sector",
+        "name_zh": "欧洲企业与政务部",
+        "name_en": "Europe Enterprise & Public",
         "region_key": "europe",
         "region_zh": "欧洲",
         "city": "伦敦",
@@ -78,8 +78,8 @@ L1_DEPTS = [
     {
         "key": "southwest_ind",
         "id": "DEPT_SOUTHWEST_IND",
-        "name_zh": "西南行业部",
-        "name_en": "Southwest & Americas Industry",
+        "name_zh": "美洲行业部",
+        "name_en": "Americas Industry",
         "region_key": "north_america",
         "region_zh": "北美",
         "city": "旧金山",
@@ -88,38 +88,38 @@ L1_DEPTS = [
     {
         "key": "product_rd",
         "id": "DEPT_PRODUCT_RD",
-        "name_zh": "产品研发部",
+        "name_zh": "全球产品研发部",
         "name_en": "Global Product & R&D",
-        "region_key": "japan_korea",
-        "region_zh": "日韩",
-        "city": "东京",
+        "region_key": "mainland",
+        "region_zh": "中国大陆",
+        "city": "杭州",
         "weight": 0.85,
     },
     {
         "key": "finance_ops",
         "id": "DEPT_FINANCE_OPS",
-        "name_zh": "经营财务部",
-        "name_en": "Global Finance & Operations",
-        "region_key": "middle_east_africa",
-        "region_zh": "中东与非洲",
-        "city": "迪拜",
+        "name_zh": "全球经营财务部",
+        "name_en": "Global Finance & Ops",
+        "region_key": "north_america",
+        "region_zh": "北美",
+        "city": "纽约",
         "weight": 0.65,
     },
 ]
 
 L2_TEAMS = [
-    {"key": "east_finance_team", "id": "DEPT_EAST_FINANCE", "l1_key": "east_delivery", "name_zh": "华东金融交付组", "name_en": "East Finance Delivery", "city": "上海", "region_key": "mainland", "region_zh": "中国大陆"},
-    {"key": "east_mfg_team", "id": "DEPT_EAST_MFG", "l1_key": "east_delivery", "name_zh": "华东制造交付组", "name_en": "APAC Mfg Delivery", "city": "东京", "region_key": "japan_korea", "region_zh": "日韩"},
-    {"key": "south_energy_team", "id": "DEPT_SOUTH_ENERGY", "l1_key": "south_solutions", "name_zh": "华南能源方案组", "name_en": "SEA Energy Solutions", "city": "新加坡", "region_key": "southeast_asia", "region_zh": "东南亚"},
-    {"key": "south_retail_team", "id": "DEPT_SOUTH_RETAIL", "l1_key": "south_solutions", "name_zh": "华南零售方案组", "name_en": "MEA Retail Solutions", "city": "迪拜", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
-    {"key": "north_digital_gov", "id": "DEPT_NORTH_DIGIGOV", "l1_key": "north_gov", "name_zh": "华北智慧政务组", "name_en": "North Smart Gov", "city": "北京", "region_key": "mainland", "region_zh": "中国大陆"},
-    {"key": "north_soe_team", "id": "DEPT_NORTH_SOE", "l1_key": "north_gov", "name_zh": "华北央企服务组", "name_en": "Europe Enterprise Services", "city": "伦敦", "region_key": "europe", "region_zh": "欧洲"},
-    {"key": "sw_smart_mfg", "id": "DEPT_SW_MFG", "l1_key": "southwest_ind", "name_zh": "西南智造行业组", "name_en": "North America Smart Mfg", "city": "旧金山", "region_key": "north_america", "region_zh": "北美"},
-    {"key": "sw_healthcare", "id": "DEPT_SW_HEALTH", "l1_key": "southwest_ind", "name_zh": "西南医疗行业组", "name_en": "LATAM Healthcare Hub", "city": "圣保罗", "region_key": "latin_america", "region_zh": "拉丁美洲"},
-    {"key": "rd_platform_core", "id": "DEPT_RD_PLATFORM", "l1_key": "product_rd", "name_zh": "核心平台研发组", "name_en": "Core Platform R&D", "city": "杭州", "region_key": "mainland", "region_zh": "中国大陆"},
-    {"key": "rd_data_intel", "id": "DEPT_RD_DATA", "l1_key": "product_rd", "name_zh": "数据智能研发组", "name_en": "Data Intelligence R&D", "city": "法兰克福", "region_key": "europe", "region_zh": "欧洲"},
-    {"key": "fin_fpna_team", "id": "DEPT_FIN_FPNA", "l1_key": "finance_ops", "name_zh": "财经运营分析组", "name_en": "Global FP&A Operations", "city": "纽约", "region_key": "north_america", "region_zh": "北美"},
-    {"key": "fin_compliance", "id": "DEPT_FIN_COMPLIANCE", "l1_key": "finance_ops", "name_zh": "商业合规核算组", "name_en": "APAC Compliance Hub", "city": "悉尼", "region_key": "oceania", "region_zh": "大洋洲"},
+    {"key": "east_finance_team", "id": "DEPT_EAST_FINANCE", "l1_key": "east_delivery", "name_zh": "东亚金融交付组", "name_en": "East Asia Finance Delivery", "city": "上海", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"key": "east_mfg_team", "id": "DEPT_EAST_MFG", "l1_key": "east_delivery", "name_zh": "日韩澳新制造交付组", "name_en": "JP/KR & ANZ Mfg Delivery", "city": "东京", "region_key": "japan_korea", "region_zh": "日韩"},
+    {"key": "south_energy_team", "id": "DEPT_SOUTH_ENERGY", "l1_key": "south_solutions", "name_zh": "东南亚能源方案组", "name_en": "SEA Energy Solutions", "city": "新加坡", "region_key": "southeast_asia", "region_zh": "东南亚"},
+    {"key": "south_retail_team", "id": "DEPT_SOUTH_RETAIL", "l1_key": "south_solutions", "name_zh": "中东零售与电网组", "name_en": "MEA Retail & Grid", "city": "迪拜", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
+    {"key": "north_digital_gov", "id": "DEPT_NORTH_DIGIGOV", "l1_key": "north_gov", "name_zh": "西欧公共服务组", "name_en": "Western Europe Public", "city": "阿姆斯特丹", "region_key": "europe", "region_zh": "欧洲"},
+    {"key": "north_soe_team", "id": "DEPT_NORTH_SOE", "l1_key": "north_gov", "name_zh": "英德工业金融组", "name_en": "UK & DACH Industrial", "city": "伦敦", "region_key": "europe", "region_zh": "欧洲"},
+    {"key": "sw_smart_mfg", "id": "DEPT_SW_MFG", "l1_key": "southwest_ind", "name_zh": "北美云与智造组", "name_en": "North America Cloud & Mfg", "city": "旧金山", "region_key": "north_america", "region_zh": "北美"},
+    {"key": "sw_healthcare", "id": "DEPT_SW_HEALTH", "l1_key": "southwest_ind", "name_zh": "拉美医疗与物流组", "name_en": "LATAM Healthcare & Logistics", "city": "圣保罗", "region_key": "latin_america", "region_zh": "拉丁美洲"},
+    {"key": "rd_platform_core", "id": "DEPT_RD_PLATFORM", "l1_key": "product_rd", "name_zh": "亚太平台研发组", "name_en": "APAC Platform R&D", "city": "杭州", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"key": "rd_data_intel", "id": "DEPT_RD_DATA", "l1_key": "product_rd", "name_zh": "欧美数据智能研发组", "name_en": "EMEA & NA Data R&D", "city": "法兰克福", "region_key": "europe", "region_zh": "欧洲"},
+    {"key": "fin_fpna_team", "id": "DEPT_FIN_FPNA", "l1_key": "finance_ops", "name_zh": "美洲全球财经分析组", "name_en": "Global FP&A Operations", "city": "纽约", "region_key": "north_america", "region_zh": "北美"},
+    {"key": "fin_compliance", "id": "DEPT_FIN_COMPLIANCE", "l1_key": "finance_ops", "name_zh": "亚太跨境合规核算组", "name_en": "APAC Cross-Border Compliance", "city": "中国香港", "region_key": "hk_macau_tw", "region_zh": "港澳台"},
 ]
 
 L1_BY_KEY = {d["key"]: d for d in L1_DEPTS}
@@ -133,55 +133,56 @@ L2_BY_KEY = {t["key"]: t for t in L2_TEAMS}
 # ---------------------------------------------------------------------------
 EMPLOYEES = [
     # 5 Interactive Personas
-    {"id": "np_u01", "name_zh": "林致远", "name_en": "Zhiyuan Lin", "email": "zhiyuan.lin@novapulse.demo", "title_zh": "超级管理员 · 经营分析总监", "title_en": "SuperAdmin · VP of BI", "l2": "rd_platform_core", "city": "上海", "region_key": "mainland", "primary_role": "rd_staff", "persona_role": "platform_admin"},
-    {"id": "np_u02", "name_zh": "苏明月", "name_en": "Mingyue Su", "email": "mingyue.su@novapulse.demo", "title_zh": "华东及亚太大区总监", "title_en": "East China & APAC Director", "l2": "east_finance_team", "city": "上海", "region_key": "mainland", "primary_role": "account_manager", "persona_role": "role_east_director"},
-    {"id": "np_u03", "name_zh": "陈景行", "name_en": "Jingxing Chen", "email": "jingxing.chen@novapulse.demo", "title_zh": "高级项目交付经理", "title_en": "Senior Delivery Manager", "l2": "south_energy_team", "city": "新加坡", "region_key": "southeast_asia", "primary_role": "delivery_pm", "persona_role": "role_project_manager"},
-    {"id": "np_u04", "name_zh": "周安宁", "name_en": "Anning Zhou", "email": "anning.zhou@novapulse.demo", "title_zh": "高级财务分析师", "title_en": "Senior Finance Analyst", "l2": "fin_fpna_team", "city": "纽约", "region_key": "north_america", "primary_role": "staff", "persona_role": "role_finance_analyst"},
-    {"id": "np_u05", "name_zh": "顾晓禾", "name_en": "Xiaohe Gu", "email": "xiaohe.gu@novapulse.demo", "title_zh": "行业运营专员（受限访客）", "title_en": "Operations Specialist (Viewer)", "l2": "sw_smart_mfg", "city": "旧金山", "region_key": "north_america", "primary_role": "staff", "persona_role": "role_restricted_viewer"},
-    # 19 Additional Global Fictional Team Members across all 6 departments & 5 macro regions
-    {"id": "np_u06", "name_zh": "沈知行", "name_en": "Zhixing Shen", "email": "zhixing.shen@novapulse.demo", "title_zh": "华东大客户经理", "title_en": "East Key Account Manager", "l2": "east_finance_team", "city": "上海", "region_key": "mainland", "primary_role": "account_manager"},
-    {"id": "np_u07", "name_zh": "许清扬", "name_en": "Qingyang Xu", "email": "qingyang.xu@novapulse.demo", "title_zh": "亚太制造交付经理", "title_en": "APAC Mfg Delivery Lead", "l2": "east_mfg_team", "city": "东京", "region_key": "japan_korea", "primary_role": "delivery_pm"},
-    {"id": "np_u08", "name_zh": "陆星河", "name_en": "Xinghe Lu", "email": "xinghe.lu@novapulse.demo", "title_zh": "制造行业客户总监", "title_en": "Manufacturing Account Director", "l2": "east_mfg_team", "city": "悉尼", "region_key": "oceania", "primary_role": "account_manager"},
+    {"id": "np_u01", "name_zh": "林致远", "name_en": "Zhiyuan Lin", "email": "zhiyuan.lin@novapulse.demo", "title_zh": "超级管理员 · 全球经营分析总监", "title_en": "SuperAdmin · VP of Global BI", "l2": "rd_platform_core", "city": "上海", "region_key": "mainland", "primary_role": "rd_staff", "persona_role": "platform_admin"},
+    {"id": "np_u02", "name_zh": "苏明月", "name_en": "Mingyue Su", "email": "mingyue.su@novapulse.demo", "title_zh": "亚太大区总监", "title_en": "APAC Regional Director", "l2": "east_finance_team", "city": "上海", "region_key": "mainland", "primary_role": "account_manager", "persona_role": "role_east_director"},
+    {"id": "np_u03", "name_zh": "陈景行", "name_en": "Jingxing Chen", "email": "jingxing.chen@novapulse.demo", "title_zh": "东南亚与中东交付经理", "title_en": "SEA & MEA Delivery Manager", "l2": "south_energy_team", "city": "新加坡", "region_key": "southeast_asia", "primary_role": "delivery_pm", "persona_role": "role_project_manager"},
+    {"id": "np_u04", "name_zh": "周安宁", "name_en": "Anning Zhou", "email": "anning.zhou@novapulse.demo", "title_zh": "全球高级财务分析师", "title_en": "Global Senior Finance Analyst", "l2": "fin_fpna_team", "city": "纽约", "region_key": "north_america", "primary_role": "staff", "persona_role": "role_finance_analyst"},
+    {"id": "np_u05", "name_zh": "顾晓禾", "name_en": "Xiaohe Gu", "email": "xiaohe.gu@novapulse.demo", "title_zh": "美洲行业运营专员（受限访客）", "title_en": "Americas Operations Specialist (Viewer)", "l2": "sw_smart_mfg", "city": "旧金山", "region_key": "north_america", "primary_role": "staff", "persona_role": "role_restricted_viewer"},
+    # 19 Additional Global Fictional Team Members across all 6 global departments & 5 macro regions
+    {"id": "np_u06", "name_zh": "沈知行", "name_en": "Zhixing Shen", "email": "zhixing.shen@novapulse.demo", "title_zh": "东亚金融交付项目经理", "title_en": "East Asia Finance Delivery PM", "l2": "east_finance_team", "city": "上海", "region_key": "mainland", "primary_role": "delivery_pm"},
+    {"id": "np_u07", "name_zh": "佐藤健太", "name_en": "Kenta Sato", "email": "kenta.sato@novapulse.demo", "title_zh": "日韩制造交付经理", "title_en": "Japan & Korea Mfg Delivery Lead", "l2": "east_mfg_team", "city": "东京", "region_key": "japan_korea", "primary_role": "delivery_pm"},
+    {"id": "np_u08", "name_zh": "Liam Cooper", "name_en": "Liam Cooper", "email": "liam.cooper@novapulse.demo", "title_zh": "澳新行业客户总监", "title_en": "ANZ Industry Account Director", "l2": "east_mfg_team", "city": "悉尼", "region_key": "oceania", "primary_role": "account_manager"},
     {"id": "np_u09", "name_zh": "江晚晴", "name_en": "Wanqing Jiang", "email": "wanqing.jiang@novapulse.demo", "title_zh": "东南亚方案客户总监", "title_en": "SEA Solutions Account Director", "l2": "south_energy_team", "city": "新加坡", "region_key": "southeast_asia", "primary_role": "account_manager"},
-    {"id": "np_u10", "name_zh": "宋泊言", "name_en": "Boyan Song", "email": "boyan.song@novapulse.demo", "title_zh": "中东零售客户经理", "title_en": "MEA Retail Account Manager", "l2": "south_retail_team", "city": "迪拜", "region_key": "middle_east_africa", "primary_role": "account_manager"},
-    {"id": "np_u11", "name_zh": "何沐辰", "name_en": "Muchen He", "email": "muchen.he@novapulse.demo", "title_zh": "中东交付项目经理", "title_en": "MEA Delivery PM", "l2": "south_retail_team", "city": "利雅得", "region_key": "middle_east_africa", "primary_role": "delivery_pm"},
-    {"id": "np_u12", "name_zh": "唐砚书", "name_en": "Yanshu Tang", "email": "yanshu.tang@novapulse.demo", "title_zh": "华北政务业务总监", "title_en": "North Public Sector Director", "l2": "north_digital_gov", "city": "北京", "region_key": "mainland", "primary_role": "account_manager"},
-    {"id": "np_u13", "name_zh": "韩思齐", "name_en": "Siqi Han", "email": "siqi.han@novapulse.demo", "title_zh": "政务交付项目经理", "title_en": "Public Sector PM", "l2": "north_digital_gov", "city": "北京", "region_key": "mainland", "primary_role": "delivery_pm"},
-    {"id": "np_u14", "name_zh": "裴书瑶", "name_en": "Shuyao Pei", "email": "shuyao.pei@novapulse.demo", "title_zh": "欧洲企业大客户经理", "title_en": "Europe Enterprise Account Manager", "l2": "north_soe_team", "city": "伦敦", "region_key": "europe", "primary_role": "account_manager"},
-    {"id": "np_u15", "name_zh": "秦川柏", "name_en": "Chuanbai Qin", "email": "chuanbai.qin@novapulse.demo", "title_zh": "欧洲交付项目经理", "title_en": "Europe Delivery PM", "l2": "north_soe_team", "city": "法兰克福", "region_key": "europe", "primary_role": "delivery_pm"},
-    {"id": "np_u16", "name_zh": "梁语棠", "name_en": "Yutang Liang", "email": "yutang.liang@novapulse.demo", "title_zh": "北美行业客户总监", "title_en": "North America Account Director", "l2": "sw_smart_mfg", "city": "旧金山", "region_key": "north_america", "primary_role": "account_manager"},
-    {"id": "np_u17", "name_zh": "谢闻舟", "name_en": "Wenzhou Xie", "email": "wenzhou.xie@novapulse.demo", "title_zh": "北美智造项目经理", "title_en": "North America Smart Mfg PM", "l2": "sw_smart_mfg", "city": "纽约", "region_key": "north_america", "primary_role": "delivery_pm"},
-    {"id": "np_u18", "name_zh": "温若汐", "name_en": "Ruoxi Wen", "email": "ruoxi.wen@novapulse.demo", "title_zh": "拉美医疗客户经理", "title_en": "LATAM Healthcare Account Manager", "l2": "sw_healthcare", "city": "圣保罗", "region_key": "latin_america", "primary_role": "account_manager"},
-    {"id": "np_u19", "name_zh": "孟长青", "name_en": "Changqing Meng", "email": "changqing.meng@novapulse.demo", "title_zh": "拉美交付项目经理", "title_en": "LATAM Delivery PM", "l2": "sw_healthcare", "city": "墨西哥城", "region_key": "latin_america", "primary_role": "delivery_pm"},
-    {"id": "np_u20", "name_zh": "叶云深", "name_en": "Yunshen Ye", "email": "yunshen.ye@novapulse.demo", "title_zh": "平台架构首席工程师", "title_en": "Principal Platform Architect", "l2": "rd_platform_core", "city": "杭州", "region_key": "mainland", "primary_role": "rd_staff"},
-    {"id": "np_u21", "name_zh": "程景澄", "name_en": "Jingcheng Cheng", "email": "jingcheng.cheng@novapulse.demo", "title_zh": "欧洲数据智能研发负责人", "title_en": "Europe Data Intelligence Lead", "l2": "rd_data_intel", "city": "法兰克福", "region_key": "europe", "primary_role": "rd_staff"},
-    {"id": "np_u22", "name_zh": "方知微", "name_en": "Zhiwei Fang", "email": "zhiwei.fang@novapulse.demo", "title_zh": "资深预算评审专员", "title_en": "Budget Review Specialist", "l2": "fin_fpna_team", "city": "纽约", "region_key": "north_america", "primary_role": "staff"},
-    {"id": "np_u23", "name_zh": "傅嘉禾", "name_en": "Jiahe Fu", "email": "jiahe.fu@novapulse.demo", "title_zh": "亚太商业合规经理", "title_en": "APAC Compliance Account Lead", "l2": "fin_compliance", "city": "悉尼", "region_key": "oceania", "primary_role": "account_manager"},
-    {"id": "np_u24", "name_zh": "杜临风", "name_en": "Linfeng Du", "email": "linfeng.du@novapulse.demo", "title_zh": "跨境财务核算项目经理", "title_en": "Cross-Border Finance PM", "l2": "fin_compliance", "city": "深圳", "region_key": "mainland", "primary_role": "delivery_pm"},
+    {"id": "np_u10", "name_zh": "Omar Al-Mansoor", "name_en": "Omar Al-Mansoor", "email": "omar.almansoor@novapulse.demo", "title_zh": "中东零售客户经理", "title_en": "MEA Retail Account Manager", "l2": "south_retail_team", "city": "迪拜", "region_key": "middle_east_africa", "primary_role": "account_manager"},
+    {"id": "np_u11", "name_zh": "Tariq Al-Harbi", "name_en": "Tariq Al-Harbi", "email": "tariq.alharbi@novapulse.demo", "title_zh": "中东交付项目经理", "title_en": "MEA Delivery PM", "l2": "south_retail_team", "city": "利雅得", "region_key": "middle_east_africa", "primary_role": "delivery_pm"},
+    {"id": "np_u12", "name_zh": "Sophie Laurent", "name_en": "Sophie Laurent", "email": "sophie.laurent@novapulse.demo", "title_zh": "西欧公共服务业务总监", "title_en": "Western Europe Public Director", "l2": "north_digital_gov", "city": "巴黎", "region_key": "europe", "primary_role": "account_manager"},
+    {"id": "np_u13", "name_zh": "Bram van Dijk", "name_en": "Bram van Dijk", "email": "bram.vandijk@novapulse.demo", "title_zh": "西欧公共服务项目经理", "title_en": "Western Europe Public PM", "l2": "north_digital_gov", "city": "阿姆斯特丹", "region_key": "europe", "primary_role": "delivery_pm"},
+    {"id": "np_u14", "name_zh": "Claire Bennett", "name_en": "Claire Bennett", "email": "claire.bennett@novapulse.demo", "title_zh": "英国企业大客户经理", "title_en": "UK Enterprise Account Manager", "l2": "north_soe_team", "city": "伦敦", "region_key": "europe", "primary_role": "account_manager"},
+    {"id": "np_u15", "name_zh": "Lukas Weber", "name_en": "Lukas Weber", "email": "lukas.weber@novapulse.demo", "title_zh": "德语区交付项目经理", "title_en": "DACH Delivery PM", "l2": "north_soe_team", "city": "法兰克福", "region_key": "europe", "primary_role": "delivery_pm"},
+    {"id": "np_u16", "name_zh": "Marcus Vance", "name_en": "Marcus Vance", "email": "marcus.vance@novapulse.demo", "title_zh": "北美行业客户总监", "title_en": "North America Account Director", "l2": "sw_smart_mfg", "city": "旧金山", "region_key": "north_america", "primary_role": "account_manager"},
+    {"id": "np_u17", "name_zh": "Hannah Brooks", "name_en": "Hannah Brooks", "email": "hannah.brooks@novapulse.demo", "title_zh": "北美智造项目经理", "title_en": "North America Smart Mfg PM", "l2": "sw_smart_mfg", "city": "纽约", "region_key": "north_america", "primary_role": "delivery_pm"},
+    {"id": "np_u18", "name_zh": "Rafael Silva", "name_en": "Rafael Silva", "email": "rafael.silva@novapulse.demo", "title_zh": "拉美医疗客户经理", "title_en": "LATAM Healthcare Account Manager", "l2": "sw_healthcare", "city": "圣保罗", "region_key": "latin_america", "primary_role": "account_manager"},
+    {"id": "np_u19", "name_zh": "Sofia Herrera", "name_en": "Sofia Herrera", "email": "sofia.herrera@novapulse.demo", "title_zh": "拉美交付项目经理", "title_en": "LATAM Delivery PM", "l2": "sw_healthcare", "city": "墨西哥城", "region_key": "latin_america", "primary_role": "delivery_pm"},
+    {"id": "np_u20", "name_zh": "叶云深", "name_en": "Yunshen Ye", "email": "yunshen.ye@novapulse.demo", "title_zh": "亚太平台架构首席工程师", "title_en": "APAC Principal Platform Architect", "l2": "rd_platform_core", "city": "杭州", "region_key": "mainland", "primary_role": "rd_staff"},
+    {"id": "np_u21", "name_zh": "Elena Rossi", "name_en": "Elena Rossi", "email": "elena.rossi@novapulse.demo", "title_zh": "欧洲数据智能研发负责人", "title_en": "Europe Data Intelligence Lead", "l2": "rd_data_intel", "city": "法兰克福", "region_key": "europe", "primary_role": "rd_staff"},
+    {"id": "np_u22", "name_zh": "David Morales", "name_en": "David Morales", "email": "david.morales@novapulse.demo", "title_zh": "全球预算评审专员", "title_en": "Global Budget Review Specialist", "l2": "fin_fpna_team", "city": "纽约", "region_key": "north_america", "primary_role": "staff"},
+    {"id": "np_u23", "name_zh": "傅嘉禾", "name_en": "Jiahe Fu", "email": "jiahe.fu@novapulse.demo", "title_zh": "亚太跨境合规客户经理", "title_en": "APAC Compliance Account Lead", "l2": "fin_compliance", "city": "中国香港", "region_key": "hk_macau_tw", "primary_role": "account_manager"},
+    {"id": "np_u24", "name_zh": "杜临风", "name_en": "Linfeng Du", "email": "linfeng.du@novapulse.demo", "title_zh": "跨境财务核算项目经理", "title_en": "Cross-Border Finance PM", "l2": "fin_compliance", "city": "中国香港", "region_key": "hk_macau_tw", "primary_role": "delivery_pm"},
 ]
 
 # ---------------------------------------------------------------------------
 # 18 Fictional Global Enterprise Clients across APAC, NA, Europe, MEA, LATAM
+# Strictly aligned with each L1/L2 department's global footprint
 # ---------------------------------------------------------------------------
 CLIENTS = [
-    {"name": "沧澜智造集团", "industry": "智能制造", "l1": "east_delivery", "city": "上海", "region_key": "mainland", "region_zh": "中国大陆"},
-    {"name": "星岚东京电子", "industry": "集成电路", "l1": "east_delivery", "city": "东京", "region_key": "japan_korea", "region_zh": "日韩"},
-    {"name": "南十字矿业数据", "industry": "能源资源", "l1": "east_delivery", "city": "悉尼", "region_key": "oceania", "region_zh": "大洋洲"},
-    {"name": "海湾航运互联", "industry": "航运物流", "l1": "south_solutions", "city": "新加坡", "region_key": "southeast_asia", "region_zh": "东南亚"},
-    {"name": "沙海清洁能源控股", "industry": "清洁能源", "l1": "south_solutions", "city": "迪拜", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
-    {"name": "晨曦利雅得电网", "industry": "智慧电网", "l1": "south_solutions", "city": "利雅得", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
-    {"name": "星禾大湾区零售", "industry": "连锁零售", "l1": "south_solutions", "city": "深圳", "region_key": "mainland", "region_zh": "中国大陆"},
-    {"name": "华枢数字政务中心", "industry": "智慧政务", "l1": "north_gov", "city": "北京", "region_key": "mainland", "region_zh": "中国大陆"},
-    {"name": "泰晤士金融基础设施", "industry": "金融服务", "l1": "north_gov", "city": "伦敦", "region_key": "europe", "region_zh": "欧洲"},
-    {"name": "莱茵工业精密系统", "industry": "工业制造", "l1": "north_gov", "city": "法兰克福", "region_key": "europe", "region_zh": "欧洲"},
-    {"name": "北海港口物流集团", "industry": "港口物流", "l1": "north_gov", "city": "阿姆斯特丹", "region_key": "europe", "region_zh": "欧洲"},
-    {"name": "金门云端智算科技", "industry": "云计算", "l1": "southwest_ind", "city": "旧金山", "region_key": "north_america", "region_zh": "北美"},
-    {"name": "哈德逊数字金融", "industry": "金融科技", "l1": "southwest_ind", "city": "纽约", "region_key": "north_america", "region_zh": "北美"},
-    {"name": "安第斯智慧医疗网络", "industry": "医疗健康", "l1": "southwest_ind", "city": "圣保罗", "region_key": "latin_america", "region_zh": "拉丁美洲"},
-    {"name": "阿兹特克新能源物流", "industry": "现代物流", "l1": "southwest_ind", "city": "墨西哥城", "region_key": "latin_america", "region_zh": "拉丁美洲"},
-    {"name": "海岳云数科技", "industry": "云计算", "l1": "product_rd", "city": "杭州", "region_key": "mainland", "region_zh": "中国大陆"},
-    {"name": "多伦多量子风控实验室", "industry": "AI风控", "l1": "product_rd", "city": "多伦多", "region_key": "north_america", "region_zh": "北美"},
-    {"name": "嘉禾跨境结算集团", "industry": "跨境金融", "l1": "finance_ops", "city": "中国香港", "region_key": "hk_macau_tw", "region_zh": "港澳台"},
+    {"name": "沧澜智造集团", "industry": "智能制造", "l1": "east_delivery", "l2": "east_finance_team", "city": "上海", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"name": "星岚东京电子", "industry": "集成电路", "l1": "east_delivery", "l2": "east_mfg_team", "city": "东京", "region_key": "japan_korea", "region_zh": "日韩"},
+    {"name": "南十字矿业数据", "industry": "能源资源", "l1": "east_delivery", "l2": "east_mfg_team", "city": "悉尼", "region_key": "oceania", "region_zh": "大洋洲"},
+    {"name": "海湾航运互联", "industry": "航运物流", "l1": "south_solutions", "l2": "south_energy_team", "city": "新加坡", "region_key": "southeast_asia", "region_zh": "东南亚"},
+    {"name": "星禾吉隆坡零售", "industry": "连锁零售", "l1": "south_solutions", "l2": "south_energy_team", "city": "吉隆坡", "region_key": "southeast_asia", "region_zh": "东南亚"},
+    {"name": "沙海清洁能源控股", "industry": "清洁能源", "l1": "south_solutions", "l2": "south_retail_team", "city": "迪拜", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
+    {"name": "晨曦利雅得电网", "industry": "智慧电网", "l1": "south_solutions", "l2": "south_retail_team", "city": "利雅得", "region_key": "middle_east_africa", "region_zh": "中东与非洲"},
+    {"name": "塞纳数字政务中心", "industry": "智慧政务", "l1": "north_gov", "l2": "north_digital_gov", "city": "巴黎", "region_key": "europe", "region_zh": "欧洲"},
+    {"name": "北海港口物流集团", "industry": "港口物流", "l1": "north_gov", "l2": "north_digital_gov", "city": "阿姆斯特丹", "region_key": "europe", "region_zh": "欧洲"},
+    {"name": "泰晤士金融基础设施", "industry": "金融服务", "l1": "north_gov", "l2": "north_soe_team", "city": "伦敦", "region_key": "europe", "region_zh": "欧洲"},
+    {"name": "莱茵工业精密系统", "industry": "工业制造", "l1": "north_gov", "l2": "north_soe_team", "city": "法兰克福", "region_key": "europe", "region_zh": "欧洲"},
+    {"name": "金门云端智算科技", "industry": "云计算", "l1": "southwest_ind", "l2": "sw_smart_mfg", "city": "旧金山", "region_key": "north_america", "region_zh": "北美"},
+    {"name": "哈德逊数字金融", "industry": "金融科技", "l1": "southwest_ind", "l2": "sw_smart_mfg", "city": "纽约", "region_key": "north_america", "region_zh": "北美"},
+    {"name": "安第斯智慧医疗网络", "industry": "医疗健康", "l1": "southwest_ind", "l2": "sw_healthcare", "city": "圣保罗", "region_key": "latin_america", "region_zh": "拉丁美洲"},
+    {"name": "阿兹特克新能源物流", "industry": "现代物流", "l1": "southwest_ind", "l2": "sw_healthcare", "city": "墨西哥城", "region_key": "latin_america", "region_zh": "拉丁美洲"},
+    {"name": "海岳云数科技", "industry": "云计算", "l1": "product_rd", "l2": "rd_platform_core", "city": "杭州", "region_key": "mainland", "region_zh": "中国大陆"},
+    {"name": "多伦多量子风控实验室", "industry": "AI风控", "l1": "product_rd", "l2": "rd_data_intel", "city": "多伦多", "region_key": "north_america", "region_zh": "北美"},
+    {"name": "嘉禾跨境结算集团", "industry": "跨境金融", "l1": "finance_ops", "l2": "fin_compliance", "city": "中国香港", "region_key": "hk_macau_tw", "region_zh": "港澳台"},
 ]
 
 PROJECT_TEMPLATES = [
@@ -551,21 +552,29 @@ def main() -> None:
     rng = random.Random(SEED)
     directory = build_directory()
 
-    # Map strictly single-role managers & PMs per L1 department
+    # Map strictly single-role managers & PMs per L2, L1, and region for geographic coherence
     managers_by_l1: dict[str, list[dict[str, Any]]] = defaultdict(list)
     pms_by_l1: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    managers_by_l2: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    pms_by_l2: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    managers_by_region: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    pms_by_region: dict[str, list[dict[str, Any]]] = defaultdict(list)
     emps_by_l1: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for emp in EMPLOYEES:
-        l1_key = L2_BY_KEY[emp["l2"]]["l1_key"]
+        l2_key = emp["l2"]
+        l1_key = L2_BY_KEY[l2_key]["l1_key"]
         emps_by_l1[l1_key].append(emp)
         if emp["primary_role"] == "account_manager":
             managers_by_l1[l1_key].append(emp)
+            managers_by_l2[l2_key].append(emp)
+            managers_by_region[emp["region_key"]].append(emp)
         elif emp["primary_role"] == "delivery_pm":
             pms_by_l1[l1_key].append(emp)
+            pms_by_l2[l2_key].append(emp)
+            pms_by_region[emp["region_key"]].append(emp)
 
     all_account_managers = [e for e in EMPLOYEES if e["primary_role"] == "account_manager"]
     all_delivery_pms = [e for e in EMPLOYEES if e["primary_role"] == "delivery_pm"]
-
     # -----------------------------------------------------------------------
     # 1. Generate 36 Fictional Global Projects + Budget Reviews + Milestones
     # -----------------------------------------------------------------------
@@ -586,13 +595,22 @@ def main() -> None:
         client = CLIENTS[idx % len(CLIENTS)]
         l1_key = client["l1"]
         l1 = L1_BY_KEY[l1_key]
-        l2_choices = [t for t in L2_TEAMS if t["l1_key"] == l1_key]
-        l2 = l2_choices[idx % len(l2_choices)]
-        l2_key = l2["key"]
+        l2_key = client["l2"]
+        l2 = L2_BY_KEY[l2_key]
 
-        # Always assign strictly single-role AM and strictly single-role PM (never dual-role!)
-        mgr_pool = managers_by_l1[l1_key] or all_account_managers
-        pm_pool = pms_by_l1[l1_key] or all_delivery_pms
+        # Always assign strictly single-role AM and strictly single-role PM matching L2 -> L1 -> client region
+        mgr_pool = (
+            managers_by_l2[l2_key]
+            or managers_by_l1[l1_key]
+            or managers_by_region[client["region_key"]]
+            or all_account_managers
+        )
+        pm_pool = (
+            pms_by_l2[l2_key]
+            or pms_by_l1[l1_key]
+            or pms_by_region[client["region_key"]]
+            or all_delivery_pms
+        )
         mgr = mgr_pool[idx % len(mgr_pool)]
         pm = pm_pool[idx % len(pm_pool)]
         stage = stage_pool[idx]

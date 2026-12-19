@@ -859,27 +859,28 @@
 :root[data-theme="dark"][data-palette="midnight"],
 :root[data-palette="midnight"] {
   color-scheme: dark;
-  --background: oklch(0.17 0.006 270);
-  --foreground: oklch(0.93 0.004 270);
-  --panel: oklch(0.21 0.006 270);
-  --card: oklch(0.21 0.006 270);
-  --popover: oklch(0.24 0.006 270);
-  --primary: oklch(0.93 0.004 270);
+  /* 3-layer dark surface gradient: canvas (0.145) -> card/panel (0.205) -> floating/popover (0.278) */
+  --background: oklch(0.145 0.008 265);
+  --foreground: oklch(0.955 0.004 265);
+  --panel: oklch(0.205 0.009 265);
+  --card: oklch(0.205 0.009 265);
+  --popover: oklch(0.278 0.011 265);
+  --primary: oklch(0.955 0.004 265);
   --primary-foreground: var(--background);
-  --secondary: oklch(0.26 0.006 270);
-  --muted: oklch(0.24 0.006 270);
-  --muted-foreground: oklch(0.69 0.008 270);
-  --accent-soft: oklch(0.32 0.006 270);
-  --accent-soft-foreground: oklch(0.93 0.004 270);
-  --hover: oklch(1 0 0 / 5%);
-  --active: oklch(1 0 0 / 9%);
-  --destructive: oklch(0.78 0.14 27);
+  --secondary: oklch(0.26 0.01 265);
+  --muted: oklch(0.248 0.01 265);
+  --muted-foreground: oklch(0.815 0.009 265);
+  --accent-soft: oklch(0.32 0.012 265);
+  --accent-soft-foreground: oklch(0.955 0.004 265);
+  --hover: oklch(1 0 0 / 7%);
+  --active: oklch(1 0 0 / 12%);
+  --destructive: oklch(0.74 0.195 14);
   --destructive-foreground: var(--background);
-  --border: oklch(1 0 0 / 7%);
+  --border: oklch(1 0 0 / 16%);
   --theme-swatch: oklch(0.66 0 0);
-  --panel-shadow: 0 4px 20px -6px oklch(0.1 0.01 270 / 50%);
+  --panel-shadow: 0 4px 20px -6px oklch(0.06 0.01 265 / 58%);
   --float-shadow:
-  0 4px 12px -2px oklch(0.1 0.01 270 / 36%), 0 16px 40px -8px oklch(0.1 0.01 270 / 60%);
+  0 6px 16px -2px oklch(0.05 0.01 265 / 44%), 0 18px 44px -8px oklch(0.04 0.01 265 / 72%);
 }
 
 :root[data-theme="dark"][data-palette="vscode"],
@@ -2305,9 +2306,29 @@
 }
 
 :root[data-theme="dark"][data-palette] {
-  --tone-amber: oklch(0.83 0.12 78);
+  /* Calibrated dark text hierarchy (secondary >= 6:1, muted >= 4.5:1) preserving each dark palette's hue */
+  --text-secondary: color-mix(in oklab, var(--foreground) 82%, var(--background));
+  --text-muted: color-mix(in oklab, var(--foreground) 70%, var(--background));
+
+  /* Strengthened structural borders & dividers across all dark palettes */
+  --border: color-mix(in oklab, var(--foreground) 17%, var(--panel));
+  --border-subtle: color-mix(in oklab, var(--foreground) 11%, var(--panel));
+  --border-strong: color-mix(in oklab, var(--foreground) 29%, var(--panel));
+  --surface-border: var(--border);
+
+  /* Rich high-contrast semantic tones tuned specifically for dark card surfaces */
+  --tone-teal: oklch(0.8 0.145 180);
+  --tone-sky: oklch(0.78 0.145 234);
+  --tone-orchid: oklch(0.77 0.175 324);
+  --tone-violet: oklch(0.76 0.165 288);
+  --tone-rose: oklch(0.74 0.195 14);
+  --tone-amber: oklch(0.84 0.165 78);
+  --tone-green: oklch(0.79 0.175 154);
+  --success: var(--tone-green);
   --warning: var(--tone-amber);
-  --scrim: oklch(5% 0 0 / 62%);
+  --danger: var(--tone-rose);
+  --info: var(--tone-sky);
+  --scrim: oklch(5% 0 0 / 68%);
 }
 
 @supports (color: oklch(from red clamp(.4, l * sign(max(c - .02, 0)) + .5, .8) c h)) {
@@ -2319,10 +2340,10 @@
   }
 
   :root[data-palette][data-theme="dark"] {
-    --series-1: oklch(from var(--primary) calc(l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0)))) calc(c * sign(max(c - .02, 0)) + .15 * (1 - sign(max(c - .02, 0)))) calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0)))));
-    --series-2: oklch(from var(--primary) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) - 0.19, .665) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 66));
-    --series-3: oklch(from var(--primary) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) + 0.02, .665) .21 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 175));
-    --series-4: oklch(from var(--primary) clamp(.485, l * sign(max(c - .02, 0)) + .73 * (1 - sign(max(c - .02, 0))) - 0.1, .665) .18 calc(h * sign(max(c - .02, 0)) + 250 * (1 - sign(max(c - .02, 0))) + 270));
+    --series-1: oklch(from var(--primary) clamp(.72, l * sign(max(c - .02, 0)) + .77 * (1 - sign(max(c - .02, 0))), .82) calc(c * sign(max(c - .02, 0)) + .165 * (1 - sign(max(c - .02, 0)))) calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0)))));
+    --series-2: oklch(from var(--primary) clamp(.68, l * sign(max(c - .02, 0)) + .76 * (1 - sign(max(c - .02, 0))) - 0.06, .79) .195 calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0))) + 66));
+    --series-3: oklch(from var(--primary) clamp(.74, l * sign(max(c - .02, 0)) + .81 * (1 - sign(max(c - .02, 0))) + 0.04, .85) .185 calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0))) + 175));
+    --series-4: oklch(from var(--primary) clamp(.70, l * sign(max(c - .02, 0)) + .78 * (1 - sign(max(c - .02, 0))), .82) .175 calc(h * sign(max(c - .02, 0)) + 236 * (1 - sign(max(c - .02, 0))) + 278));
   }
 }
 

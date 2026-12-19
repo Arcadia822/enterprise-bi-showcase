@@ -193,10 +193,10 @@ export const SHOWCASE_MCP_TOOLS: readonly ShowcaseMcpToolSpec[] = [
   },
   {
     name: 'bi_query_global_offices',
-    labelZh: '检索全球办公枢纽分布',
-    labelEn: 'Query Global Office Hubs',
+    labelZh: '检索全球项目区域收支',
+    labelEn: 'Query Global Project Regions',
     description:
-      'Aggregate global office hub collections, spend, active projects, and headcount across APAC, North America, Europe, Middle East, and LATAM.',
+      'Aggregate global project region, country, and city revenue, spend, active projects, and transaction counts across APAC, North America, Europe, Middle East, and LATAM.',
     parameters: {
       type: 'object',
       properties: {
@@ -935,8 +935,8 @@ export function executeShowcaseMcpTool(
           data: {
             error:
               locale === 'zh'
-                ? `当前身份无权访问「${targetPage}」全球办公枢纽数据`
-                : `Current persona is not authorized to access global office data for "${targetPage}"`,
+                ? `当前身份无权访问「${targetPage}」全球项目区域数据`
+                : `Current persona is not authorized to access global project region data for "${targetPage}"`,
           },
         };
       }
@@ -953,7 +953,7 @@ export function executeShowcaseMcpTool(
           data: {
             error:
               locale === 'zh'
-                ? '当前身份无权访问回款或合同数据源，无法读取全球办公枢纽经营指标'
+                ? '当前身份无权访问回款或合同数据源，无法读取全球项目区域收支指标'
                 : 'Current persona is denied both collections and contracts data sources',
           },
         };

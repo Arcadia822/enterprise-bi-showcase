@@ -241,12 +241,11 @@ export function buildOfficeMapHubs(
   for (const [cityKey, acc] of accByCity.entries()) {
     const spec = CITY_SPEC_BY_KEY.get(cityKey);
     if (!spec) continue;
-    // Skip empty hubs with zero projects, zero transactions, and zero headcount
+    // Project-region revenue & spend logic: skip cities with no projects and no revenue/spend
     if (
       acc.collectionCny === 0 &&
       acc.spendCny === 0 &&
-      acc.projectIds.size === 0 &&
-      acc.headcount === 0
+      acc.projectIds.size === 0
     ) {
       continue;
     }

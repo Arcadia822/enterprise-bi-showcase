@@ -65,7 +65,7 @@ import {
 } from './date-shift.ts';
 import { loadShowcaseBootstrap } from './bootstrap-loader.ts';
 
-export const SANDBOX_STORAGE_KEY = 'novapulse_showcase_v3_state_v1';
+export const SANDBOX_STORAGE_KEY = 'novapulse_showcase_v3_state_v2';
 export const SHOWCASE_PERSONA_EVENT = 'novapulse:persona-changed';
 
 export interface ShowcasePersonaMeta {
@@ -91,10 +91,10 @@ export const SHOWCASE_PERSONAS: readonly ShowcasePersonaMeta[] = [
     nameEn: 'Zhiyuan Lin',
     badgeZh: '超级管理员',
     badgeEn: 'SuperAdmin',
-    descZh: '全部 6 个业务部门、全量经营看板与 V3 权限工作台',
-    descEn: 'Full access to all 6 departments, dashboards & V3 Permissions',
-    deptLabelZh: '产品研发部 · 全集团视野',
-    deptLabelEn: 'Product & R&D · Full Group',
+    descZh: '全部 6 个全球业务部门、全量经营看板与 V3 权限工作台',
+    descEn: 'Full access to all 6 global departments, dashboards & V3 Permissions',
+    deptLabelZh: '全球产品研发部 · 全集团视野',
+    deptLabelEn: 'Global Product & R&D · Full Group',
     roleId: PLATFORM_ADMIN_ROLE_ID,
     isAdmin: true,
   },
@@ -103,12 +103,12 @@ export const SHOWCASE_PERSONAS: readonly ShowcasePersonaMeta[] = [
     userId: 'np_u02',
     nameZh: '苏明月',
     nameEn: 'Mingyue Su',
-    badgeZh: '华东大区总监',
-    badgeEn: 'Regional Director',
-    descZh: '组织隔离至华东交付部及下属 2 个子团队，全部经营视图可见',
-    descEn: 'Org-scoped to East China Delivery & sub-teams across dashboards',
-    deptLabelZh: '华东交付部',
-    deptLabelEn: 'East China Delivery',
+    badgeZh: '亚太大区总监',
+    badgeEn: 'APAC Director',
+    descZh: '组织隔离至亚太大区交付部及下属 2 个子团队，全部经营视图可见',
+    descEn: 'Org-scoped to APAC Delivery & sub-teams across dashboards',
+    deptLabelZh: '亚太大区交付部',
+    deptLabelEn: 'APAC Delivery',
     roleId: 'role_east_director',
     isAdmin: false,
   },
@@ -118,11 +118,11 @@ export const SHOWCASE_PERSONAS: readonly ShowcasePersonaMeta[] = [
     nameZh: '陈景行',
     nameEn: 'Jingxing Chen',
     badgeZh: '项目交付经理',
-    badgeEn: 'Project Manager',
-    descZh: '聚焦华南方案部项目/客户/漏斗/动态，用工成本页面与明细隐藏',
-    descEn: 'Scoped to South China delivery, projects & funnel; labor cost hidden',
-    deptLabelZh: '华南方案部',
-    deptLabelEn: 'South China Solutions',
+    badgeEn: 'Delivery Manager',
+    descZh: '聚焦东南亚与中东方案部项目/客户/漏斗/动态，用工成本页面与明细隐藏',
+    descEn: 'Scoped to SEA & MEA Solutions delivery, projects & funnel; labor cost hidden',
+    deptLabelZh: '东南亚与中东方案部',
+    deptLabelEn: 'SEA & MEA Solutions',
     roleId: 'role_project_manager',
     isAdmin: false,
   },
@@ -135,8 +135,8 @@ export const SHOWCASE_PERSONAS: readonly ShowcasePersonaMeta[] = [
     badgeEn: 'Finance Analyst',
     descZh: '全集团回款、应收、支出、预算与透视分析权限，无权限管理后台',
     descEn: 'Group-wide collections, AR, expenses, budget & pivot; non-admin',
-    deptLabelZh: '经营财务部',
-    deptLabelEn: 'Finance & Operations',
+    deptLabelZh: '全球经营财务部',
+    deptLabelEn: 'Global Finance & Ops',
     roleId: 'role_finance_analyst',
     isAdmin: false,
   },
@@ -147,10 +147,10 @@ export const SHOWCASE_PERSONAS: readonly ShowcasePersonaMeta[] = [
     nameEn: 'Xiaohe Gu',
     badgeZh: '受限访客',
     badgeEn: 'Restricted Viewer',
-    descZh: '仅限今日概览与最新动态（只读），仅可见西南行业部回款与合同',
-    descEn: 'Minimal read-only Today Overview & Activities scoped to Southwest',
-    deptLabelZh: '西南行业部',
-    deptLabelEn: 'Southwest Industry',
+    descZh: '仅限今日概览与最新动态（只读），仅可见美洲行业部回款与合同',
+    descEn: 'Minimal read-only Today Overview & Activities scoped to Americas Industry',
+    deptLabelZh: '美洲行业部',
+    deptLabelEn: 'Americas Industry',
     roleId: 'role_restricted_viewer',
     isAdmin: false,
   },
@@ -231,8 +231,8 @@ function makeDefaultRoles(): readonly PermissionRoleDefinition[] {
     BUILTIN_DEFAULT_ROLE,
     {
       id: 'role_east_director',
-      name: '华东大区总监',
-      description: '华东交付部及下属子团队全量经营驾驶舱与业务台账权限',
+      name: '亚太大区总监',
+      description: '亚太大区交付部及下属子团队全量经营驾驶舱与业务台账权限',
       isBuiltin: false,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
@@ -256,7 +256,7 @@ function makeDefaultRoles(): readonly PermissionRoleDefinition[] {
     {
       id: 'role_restricted_viewer',
       name: '受限访客',
-      description: '最小只读范围：仅可见今日概览与动态，数据范围限定为西南行业部',
+      description: '最小只读范围：仅可见今日概览与动态，数据范围限定为美洲行业部',
       isBuiltin: false,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
@@ -345,8 +345,8 @@ function makeDefaultRules(): readonly PermissionRuleV2[] {
   return [
     {
       id: 'rule_east_director_scope',
-      name: '华东大区总监 · 华东交付部全视图',
-      description: '仅限华东交付部及下属 2 个子团队的经营分析与业务明细',
+      name: '亚太大区总监 · 亚太大区交付部全视图',
+      description: '仅限亚太大区交付部及下属 2 个子团队的经营分析与业务明细',
       enabled: true,
       scope: {
         combinator: 'and',
@@ -382,7 +382,7 @@ function makeDefaultRules(): readonly PermissionRuleV2[] {
     },
     {
       id: 'rule_project_manager_scope',
-      name: '项目交付经理 · 华南方案部交付范围（隐匿用工成本）',
+      name: '项目交付经理 · 东南亚与中东方案部交付范围（隐匿用工成本）',
       description: '开放项目、客户、漏斗、经理人效与今日概览，隐藏用工成本与期间费用明细',
       enabled: true,
       scope: {
@@ -440,8 +440,8 @@ function makeDefaultRules(): readonly PermissionRuleV2[] {
     },
     {
       id: 'rule_restricted_viewer_scope',
-      name: '受限访客 · 西南行业部最小只读',
-      description: '仅限今日概览与动态页，且行级数据限定为西南行业部的合同与回款',
+      name: '受限访客 · 美洲行业部最小只读',
+      description: '仅限今日概览与动态页，且行级数据限定为美洲行业部的合同与回款',
       enabled: true,
       scope: {
         combinator: 'and',

@@ -255,7 +255,7 @@ describe('CBI-139: Single Primary Role, Department Peers & Avatar Paths', () => 
       expect(row.roles.length).toBe(1);
     }
 
-    // Staff employees (np_u04 周安宁, np_u05 顾晓禾, np_u22 方知微) must resolve to 'staff', NOT 'rd_staff'
+    // Staff employees (np_u04 周安宁, np_u05 顾晓禾, np_u22 David Morales) must resolve to 'staff', NOT 'rd_staff'
     const staffIds = ['np_u04', 'np_u05', 'np_u22'];
     for (const uid of staffIds) {
       const tableRow = rows.find((r) => r.userId === uid);
@@ -272,13 +272,13 @@ describe('CBI-139: Single Primary Role, Department Peers & Avatar Paths', () => 
     const rdDetail = getPersonDetail('林致远', dataset);
     expect(rdDetail).not.toBeNull();
     expect(rdDetail!.roles).toEqual(['rd_staff']);
-    const rdPeers = rdDetail!.peerPeople.filter((p) => p.displayName === '叶云深' || p.displayName === '程景澄');
+    const rdPeers = rdDetail!.peerPeople.filter((p) => p.displayName === '叶云深' || p.displayName === 'Elena Rossi');
     expect(rdPeers.length).toBeGreaterThanOrEqual(2);
     for (const peer of rdPeers) {
       expect(peer.roles).toEqual(['rd_staff']);
     }
 
-    // Org-scoped East China Director (np_u02 苏明月) must NOT see product_rd employees as same-department peers
+    // Org-scoped APAC Director (np_u02 苏明月) must NOT see product_rd employees as same-department peers
     engine.switchPersona('np_u02');
     const eastEff = engine.resolveEffectiveForIdentity(engine.getActiveIdentity());
     const { dataset: eastDataset } = buildAuthorizedBootstrapDataset({
@@ -289,7 +289,7 @@ describe('CBI-139: Single Primary Role, Department Peers & Avatar Paths', () => 
     const eastDetail = getPersonDetail('苏明月', eastDataset);
     expect(eastDetail).not.toBeNull();
     const leakedRdPeers = eastDetail!.peerPeople.filter(
-      (p) => p.displayName === '林致远' || p.displayName === '叶云深' || p.displayName === '程景澄',
+      (p) => p.displayName === '林致远' || p.displayName === '叶云深' || p.displayName === 'Elena Rossi',
     );
     expect(leakedRdPeers.length).toBe(0);
   });
@@ -462,7 +462,7 @@ describe('CBI-139: In-Browser MCP Tool Runner V3 Permission Enforcement', () => 
     expect(adminInTransit.result.ok).toBe(true);
     expect(adminInTransit.result.rowCount).toBeGreaterThan(10);
 
-    // 2. East China Director (np_u02): org-scoped to east_delivery only
+    // 2. APAC Regional Director (np_u02): org-scoped to east_delivery only
     const eastCheck = runToolForPersona(engine, 'np_u02', 'bi_query_projects', { limit: 50 });
     expect(eastCheck.result.ok).toBe(true);
     expect(eastCheck.result.rowCount).toBeGreaterThan(0);
