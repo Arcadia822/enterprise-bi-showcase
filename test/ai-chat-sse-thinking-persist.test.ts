@@ -1,0 +1,753 @@
+import { describe, expect, test } from 'bun:test';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import {
+  createAiChatHandler,
+  createNormalizedSseStream,
+  createSlidingWindowRateLimiter,
+  normalizeUpstreamSseData,
+} from '../api/ai/chat.ts';
+import {
+  AI_CHAT_STORAGE_PREFIX,
+  executeAgenticChatTurn,
+  formatLengthTruncationNotice,
+  getAiChatStorageKey,
+  parseOpenAiSseStream,
+} from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
+import {
+  buildAuthorizedBootstrapDataset,
+  unpackShowcaseBootstrap,
+  type ShowcaseBootstrapBundle,
+} from '../domains/novapulse/web/showcase/bootstrap-loader.ts';
+import {
+  ShowcaseSandboxEngine,
+  type ShowcaseDirectoryFile,
+  type ShowcaseManifestFile,
+} from '../domains/novapulse/web/showcase/sandbox-store.ts';
+import type { DirectoryUserItem } from '../domains/novapulse/web/data/types.ts';
+import {
+  nextCut,
+  parseMarkdown,
+} from '../packages/ui-kit/src/arc/blocks/ai-chat/chat-markdown.tsx';
+import {
+  ReplyHead,
+  formatThinkingLabel,
+  formatThoughtForLabel,
+} from '../packages/ui-kit/src/arc/blocks/ai-chat/chat-parts.tsx';
+import {
+  MAX_PERSISTED_CHATS,
+  MAX_PERSISTED_STORAGE_BYTES,
+  buildPersistedChatState,
+  loadPersistedChatState,
+  parsePersistedChatState,
+  savePersistedChatState,
+  threadFrom,
+  walk,
+  type Chat,
+} from '../packages/ui-kit/src/arc/blocks/ai-chat/chat-state.ts';
+import type { ChatModel } from '../packages/ui-kit/src/arc/blocks/ai-chat/chat-data.ts';
+
+const REPO_ROOT = path.resolve(import.meta.dir, '..');
+const SHOWCASE_DATA_DIR = path.join(REPO_ROOT, 'apps', 'web', 'public', 'showcase-data');
+
+const uiKitRequire = createRequire(path.join(REPO_ROOT, 'packages/ui-kit/package.json'));
+const React = uiKitRequire('react') as {
+  createElement: (
+    type: unknown,
+    props?: Record<string, unknown> | null,
+    ...children: unknown[]
+  ) => unknown;
+};
+const ReactDOMServer = uiKitRequire('react-dom/server') as {
+  renderToStaticMarkup: (element: unknown) => string;
+};
+
+function makeChunkedStream(chunks: readonly string[]): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) {
+        controller.enqueue(encoder.encode(chunk));
+      }
+      controller.close();
+    },
+  });
+}
+
+async function readStreamText(stream: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let out = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    out += decoder.decode(value, { stream: true });
+  }
+  out += decoder.decode();
+  return out;
+}
+
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(key: string) {
+      return map.has(key) ? (map.get(key) ?? null) : null;
+    },
+    key(index: number) {
+      return Array.from(map.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      map.delete(key);
+    },
+    setItem(key: string, value: string) {
+      map.set(key, String(value));
+    },
+  };
+}
+
+function loadAgenticFixtures() {
+  const directory = JSON.parse(
+    fs.readFileSync(path.join(SHOWCASE_DATA_DIR, 'directory.json'), 'utf8'),
+  ) as ShowcaseDirectoryFile;
+  const directoryUsers: DirectoryUserItem[] = directory.users.map((u) => ({
+    ...u,
+    name: u.name ?? u.displayName,
+    departmentPath: u.departmentPath ?? [],
+  }));
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(SHOWCASE_DATA_DIR, 'manifest.json'), 'utf8'),
+  ) as ShowcaseManifestFile;
+  const rawBootstrap = JSON.parse(
+    fs.readFileSync(path.join(SHOWCASE_DATA_DIR, 'bootstrap.json'), 'utf8'),
+  ) as ShowcaseBootstrapBundle;
+  const bootstrap = unpackShowcaseBootstrap(rawBootstrap);
+  const engine = new ShowcaseSandboxEngine(async () => new Response('', { status: 404 }));
+  engine.seedStaticData(directory, manifest);
+  engine.switchPersona('np_u01');
+  const eff = engine.resolveEffectiveForIdentity(engine.getActiveIdentity());
+  const { dataset } = buildAuthorizedBootstrapDataset({
+    bootstrap,
+    effectivePermissions: eff,
+    taxonomy: engine.buildTaxonomyManifest(),
+  });
+  return { directoryUsers, eff, dataset };
+}
+
+describe('SHOWCASE-AI-SSE: Real OpenAI-Compatible SSE Proxy & Parser', () => {
+  test('api/ai/chat streams real SSE deltas (reasoning_content, tool_calls, content, finish_reason) with 8192 max_tokens and keeps JSON backwards-compatible', async () => {
+    const serverSecret = 'sk-sse-secret-never-leak-999';
+    let capturedBody: Record<string, unknown> = {};
+
+    const sseUpstreamChunks = [
+      'data: {"model":"maas-think-v1","choices":[{"index":0,"delta":{"reasoning_content":"先核对"},"finish_reason":null}]}\n\n',
+      'data: {"model":"maas-think-v1","choices":[{"index":0,"delta":{"reasoning_content":"全公司营收数据。"},"finish_reason":null}]}\r\n\r\n',
+      // Intentionally split a JSON SSE line across two chunks
+      'data: {"model":"maas-think-v1","choices":[{"index":0,"delta":{"content":"| 部门 | 营收 |\\n| --- | ---: |\\n"},"fini',
+      'sh_reason":null}]}\n\n',
+      'data: {"model":"maas-think-v1","choices":[{"index":0,"delta":{"content":"| 亚太区 | ¥18.6M |"},"finish_reason":"stop"}]}\n\n',
+      'data: [DONE]\n\n',
+    ];
+
+    const handler = createAiChatHandler({
+      env: {
+        MAAS_API_KEY: serverSecret,
+        MAAS_BASE_URL: 'https://maas.example.com/v1',
+        MAAS_MODEL: 'maas-think-v1',
+      },
+      rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
+      fetchImpl: async (_url, init) => {
+        capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        if (capturedBody.stream === true) {
+          return new Response(makeChunkedStream(sseUpstreamChunks), {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            model: 'maas-think-v1',
+            choices: [
+              {
+                finish_reason: 'stop',
+                message: { role: 'assistant', content: 'JSON mode ok' },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      },
+    });
+
+    // 1. Streaming SSE mode
+    const sseRes = await handler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.50' },
+      body: {
+        stream: true,
+        messages: [{ role: 'user', content: '按部门列出营收表' }],
+      },
+    });
+    expect(sseRes.status).toBe(200);
+    expect(sseRes.headers['Content-Type']).toContain('text/event-stream');
+    expect(sseRes.headers['X-Accel-Buffering']).toBe('no');
+    expect(sseRes.sseStream).toBeDefined();
+    expect(capturedBody.stream).toBe(true);
+    expect(Number(capturedBody.max_tokens)).toBeGreaterThanOrEqual(8192);
+
+    const parsedEvents: Array<{
+      reasoning?: string;
+      content?: string;
+      finishReason?: string;
+    }> = [];
+    for await (const ev of parseOpenAiSseStream(sseRes.sseStream!)) {
+      parsedEvents.push({
+        reasoning: ev.reasoningDelta,
+        content: ev.contentDelta,
+        finishReason: ev.finishReason,
+      });
+    }
+    expect(parsedEvents.map((e) => e.reasoning ?? '').join('')).toBe('先核对全公司营收数据。');
+    expect(parsedEvents.map((e) => e.content ?? '').join('')).toBe(
+      '| 部门 | 营收 |\n| --- | ---: |\n| 亚太区 | ¥18.6M |',
+    );
+    expect(parsedEvents.some((e) => e.finishReason === 'stop')).toBe(true);
+
+    // 2. Non-streaming JSON mode remains backwards-compatible
+    const jsonRes = await handler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.50' },
+      body: {
+        messages: [{ role: 'user', content: 'ping' }],
+      },
+    });
+    expect(jsonRes.status).toBe(200);
+    expect(jsonRes.sseStream).toBeUndefined();
+    expect(jsonRes.headers['Content-Type']).toContain('application/json');
+    expect(capturedBody.stream).toBe(false);
+    expect((jsonRes.body.message as { content: string }).content).toBe('JSON mode ok');
+  });
+
+  test('normalizes upstream JSON fallback in stream mode, tool_calls deltas, and redacted mid-stream errors', async () => {
+    // 1. Upstream responds with JSON despite stream: true -> handler wraps as buffered SSE
+    const jsonFallbackHandler = createAiChatHandler({
+      env: {
+        MAAS_API_KEY: 'sk-fallback-secret-123',
+        MAAS_BASE_URL: 'https://maas.example.com/v1',
+        MAAS_MODEL: 'maas-fallback',
+      },
+      rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            model: 'maas-fallback',
+            choices: [
+              {
+                finish_reason: 'length',
+                message: {
+                  role: 'assistant',
+                  reasoning_content: 'Thought summary',
+                  content: 'Partial table content',
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    });
+
+    const fallbackRes = await jsonFallbackHandler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.51' },
+      body: { stream: true, messages: [{ role: 'user', content: 'hi' }] },
+    });
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.sseStream).toBeDefined();
+    const fallbackOut = await readStreamText(fallbackRes.sseStream!);
+    expect(fallbackOut).toContain('Thought summary');
+    expect(fallbackOut).toContain('Partial table content');
+    expect(fallbackOut).toContain('"finish_reason":"length"');
+    expect(fallbackOut).toContain('data: [DONE]');
+
+    // 2. Mid-stream upstream error never leaks raw provider secret or hostname
+    const errStream = createNormalizedSseStream(
+      makeChunkedStream([
+        'data: {"error":{"message":"Auth failed sk-fallback-secret-123 at internal.corp.local"}}\n\n',
+      ]),
+      { fallbackModel: 'maas-fallback' },
+    );
+    const errText = await readStreamText(errStream);
+    expect(errText).toContain('"code":"UPSTREAM_ERROR"');
+    expect(errText).not.toContain('sk-fallback-secret-123');
+    expect(errText).not.toContain('internal.corp.local');
+
+    // 3. Tool call delta normalization
+    const tcEvent = normalizeUpstreamSseData(
+      {
+        model: 'maas-v1',
+        choices: [
+          {
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: 'call_abc',
+                  type: 'function',
+                  function: { name: 'bi_query_projects', arguments: '{"limit":' },
+                },
+              ],
+            },
+            finish_reason: null,
+          },
+        ],
+      },
+      'maas-v1',
+    );
+    expect(tcEvent.kind).toBe('chunk');
+    if (tcEvent.kind === 'chunk') {
+      expect(tcEvent.delta.tool_calls?.[0]?.id).toBe('call_abc');
+      expect(tcEvent.delta.tool_calls?.[0]?.function?.name).toBe('bi_query_projects');
+      expect(tcEvent.delta.tool_calls?.[0]?.function?.arguments).toBe('{"limit":');
+    }
+  });
+
+  test('executeAgenticChatTurn streams live reasoning deltas across multi-round SSE tool_calls and renders full wide table without cutoff', async () => {
+    const { directoryUsers, eff, dataset } = loadAgenticFixtures();
+    const getSnapshot = () => ({
+      route: 'projects',
+      role: 'ops_admin' as const,
+      departmentScope: 'all',
+      dataset,
+      directoryUsers,
+      effectivePermissions: eff,
+      allowPeriodExpenseDetail: true,
+      locale: 'zh' as const,
+      maskText: (s: string) => s,
+      getDepartmentLabel: (k: string) => k,
+    });
+
+    const tableRows = Array.from(
+      { length: 16 },
+      (_, idx) =>
+        `| P-${String(idx + 1).padStart(2, '0')} | 全球核心交付项目 ${idx + 1} | 亚太交付部 | ¥${(idx + 3) * 1.2}M | ¥${(idx + 2) * 0.9}M | +${10 + idx}% | 进行中 |`,
+    );
+    const fullTableMd = [
+      '以下是全量重点项目明细：',
+      '',
+      '| 编号 | 项目名称 | 部门 | 合同额 | 已回款 | 毛利率 | 状态 |',
+      '| :--- | :--- | :--- | ---: | ---: | ---: | :---: |',
+      ...tableRows,
+      '',
+      '以上 16 条数据已完整输出。',
+    ].join('\n');
+
+    let round = 0;
+    const sseFetch: typeof fetch = async (_url, init) => {
+      round += 1;
+      const reqBody = JSON.parse(String(init?.body ?? '{}')) as { stream?: boolean };
+      expect(reqBody.stream).toBe(true);
+
+      if (round === 1) {
+        return new Response(
+          makeChunkedStream([
+            'data: {"choices":[{"index":0,"delta":{"reasoning_content":"第一轮："},"finish_reason":null}]}\n\n',
+            'data: {"choices":[{"index":0,"delta":{"reasoning_content":"调用项目工具查询。"},"finish_reason":null}]}\n\n',
+            'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_p1","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"lim"}}]},"finish_reason":null}]}\n\n',
+            'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"it\\":16}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } },
+        );
+      }
+
+      // Split the full wide Markdown table into small SSE chunks (splitting mid-row and mid-cell)
+      const contentChunks: string[] = [];
+      for (let i = 0; i < fullTableMd.length; i += 23) {
+        const piece = fullTableMd.slice(i, i + 23);
+        contentChunks.push(
+          `data: ${JSON.stringify({
+            choices: [{ index: 0, delta: { content: piece }, finish_reason: null }],
+          })}\n\n`,
+        );
+      }
+      return new Response(
+        makeChunkedStream([
+          'data: {"choices":[{"index":0,"delta":{"reasoning_content":"第二轮：汇总并整理表格。"},"finish_reason":null}]}\n\n',
+          ...contentChunks,
+          'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
+          'data: [DONE]\n\n',
+        ]),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } },
+      );
+    };
+
+    const eventTypes: string[] = [];
+    const reasoningDeltas: string[] = [];
+    let finalText = '';
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '用表格列出重点项目' }],
+      getSnapshot,
+      signal: new AbortController().signal,
+      sessionId: 'sse-test-1',
+      fetchImpl: sseFetch,
+      streamChunkDelayMs: 0,
+    })) {
+      eventTypes.push(ev.type);
+      if (ev.type === 'reasoning') reasoningDeltas.push(ev.delta);
+      if (ev.type === 'text') finalText += ev.delta;
+    }
+
+    expect(round).toBe(2);
+    // Live streaming: reasoning emitted in incremental deltas BEFORE tool and BEFORE text,
+    // and reasoning-end is emitted ONCE right before the final text (not prematurely between tool rounds).
+    expect(reasoningDeltas.length).toBeGreaterThanOrEqual(3);
+    expect(reasoningDeltas.join('')).toBe('第一轮：调用项目工具查询。\n\n第二轮：汇总并整理表格。');
+    expect(eventTypes.filter((t) => t === 'reasoning-end').length).toBe(1);
+    const reasoningEndIdx = eventTypes.indexOf('reasoning-end');
+    const firstTextIdx = eventTypes.indexOf('text');
+    const lastToolIdx = eventTypes.lastIndexOf('tool');
+    expect(reasoningEndIdx).toBeGreaterThan(lastToolIdx);
+    expect(reasoningEndIdx).toBeLessThan(firstTextIdx);
+    expect(finalText).toBe(fullTableMd);
+
+    // Verify full wide table parses completely with all 16 rows intact
+    const parsedBlocks = parseMarkdown(finalText);
+    const tableBlock = parsedBlocks.find((b) => b.kind === 'table');
+    expect(tableBlock?.kind).toBe('table');
+    if (tableBlock?.kind === 'table') {
+      expect(tableBlock.headers.length).toBe(7);
+      expect(tableBlock.rows.length).toBe(16);
+    }
+  });
+
+  test('handles finish_reason === "length" gracefully without silent truncation', async () => {
+    const { directoryUsers, eff, dataset } = loadAgenticFixtures();
+    const noticeClosed = formatLengthTruncationNotice('```sql\nSELECT * FROM orders', 'zh');
+    expect(noticeClosed).toContain('\n```');
+    expect(noticeClosed).toContain('最大输出长度');
+
+    const lengthFetch: typeof fetch = async () =>
+      new Response(
+        makeChunkedStream([
+          'data: {"choices":[{"index":0,"delta":{"content":"| A | B |\\n| --- | --- |\\n| 1 | 2 |"},"finish_reason":"length"}]}\n\n',
+          'data: [DONE]\n\n',
+        ]),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      );
+
+    let out = '';
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '导出超长明细' }],
+      getSnapshot: () => ({
+        route: 'overview',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => s,
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'sse-length-1',
+      fetchImpl: lengthFetch,
+      streamChunkDelayMs: 0,
+    })) {
+      if (ev.type === 'text') out += ev.delta;
+    }
+    expect(out).toContain('| 1 | 2 |');
+    expect(out).toContain('最大输出长度');
+  });
+});
+
+describe('SHOWCASE-AI-SSE: nextCut Table Completion & Live Thinking Seconds', () => {
+  test('nextCut NEVER stalls on wide multi-row Markdown tables or trailing partial rows when final=true', () => {
+    const wideTable = [
+      '核心指标汇总：',
+      '',
+      '| 区域 | 一级部门 | 项目数 | 签约额 | 回款额 | 回款率 | 支出额 | 净现金流 |',
+      '| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |',
+      ...Array.from(
+        { length: 24 },
+        (_, i) =>
+          `| 区域-${i + 1} | 全球交付部门${i + 1} | ${i + 5} | ¥${(i + 1) * 2.5}M | ¥${(i + 1) * 1.8}M | 72.0% | ¥${(i + 1) * 0.9}M | ¥${(i + 1) * 0.9}M |`,
+      ),
+      '| 合计 | 全集团 | 36 | ¥128.4M | ¥94.2M | 73.4% | ¥48.1M | ¥46.1M |',
+    ].join('\n');
+
+    // Every single offset `from` with final=true MUST strictly advance (even with words=0)
+    for (let from = 0; from < wideTable.length; from += 17) {
+      expect(nextCut(wideTable, from, 3, true)).toBeGreaterThan(from);
+      expect(nextCut(wideTable, from, 0, true)).toBeGreaterThan(from);
+    }
+
+    // Incomplete trailing row / partial delimiter with final=true MUST complete to full length
+    const partialRow = '| A | B |\n| --- | --- |\n| partial cell without newline';
+    let shown = 0;
+    let ticks = 0;
+    while (shown < partialRow.length && ticks < 50) {
+      const cut = nextCut(partialRow, shown, 3, true);
+      expect(cut).toBeGreaterThan(shown);
+      shown = cut;
+      ticks += 1;
+    }
+    expect(shown).toBe(partialRow.length);
+
+    const partialDelimiter = '| Header A | Header B |\n| ---';
+    let delimShown = 0;
+    let delimTicks = 0;
+    while (delimShown < partialDelimiter.length && delimTicks < 50) {
+      const cut = nextCut(partialDelimiter, delimShown, 3, true);
+      expect(cut).toBeGreaterThan(delimShown);
+      delimShown = cut;
+      delimTicks += 1;
+    }
+    expect(delimShown).toBe(partialDelimiter.length);
+  });
+
+  test('ReplyHead formats live ticking thinking seconds and settled thoughtFor cleanly in ZH & EN', () => {
+    expect(formatThinkingLabel('zh', 0)).toBe('正在思考');
+    expect(formatThinkingLabel('zh', 3)).toBe('正在思考 · 3 秒');
+    expect(formatThinkingLabel('en', 0)).toBe('Thinking');
+    expect(formatThinkingLabel('en', 4)).toBe('Thinking · 4s');
+    expect(formatThoughtForLabel('zh', 5)).toBe('已思考 5 秒');
+    expect(formatThoughtForLabel('en', 5)).toBe('Thought for 5s');
+
+    const model: ChatModel = { id: 'novapulse-maas-agent', name: 'NovaPulse 经营助手' };
+    const startedThreeSecondsAgo = Date.now() - 3300;
+
+    const liveZhHtml = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(ReplyHead, {
+        model,
+        reasoning: '正在检索项目明细…',
+        thinking: true,
+        thinkingStartedAt: startedThreeSecondsAgo,
+        reduced: true,
+        locale: 'zh',
+      }),
+    );
+    expect(liveZhHtml.replace(/<[^>]+>/g, '')).toContain('正在思考 · 3 秒');
+    expect(liveZhHtml).toContain('data-testid="reply-thought-head"');
+
+    const liveEnHtml = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(ReplyHead, {
+        model,
+        reasoning: 'Querying project details…',
+        thinking: true,
+        thinkingStartedAt: startedThreeSecondsAgo,
+        reduced: true,
+        locale: 'en',
+      }),
+    );
+    expect(liveEnHtml.replace(/<[^>]+>/g, '')).toContain('Thinking · 3s');
+
+    const settledZhHtml = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(ReplyHead, {
+        model,
+        reasoning: '已核对所有部门口径。',
+        thinking: false,
+        thoughtFor: 6,
+        reduced: true,
+        locale: 'zh',
+      }),
+    );
+    expect(settledZhHtml).toContain('已思考 6 秒');
+  });
+});
+
+describe('SHOWCASE-AI-SSE: localStorage Chat Persistence & Cross-Persona V3 Isolation', () => {
+  test('persists chats/currentId/turns/tools/reasoning/thoughtFor, strips transient states on hydrate, and enforces persona isolation', () => {
+    expect(getAiChatStorageKey('np_u01')).toBe(`${AI_CHAT_STORAGE_PREFIX}np_u01`);
+    expect(getAiChatStorageKey('np_u05')).toBe(`${AI_CHAT_STORAGE_PREFIX}np_u05`);
+    expect(getAiChatStorageKey('')).toBeUndefined();
+    expect(getAiChatStorageKey('anonymous')).toBeUndefined();
+
+    const storage = createMemoryStorage();
+    const u01Key = getAiChatStorageKey('np_u01')!;
+    const u05Key = getAiChatStorageKey('np_u05')!;
+
+    const u01Thread = threadFrom(
+      [
+        { role: 'user', content: '全公司回款明细' },
+        {
+          role: 'assistant',
+          model: 'novapulse-maas-agent',
+          content: '| 区域 | 回款 |\n| --- | ---: |\n| 亚太 | ¥18.6M |',
+          reasoning: '核对全公司回款口径',
+          thoughtFor: 4,
+          tools: [
+            {
+              id: 'tool-1',
+              name: '查询回款明细',
+              status: 'done',
+              summary: '24 条 · 全集团',
+              icon: 'database',
+              input: ['bi_query_collections({})'],
+            },
+            {
+              id: 'tool-transient',
+              name: '运行中的工具',
+              status: 'running',
+              icon: 'database',
+            },
+          ],
+        },
+      ],
+      'novapulse-maas-agent',
+      'u01',
+    );
+    // Simulate a reply captured mid-stream with transient marks & thinkingStartedAt
+    const rootTurn = u01Thread.turns[u01Thread.root!];
+    rootTurn.versions[0].reply.status = 'streaming';
+    rootTurn.versions[0].reply.streamDone = false;
+    rootTurn.versions[0].reply.marks = [0, 12, 24];
+    rootTurn.versions[0].reply.thinkingStartedAt = Date.now();
+
+    const u01Chats: Chat[] = [
+      { id: 'chat-u01-active', title: '全公司回款明细', group: '今天', thread: u01Thread },
+      {
+        id: 'chat-u01-second',
+        title: '历史提问',
+        group: '今天',
+        thread: threadFrom(
+          [
+            { role: 'user', content: '利润趋势' },
+            { role: 'assistant', content: '毛利率稳步提升。', thoughtFor: 2 },
+          ],
+          'novapulse-maas-agent',
+          'u01b',
+        ),
+      },
+    ];
+
+    expect(savePersistedChatState(u01Key, u01Chats, 'chat-u01-active', storage)).toBe(true);
+
+    // Cross-persona V3 isolation: np_u05 MUST see zero np_u01 chats
+    expect(loadPersistedChatState(u05Key, storage)).toBeNull();
+
+    // Reload hydration for np_u01 restores both chats & currentId cleanly
+    const restored = loadPersistedChatState(u01Key, storage);
+    expect(restored).not.toBeNull();
+    expect(restored!.currentId).toBe('chat-u01-active');
+    expect(restored!.chats.length).toBe(2);
+
+    const restoredPath = walk(restored!.chats[0].thread);
+    expect(restoredPath.length).toBe(1);
+    const restoredReply = restoredPath[0].version.reply;
+    // Transient streaming/thinking state & marks/thinkingStartedAt stripped cleanly
+    expect(restoredReply.status).toBe('stopped');
+    expect(restoredReply.streamDone).toBe(true);
+    expect(restoredReply.shown).toBe(restoredReply.text.length);
+    expect(restoredReply.marks).toBeUndefined();
+    expect(restoredReply.thinkingStartedAt).toBeUndefined();
+    expect(restoredReply.reasoning).toBe('核对全公司回款口径');
+    expect(restoredReply.thoughtFor).toBe(4);
+    expect(restoredReply.tools[0]?.status).toBe('done');
+    expect(restoredReply.tools[1]?.status).toBe('error');
+
+    // Persisting np_u05 chat does not affect np_u01
+    const u05Chats: Chat[] = [
+      {
+        id: 'chat-u05-only',
+        title: '今日经营概览',
+        group: '今天',
+        thread: threadFrom(
+          [
+            { role: 'user', content: '今日概览' },
+            { role: 'assistant', content: '受限访客仅可查看今日回款。', thoughtFor: 1 },
+          ],
+          'novapulse-maas-agent',
+          'u05',
+        ),
+      },
+    ];
+    expect(savePersistedChatState(u05Key, u05Chats, 'chat-u05-only', storage)).toBe(true);
+    expect(loadPersistedChatState(u05Key, storage)?.chats[0]?.id).toBe('chat-u05-only');
+    expect(loadPersistedChatState(u01Key, storage)?.chats.length).toBe(2);
+    expect(loadPersistedChatState(u01Key, storage)?.chats.some((c) => c.id === 'chat-u05-only')).toBe(
+      false,
+    );
+  });
+
+  test('enforces chat/byte caps, rejects corrupted JSON & prototype keys, and tolerates QuotaExceededError', () => {
+    expect(parsePersistedChatState('not-json')).toBeNull();
+    expect(parsePersistedChatState(JSON.stringify({ version: 99, chats: [] }))).toBeNull();
+
+    // Prototype pollution guard
+    const poisoned = parsePersistedChatState(
+      JSON.stringify({
+        version: 1,
+        currentId: '__proto__',
+        chats: [
+          {
+            id: '__proto__',
+            title: 'bad',
+            group: 'Today',
+            thread: { root: 'constructor', turns: { constructor: {} } },
+          },
+        ],
+      }),
+    );
+    expect(poisoned).toBeNull();
+
+    // Chat cap enforced (MAX_PERSISTED_CHATS) while always retaining currentId
+    const manyChats: Chat[] = Array.from({ length: MAX_PERSISTED_CHATS + 8 }, (_, idx) => ({
+      id: `chat-${idx}`,
+      title: `Chat ${idx}`,
+      group: '今天',
+      thread: threadFrom(
+        [
+          { role: 'user', content: `Prompt ${idx}` },
+          { role: 'assistant', content: `Reply ${idx}` },
+        ],
+        'novapulse-maas-agent',
+        `c${idx}`,
+      ),
+    }));
+    const capped = buildPersistedChatState(manyChats, `chat-${MAX_PERSISTED_CHATS + 5}`);
+    expect(capped.chats.length).toBe(MAX_PERSISTED_CHATS);
+    expect(capped.currentId).toBe(`chat-${MAX_PERSISTED_CHATS + 5}`);
+    expect(capped.chats.some((c) => c.id === capped.currentId)).toBe(true);
+
+    // Byte cap progressively drops older non-current chats so total fits <= MAX_PERSISTED_STORAGE_BYTES
+    const storage = createMemoryStorage();
+    const hugeBody = 'A'.repeat(30_000);
+    const heavyChats: Chat[] = Array.from({ length: 20 }, (_, idx) => ({
+      id: `heavy-${idx}`,
+      title: `Heavy ${idx}`,
+      group: '今天',
+      thread: threadFrom(
+        [
+          { role: 'user', content: `Q ${idx}` },
+          { role: 'assistant', content: hugeBody },
+        ],
+        'novapulse-maas-agent',
+        `h${idx}`,
+      ),
+    }));
+    expect(savePersistedChatState('novapulse_ai_chats_v1:np_heavy', heavyChats, 'heavy-0', storage)).toBe(
+      true,
+    );
+    const savedRaw = storage.getItem('novapulse_ai_chats_v1:np_heavy')!;
+    expect(savedRaw.length).toBeLessThanOrEqual(MAX_PERSISTED_STORAGE_BYTES);
+    expect(loadPersistedChatState('novapulse_ai_chats_v1:np_heavy', storage)?.currentId).toBe('heavy-0');
+
+    // QuotaExceededError never throws
+    const throwingStorage: Pick<Storage, 'setItem' | 'removeItem'> = {
+      setItem() {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem() {},
+    };
+    expect(savePersistedChatState('novapulse_ai_chats_v1:np_quota', heavyChats.slice(0, 1), 'heavy-0', throwingStorage)).toBe(
+      false,
+    );
+  });
+});

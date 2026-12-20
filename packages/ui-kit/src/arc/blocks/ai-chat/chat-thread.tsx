@@ -77,7 +77,7 @@ function AssistantReply({ turn, version, model, busy, reduced, locale = "en", ac
   const settled = reply.status === "done" || reply.status === "stopped";
   const visible = reply.text.slice(0, reply.shown);
   return <div className={styles.reply} aria-busy={pending || undefined} data-pending={pending || undefined}>
-    <ReplyHead key={reply.id} model={model} reasoning={reply.reasoning} thinking={thinking} thoughtFor={reply.thoughtFor} reduced={reduced} locale={locale} />
+    <ReplyHead key={reply.id} model={model} reasoning={reply.reasoning} thinking={thinking} thoughtFor={reply.thoughtFor} thinkingStartedAt={reply.thinkingStartedAt} reduced={reduced} locale={locale} />
     {reply.tools.length > 0 && <Tools key={`tools-${reply.id}`} tools={reply.tools} reduced={reduced} locale={locale} />}
     {reply.shown > 0 && <Markdown source={reply.text} shown={reply.shown} marks={reply.marks} sources={reply.sources} />}
     {reply.status === "stopped" && <p className={cx(styles.statusLine, styles.fadeIn)}><Square size={11} strokeWidth={0} fill="currentColor" aria-hidden="true" />{reply.shown ? (isZh ? "已停止生成" : "Stopped") : (isZh ? "回答开始前已中止" : "Stopped before answering")}</p>}

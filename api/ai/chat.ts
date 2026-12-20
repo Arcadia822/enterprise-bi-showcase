@@ -21,8 +21,8 @@ const MAX_TOOLS = 24;
 const MAX_TOOL_DESCRIPTION_CHARS = 512;
 const MAX_TOOL_PARAMS_JSON_CHARS = 4096;
 const MAX_TOOL_CALLS_PER_MESSAGE = 12;
-const UPSTREAM_TIMEOUT_MS = 25_000;
-const UPSTREAM_MAX_TOKENS = 4096;
+const UPSTREAM_TIMEOUT_MS = 55_000;
+const UPSTREAM_MAX_TOKENS = 8192;
 const DEFAULT_RATE_LIMIT_MAX = 20;
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
 const MAX_RATE_LIMIT_BUCKETS = 2000;
@@ -380,6 +380,7 @@ function validateChatBody(raw: unknown): {
   readonly tools?: readonly ValidatedToolDefinition[];
   readonly toolChoice?: 'auto' | 'none';
   readonly temperature: number;
+  readonly stream: boolean;
 } | {
   readonly ok: false;
   readonly error: string;
@@ -470,12 +471,15 @@ function validateChatBody(raw: unknown): {
       ? Math.min(1, Math.max(0, body.temperature))
       : 0.2;
 
+  const stream = body.stream === true;
+
   return {
     ok: true,
     messages,
     ...(tools ? { tools } : {}),
     ...(toolChoice ? { toolChoice } : {}),
     temperature,
+    stream,
   };
 }
 
@@ -685,18 +689,492 @@ export function normalizeUpstreamChatPayload(
   };
 }
 
+export interface NormalizedSseToolCallDelta {
+  readonly index: number;
+  readonly id?: string;
+  readonly type?: 'function';
+  readonly function?: {
+    readonly name?: string;
+    readonly arguments?: string;
+  };
+}
+
+export interface NormalizedSseDelta {
+  readonly content?: string;
+  readonly reasoning_content?: string;
+  readonly tool_calls?: readonly NormalizedSseToolCallDelta[];
+}
+
+export type NormalizedSseEvent =
+  | { readonly kind: 'ignore' }
+  | {
+      readonly kind: 'chunk';
+      readonly model: string;
+      readonly delta: NormalizedSseDelta;
+      readonly finish_reason: string | null;
+    }
+  | {
+      readonly kind: 'error';
+      readonly code: 'UPSTREAM_ERROR';
+      readonly message: string;
+    };
+
+function extractDeltaToolCalls(rawDelta: Record<string, unknown>): readonly NormalizedSseToolCallDelta[] {
+  const out: NormalizedSseToolCallDelta[] = [];
+  const rawList = Array.isArray(rawDelta.tool_calls) ? rawDelta.tool_calls : [];
+
+  for (let i = 0; i < Math.min(rawList.length, MAX_TOOL_CALLS_PER_MESSAGE); i += 1) {
+    const entry = rawList[i];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const obj = entry as Record<string, unknown>;
+    const index =
+      typeof obj.index === 'number' && Number.isInteger(obj.index) && obj.index >= 0
+        ? obj.index
+        : i;
+    const id =
+      typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 128) : undefined;
+    const fnObj =
+      obj.function && typeof obj.function === 'object' && !Array.isArray(obj.function)
+        ? (obj.function as Record<string, unknown>)
+        : null;
+    const name = typeof fnObj?.name === 'string' && fnObj.name.length > 0 ? fnObj.name : undefined;
+    const rawArgs = fnObj?.arguments;
+    const argsStr =
+      typeof rawArgs === 'string'
+        ? rawArgs
+        : rawArgs !== undefined && rawArgs !== null
+          ? JSON.stringify(rawArgs)
+          : undefined;
+    if (!id && !name && argsStr === undefined) continue;
+    out.push({
+      index,
+      ...(id ? { id } : {}),
+      type: 'function',
+      ...(name !== undefined || argsStr !== undefined
+        ? {
+            function: {
+              ...(name !== undefined ? { name } : {}),
+              ...(argsStr !== undefined ? { arguments: argsStr } : {}),
+            },
+          }
+        : {}),
+    });
+  }
+
+  if (
+    out.length === 0 &&
+    rawDelta.function_call &&
+    typeof rawDelta.function_call === 'object' &&
+    !Array.isArray(rawDelta.function_call)
+  ) {
+    const fc = rawDelta.function_call as Record<string, unknown>;
+    const name = typeof fc.name === 'string' && fc.name.length > 0 ? fc.name : undefined;
+    const rawArgs = fc.arguments;
+    const argsStr =
+      typeof rawArgs === 'string'
+        ? rawArgs
+        : rawArgs !== undefined && rawArgs !== null
+          ? JSON.stringify(rawArgs)
+          : undefined;
+    if (name !== undefined || argsStr !== undefined) {
+      out.push({
+        index: 0,
+        type: 'function',
+        function: {
+          ...(name !== undefined ? { name } : {}),
+          ...(argsStr !== undefined ? { arguments: argsStr } : {}),
+        },
+      });
+    }
+  }
+
+  return out;
+}
+
+export function normalizeUpstreamSseData(
+  rawData: unknown,
+  fallbackModel: string,
+): NormalizedSseEvent {
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    return { kind: 'ignore' };
+  }
+  const data = rawData as Record<string, unknown>;
+  if (data.error) {
+    return {
+      kind: 'error',
+      code: 'UPSTREAM_ERROR',
+      message: 'Upstream AI provider returned an error.',
+    };
+  }
+
+  const choices = Array.isArray(data.choices) ? data.choices : [];
+  const choice =
+    choices[0] && typeof choices[0] === 'object' && !Array.isArray(choices[0])
+      ? (choices[0] as Record<string, unknown>)
+      : null;
+  if (!choice) return { kind: 'ignore' };
+
+  const rawDelta =
+    choice.delta && typeof choice.delta === 'object' && !Array.isArray(choice.delta)
+      ? (choice.delta as Record<string, unknown>)
+      : choice.message && typeof choice.message === 'object' && !Array.isArray(choice.message)
+        ? (choice.message as Record<string, unknown>)
+        : null;
+
+  const extracted = rawDelta ? extractMultipartContent(rawDelta.content) : { text: '', reasoning: '' };
+  const textFallback = typeof choice.text === 'string' ? choice.text : '';
+  const refusalFallback =
+    rawDelta && typeof rawDelta.refusal === 'string' ? rawDelta.refusal : '';
+  const content = extracted.text || textFallback || refusalFallback;
+
+  const directReasoning =
+    rawDelta && typeof rawDelta.reasoning_content === 'string'
+      ? rawDelta.reasoning_content
+      : rawDelta && typeof rawDelta.reasoning === 'string'
+        ? rawDelta.reasoning
+        : '';
+  const reasoning = directReasoning || extracted.reasoning;
+
+  const toolCalls = rawDelta ? extractDeltaToolCalls(rawDelta) : [];
+  const finishReason =
+    typeof choice.finish_reason === 'string' && choice.finish_reason.trim()
+      ? choice.finish_reason.trim()
+      : null;
+
+  if (!content && !reasoning && toolCalls.length === 0 && !finishReason) {
+    return { kind: 'ignore' };
+  }
+
+  const model =
+    typeof data.model === 'string' && data.model.trim() ? data.model.trim() : fallbackModel;
+
+  return {
+    kind: 'chunk',
+    model,
+    delta: {
+      ...(reasoning ? { reasoning_content: reasoning } : {}),
+      ...(content ? { content } : {}),
+      ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+    },
+    finish_reason: finishReason,
+  };
+}
+
+function encodeSseChunk(payload: unknown): Uint8Array {
+  return new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+function encodeSseDone(): Uint8Array {
+  return new TextEncoder().encode('data: [DONE]\n\n');
+}
+
+export function createNormalizedSseStream(
+  upstreamBody: ReadableStream<Uint8Array>,
+  options: {
+    readonly fallbackModel: string;
+    readonly isClientAborted?: () => boolean;
+    readonly onComplete?: () => void;
+  },
+): ReadableStream<Uint8Array> {
+  const { fallbackModel, isClientAborted, onComplete } = options;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  let completed = false;
+  const finishOnce = () => {
+    if (completed) return;
+    completed = true;
+    onComplete?.();
+  };
+
+  return new ReadableStream<Uint8Array>({
+    async start(streamController) {
+      const decoder = new TextDecoder();
+      let lineBuffer = '';
+      let dataLines: string[] = [];
+      let sawFinishReason = false;
+      let sawAnyPayload = false;
+      let sawToolCalls = false;
+      let lastModel = fallbackModel;
+      let doneSent = false;
+
+      const emitDataBlock = (rawBlock: string): boolean => {
+        const trimmed = rawBlock.trim();
+        if (!trimmed) return false;
+        if (trimmed === '[DONE]') {
+          if (!sawFinishReason && sawAnyPayload) {
+            streamController.enqueue(
+              encodeSseChunk({
+                model: lastModel,
+                choices: [
+                  {
+                    index: 0,
+                    delta: {},
+                    finish_reason: sawToolCalls ? 'tool_calls' : 'stop',
+                  },
+                ],
+              }),
+            );
+            sawFinishReason = true;
+          }
+          if (!doneSent) {
+            streamController.enqueue(encodeSseDone());
+            doneSent = true;
+          }
+          return true;
+        }
+
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch {
+          return false;
+        }
+
+        const event = normalizeUpstreamSseData(parsed, fallbackModel);
+        if (event.kind === 'ignore') return false;
+        if (event.kind === 'error') {
+          streamController.enqueue(
+            encodeSseChunk({
+              error: { code: event.code, message: event.message },
+            }),
+          );
+          if (!doneSent) {
+            streamController.enqueue(encodeSseDone());
+            doneSent = true;
+          }
+          return true;
+        }
+
+        lastModel = event.model;
+        if (event.delta.content || event.delta.reasoning_content || event.delta.tool_calls?.length) {
+          sawAnyPayload = true;
+        }
+        if (event.delta.tool_calls?.length) {
+          sawToolCalls = true;
+        }
+        if (event.finish_reason) {
+          sawFinishReason = true;
+        }
+
+        streamController.enqueue(
+          encodeSseChunk({
+            model: event.model,
+            choices: [
+              {
+                index: 0,
+                delta: event.delta,
+                finish_reason: event.finish_reason,
+              },
+            ],
+          }),
+        );
+        return false;
+      };
+
+      const flushDataLines = (): boolean => {
+        if (dataLines.length === 0) return false;
+        const block = dataLines.join('\n');
+        dataLines = [];
+        return emitDataBlock(block);
+      };
+
+      const processLine = (rawLine: string): boolean => {
+        const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+        if (line === '') {
+          return flushDataLines();
+        }
+        if (line.startsWith(':')) {
+          return false;
+        }
+        if (line.startsWith('data:')) {
+          const payload = line.slice(5).startsWith(' ') ? line.slice(6) : line.slice(5);
+          // Support non-standard proxies that omit blank lines between complete JSON data events.
+          if (dataLines.length > 0) {
+            const candidate = dataLines.join('\n').trim();
+            if (candidate === '[DONE]') {
+              if (flushDataLines()) return true;
+            } else {
+              try {
+                JSON.parse(candidate);
+                if (flushDataLines()) return true;
+              } catch {
+                // Multi-line JSON data block still accumulating.
+              }
+            }
+          }
+          dataLines.push(payload);
+        }
+        return false;
+      };
+
+      try {
+        reader = upstreamBody.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          lineBuffer += decoder.decode(value, { stream: true });
+          let newlineIdx = lineBuffer.indexOf('\n');
+          while (newlineIdx !== -1) {
+            const line = lineBuffer.slice(0, newlineIdx);
+            lineBuffer = lineBuffer.slice(newlineIdx + 1);
+            if (processLine(line)) {
+              void reader.cancel().catch(() => {});
+              streamController.close();
+              return;
+            }
+            newlineIdx = lineBuffer.indexOf('\n');
+          }
+        }
+
+        lineBuffer += decoder.decode();
+        if (lineBuffer.length > 0) {
+          processLine(lineBuffer);
+          lineBuffer = '';
+        }
+        flushDataLines();
+
+        if (!sawFinishReason && sawAnyPayload) {
+          streamController.enqueue(
+            encodeSseChunk({
+              model: lastModel,
+              choices: [
+                {
+                  index: 0,
+                  delta: {},
+                  finish_reason: sawToolCalls ? 'tool_calls' : 'stop',
+                },
+              ],
+            }),
+          );
+        }
+        if (!doneSent) {
+          streamController.enqueue(encodeSseDone());
+          doneSent = true;
+        }
+        streamController.close();
+      } catch (err) {
+        if (!isClientAborted?.() && !doneSent) {
+          const isTimeout = err instanceof Error && err.name === 'AbortError';
+          streamController.enqueue(
+            encodeSseChunk({
+              error: {
+                code: isTimeout ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_UNREACHABLE',
+                message: isTimeout
+                  ? 'Upstream AI provider timed out.'
+                  : 'Upstream AI stream interrupted.',
+              },
+            }),
+          );
+          streamController.enqueue(encodeSseDone());
+          doneSent = true;
+        }
+        try {
+          streamController.close();
+        } catch {
+          // ignore if already closed/errored
+        }
+      } finally {
+        finishOnce();
+      }
+    },
+    async cancel() {
+      finishOnce();
+      if (reader) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore cancel errors
+        }
+      }
+    },
+  });
+}
+
+function createBufferedSseStream(
+  normalized: Extract<ReturnType<typeof normalizeUpstreamChatPayload>, { ok: true }>,
+): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (normalized.message.reasoning_content) {
+        controller.enqueue(
+          encodeSseChunk({
+            model: normalized.model,
+            choices: [
+              {
+                index: 0,
+                delta: { reasoning_content: normalized.message.reasoning_content },
+                finish_reason: null,
+              },
+            ],
+          }),
+        );
+      }
+      if (normalized.message.tool_calls && normalized.message.tool_calls.length > 0) {
+        controller.enqueue(
+          encodeSseChunk({
+            model: normalized.model,
+            choices: [
+              {
+                index: 0,
+                delta: {
+                  tool_calls: normalized.message.tool_calls.map((tc, index) => ({
+                    index,
+                    id: tc.id,
+                    type: 'function',
+                    function: { name: tc.function.name, arguments: tc.function.arguments },
+                  })),
+                },
+                finish_reason: null,
+              },
+            ],
+          }),
+        );
+      }
+      if (normalized.message.content) {
+        controller.enqueue(
+          encodeSseChunk({
+            model: normalized.model,
+            choices: [
+              {
+                index: 0,
+                delta: { content: normalized.message.content },
+                finish_reason: null,
+              },
+            ],
+          }),
+        );
+      }
+      controller.enqueue(
+        encodeSseChunk({
+          model: normalized.model,
+          choices: [
+            {
+              index: 0,
+              delta: {},
+              finish_reason: normalized.finishReason,
+            },
+          ],
+        }),
+      );
+      controller.enqueue(encodeSseDone());
+      controller.close();
+    },
+  });
+}
+
 export interface AiChatHandlerRequest {
   readonly method: string;
   readonly headers: Record<string, string | string[] | undefined>;
   readonly remoteAddress?: string;
   readonly body?: unknown;
   readonly rawBodyBytes?: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface AiChatHandlerResponse {
   readonly status: number;
   readonly headers: Record<string, string>;
   readonly body: Record<string, unknown>;
+  readonly sseStream?: ReadableStream<Uint8Array>;
 }
 
 export interface AiChatHandlerDeps {
@@ -818,7 +1296,24 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
       : `${serverConfig.baseUrl}/chat/completions`;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, UPSTREAM_TIMEOUT_MS);
+    const onClientAbort = () => controller.abort();
+    if (req.signal) {
+      if (req.signal.aborted) {
+        controller.abort();
+      } else {
+        req.signal.addEventListener('abort', onClientAbort, { once: true });
+      }
+    }
+    let keepTimeoutForStream = false;
+    const cleanupLifecycle = () => {
+      clearTimeout(timeoutId);
+      req.signal?.removeEventListener('abort', onClientAbort);
+    };
 
     try {
       const upstreamRes = await fetchImpl(endpoint, {
@@ -826,6 +1321,7 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
         redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
+          ...(validated.stream ? { Accept: 'text/event-stream' } : {}),
           Authorization: `Bearer ${serverConfig.apiKey}`,
         },
         body: JSON.stringify({
@@ -836,7 +1332,7 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
             : {}),
           temperature: validated.temperature,
           max_tokens: UPSTREAM_MAX_TOKENS,
-          stream: false,
+          stream: validated.stream,
         }),
         signal: controller.signal,
       });
@@ -895,6 +1391,91 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
         };
       }
 
+      if (validated.stream) {
+        const sseHeaders: Record<string, string> = {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+          'X-Content-Type-Options': 'nosniff',
+          'X-RateLimit-Remaining': String(limitDecision.remaining),
+        };
+        const upstreamCt = (upstreamRes.headers.get('content-type') ?? '').toLowerCase();
+
+        // Fallback when upstream returns JSON despite stream: true
+        if (upstreamCt.includes('application/json') && !upstreamCt.includes('text/event-stream')) {
+          let rawJson: unknown;
+          try {
+            rawJson = await upstreamRes.json();
+          } catch {
+            return {
+              status: 502,
+              headers: {
+                ...baseHeaders,
+                'X-RateLimit-Remaining': String(limitDecision.remaining),
+              },
+              body: {
+                ok: false,
+                code: 'UPSTREAM_INVALID_JSON',
+                message: 'Upstream AI provider returned non-JSON response.',
+              },
+            };
+          }
+          const normalized = normalizeUpstreamChatPayload(rawJson, serverConfig.model);
+          if (!normalized.ok) {
+            return {
+              status: 502,
+              headers: {
+                ...baseHeaders,
+                'X-RateLimit-Remaining': String(limitDecision.remaining),
+              },
+              body: {
+                ok: false,
+                code: normalized.code,
+                message:
+                  normalized.code === 'UPSTREAM_EMPTY'
+                    ? 'Upstream AI provider returned an empty response.'
+                    : 'Upstream AI provider returned an error.',
+              },
+            };
+          }
+          return {
+            status: 200,
+            headers: sseHeaders,
+            body: {},
+            sseStream: createBufferedSseStream(normalized),
+          };
+        }
+
+        if (!upstreamRes.body) {
+          return {
+            status: 502,
+            headers: {
+              ...baseHeaders,
+              'X-RateLimit-Remaining': String(limitDecision.remaining),
+            },
+            body: {
+              ok: false,
+              code: 'UPSTREAM_EMPTY',
+              message: 'Upstream AI provider returned an empty stream.',
+            },
+          };
+        }
+
+        keepTimeoutForStream = true;
+        const sseStream = createNormalizedSseStream(upstreamRes.body, {
+          fallbackModel: serverConfig.model,
+          isClientAborted: () => Boolean(req.signal?.aborted) && !timedOut,
+          onComplete: cleanupLifecycle,
+        });
+        return {
+          status: 200,
+          headers: sseHeaders,
+          body: {},
+          sseStream,
+        };
+      }
+
       let rawJson: unknown;
       try {
         rawJson = await upstreamRes.json();
@@ -949,7 +1530,7 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
       };
     } catch (err) {
       // Never reflect raw network/DNS/TLS errors (may contain internal hostnames or IPs).
-      const isTimeout = err instanceof Error && err.name === 'AbortError';
+      const isTimeout = timedOut || (err instanceof Error && err.name === 'AbortError');
       return {
         status: isTimeout ? 504 : 502,
         headers: {
@@ -963,7 +1544,9 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
         },
       };
     } finally {
-      clearTimeout(timeoutId);
+      if (!keepTimeoutForStream) {
+        cleanupLifecycle();
+      }
     }
   };
 }
@@ -1108,17 +1691,61 @@ export default async function handler(
     }
   }
 
-  const result = await defaultHandler({
-    method,
-    headers: req.headers,
-    remoteAddress: req.socket?.remoteAddress,
-    body: parsedBody,
-    rawBodyBytes: rawBytes,
-  });
-
-  res.statusCode = result.status;
-  for (const [k, v] of Object.entries(result.headers)) {
-    res.setHeader(k, v);
+  const abortController = new AbortController();
+  const onResClose = () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  };
+  if (typeof res.on === 'function') {
+    res.on('close', onResClose);
   }
-  res.end(JSON.stringify(result.body));
+
+  try {
+    const result = await defaultHandler({
+      method,
+      headers: req.headers,
+      remoteAddress: req.socket?.remoteAddress,
+      body: parsedBody,
+      rawBodyBytes: rawBytes,
+      signal: abortController.signal,
+    });
+
+    res.statusCode = result.status;
+    for (const [k, v] of Object.entries(result.headers)) {
+      res.setHeader(k, v);
+    }
+
+    if (result.sseStream) {
+      if (typeof res.flushHeaders === 'function') {
+        res.flushHeaders();
+      }
+      const reader = result.sseStream.getReader();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (res.destroyed || res.writableEnded) {
+            await reader.cancel();
+            break;
+          }
+          res.write(value);
+        }
+      } catch {
+        // Ignore write errors on closed client connections
+      } finally {
+        reader.releaseLock();
+        if (!res.writableEnded) {
+          res.end();
+        }
+      }
+      return;
+    }
+
+    res.end(JSON.stringify(result.body));
+  } finally {
+    if (typeof res.removeListener === 'function') {
+      res.removeListener('close', onResClose);
+    }
+  }
 }

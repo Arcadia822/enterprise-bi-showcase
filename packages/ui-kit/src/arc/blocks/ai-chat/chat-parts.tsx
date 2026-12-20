@@ -169,24 +169,89 @@ export function CopyAction({ text, label, locale = "en", reduced, onCopied }: { 
 
 /* Reasoning ------------------------------------------------------------------------------------------------------- */
 
-export function ReplyHead({ model, reasoning, thinking, thoughtFor, reduced, locale = "en" }: { model: ChatModel; reasoning: string; thinking: boolean; thoughtFor?: number; reduced: boolean; locale?: "zh" | "en" }) {
+export function formatThinkingLabel(locale: "zh" | "en", elapsedSeconds: number): string {
+  const isZh = locale === "zh";
+  const whole = Math.max(0, Math.floor(elapsedSeconds));
+  if (whole >= 1) {
+    return isZh ? `正在思考 · ${whole} 秒` : `Thinking · ${whole}s`;
+  }
+  return isZh ? "正在思考" : "Thinking";
+}
+
+export function formatThoughtForLabel(locale: "zh" | "en", thoughtFor: number): string {
+  const isZh = locale === "zh";
+  const whole = Math.max(1, Math.round(thoughtFor));
+  return isZh ? `已思考 ${whole} 秒` : `Thought for ${whole}s`;
+}
+
+export function ReplyHead({
+  model,
+  reasoning,
+  thinking,
+  thoughtFor,
+  thinkingStartedAt,
+  reduced,
+  locale = "en",
+}: {
+  model: ChatModel;
+  reasoning: string;
+  thinking: boolean;
+  thoughtFor?: number;
+  thinkingStartedAt?: number;
+  reduced: boolean;
+  locale?: "zh" | "en";
+}) {
   const [open, setOpen] = useState(false);
+  const fallbackStartRef = useRef<number | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() =>
+    thinking && typeof thinkingStartedAt === "number"
+      ? Math.max(0, Math.floor((Date.now() - thinkingStartedAt) / 1000))
+      : 0,
+  );
   const panelId = useId();
   const isZh = locale === "zh";
-  const thinkingText = isZh ? "正在思考" : "Thinking";
+
+  useEffect(() => {
+    if (!thinking) {
+      fallbackStartRef.current = null;
+      return;
+    }
+    const origin =
+      typeof thinkingStartedAt === "number"
+        ? thinkingStartedAt
+        : (fallbackStartRef.current ??= Date.now());
+    const update = () => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - origin) / 1000)));
+    };
+    update();
+    const timer = window.setInterval(update, 250);
+    return () => window.clearInterval(timer);
+  }, [thinking, thinkingStartedAt]);
+
+  const baseThinkingText = isZh ? "正在思考" : "Thinking";
+  const thinkingTimerSuffix =
+    elapsedSeconds >= 1 ? (isZh ? ` · ${elapsedSeconds} 秒` : ` · ${elapsedSeconds}s`) : "";
+  const thinkingText = formatThinkingLabel(locale, elapsedSeconds);
   const label = thinking
     ? thinkingText
     : thoughtFor
-      ? (isZh ? `已思考 ${thoughtFor} 秒` : `Thought for ${thoughtFor}s`)
+      ? formatThoughtForLabel(locale, thoughtFor)
       : reasoning
         ? (isZh ? "已完成思考" : "Thought briefly")
         : model.name;
-  const foldable = !!reasoning && !thinking || (thinking && !!reasoning);
+  const foldable = Boolean(reasoning);
   return <div className={styles.reasoning} data-no-mark={!model.mark ? "true" : undefined}>
     <div className={styles.replyHead}>
       {model.mark && <Tooltip content={model.name}><span className={styles.replyMark}><ModelMark model={model} /></span></Tooltip>}
-      <button type="button" className={styles.thoughtButton} aria-expanded={foldable ? open : undefined} aria-controls={open ? panelId : undefined} disabled={!foldable} onClick={() => setOpen(!open)}>
-        <Swap swapKey={thinking ? "thinking" : label} reduced={reduced}>{thinking ? <TextShimmer>{thinkingText}</TextShimmer> : label}</Swap>
+      <button type="button" className={styles.thoughtButton} data-testid="reply-thought-head" aria-expanded={foldable ? open : undefined} aria-controls={open ? panelId : undefined} disabled={!foldable} onClick={() => setOpen(!open)}>
+        <Swap swapKey={thinking ? "thinking" : label} reduced={reduced}>
+          {thinking ? (
+            <span className={styles.thinkingInline}>
+              <TextShimmer>{baseThinkingText}</TextShimmer>
+              {thinkingTimerSuffix && <span className={styles.thinkingTimer}>{thinkingTimerSuffix}</span>}
+            </span>
+          ) : label}
+        </Swap>
         <ChevronRight className={styles.thoughtChevron} data-open={open || undefined} data-hidden={!foldable || undefined} size={14} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>

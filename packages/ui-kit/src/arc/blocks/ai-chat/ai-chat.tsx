@@ -13,7 +13,7 @@ import { Composer, ModelMenu, Swap, cx, useReduced } from "./chat-parts";
 import { ScrollThumb } from "../../scroll-area";
 import { TurnView } from "./chat-thread";
 import type { ThreadActions } from "./chat-thread";
-import { appendTurn, emptyThread, messagesUpTo, newReply, patchReply, patchTurn, replyMessage, threadFrom, upsertTool, walk } from "./chat-state";
+import { appendTurn, emptyThread, loadPersistedChatState, messagesUpTo, newReply, patchReply, patchTurn, replyMessage, savePersistedChatState, threadFrom, upsertTool, walk } from "./chat-state";
 import type { Chat, Reply, Thread } from "./chat-state";
 import styles from "./chat.module.css";
 import { motionTokens } from "../../lib/motion-tokens";
@@ -41,6 +41,8 @@ export interface AiChatProps {
   onFeedback?: (message: AiChatMessage, value: "up" | "down" | null) => void;
   onModelChange?: (model: ChatModel) => void;
   onNewChat?: () => void;
+  /** Optional localStorage key for persisting conversations (chats + currentId) across reloads. */
+  storageKey?: string;
   locale?: "zh" | "en";
   className?: string;
 }
@@ -49,26 +51,60 @@ type Run = { controller: AbortController; chatId: string; turnId: string; versio
 
 const TICK = 34;
 const DEMO = "chat-demo";
+const PERSIST_STREAM_THROTTLE_MS = 600;
 let counter = 0;
 const makeId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${(counter++).toString(36)}`;
 const SUGGESTION_ICON = { database: Database, timer: Timer, activity: Activity, search: Search };
 
-function seed(props: AiChatProps, model: string, demo: boolean): Chat[] {
+function seed(props: AiChatProps, model: string, demo: boolean): { chats: Chat[]; currentId: string } {
   const isZh = props.locale === "zh";
   const earlierLabel = isZh ? "更早" : "Earlier";
   const todayLabel = isZh ? "今天" : "Today";
   const history = (props.history ?? (props.respond || props.initialMessages ? [] : sampleHistory))
     .map(item => ({ id: item.id, title: item.title, group: item.group ?? earlierLabel, thread: threadFrom(item.messages, model, item.id) }));
-  let current: Chat;
+  const persisted = props.storageKey ? loadPersistedChatState(props.storageKey) : null;
+
+  const mergeUnique = (primary: Chat[], extras: Chat[]): Chat[] => {
+    const seen = new Set(primary.map(item => item.id));
+    const merged = [...primary];
+    for (const item of extras) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    return merged;
+  };
+
   if (props.initialMessages?.length) {
     const first = props.initialMessages.find(message => message.role === "user")?.content ?? "";
-    current = { id: "chat-current", title: props.title ?? titleFor(first), group: todayLabel, thread: threadFrom(props.initialMessages, model, "initial") };
-  } else if (demo) {
+    const seedId = persisted ? makeId("chat") : "chat-current";
+    const current: Chat = {
+      id: seedId,
+      title: props.title ?? titleFor(first),
+      group: todayLabel,
+      thread: threadFrom(props.initialMessages, model, seedId),
+    };
+    const chats = mergeUnique([current], [...(persisted?.chats ?? []), ...history]);
+    return { chats, currentId: current.id };
+  }
+
+  if (persisted && persisted.chats.length > 0) {
+    const chats = mergeUnique(persisted.chats, history);
+    const currentId = chats.some(item => item.id === persisted.currentId)
+      ? persisted.currentId
+      : chats[0].id;
+    return { chats, currentId };
+  }
+
+  let current: Chat;
+  if (demo) {
     current = { id: DEMO, title: props.title ?? titleFor(demoPrompts[0]), group: todayLabel, thread: threadFrom([{ role: "user", content: demoPrompts[0] }], model, "demo") };
   } else {
     current = { id: "chat-new", title: props.title ?? "", group: todayLabel, thread: emptyThread };
   }
-  return [current, ...history];
+  const chats = mergeUnique([current], history);
+  return { chats, currentId: current.id };
 }
 
 /**
@@ -92,10 +128,15 @@ export function AiChat(props: AiChatProps) {
   const model = models.find(item => item.id === modelId) ?? models[0];
   const modelFor = useCallback((id: string) => models.find(item => item.id === id) ?? sampleModels.find(item => item.id === id) ?? models[0], [models]);
 
-  const [chats, setChats] = useState<Chat[]>(() => seed(props, props.defaultModel ?? models[0]?.id ?? "", playDemo));
-  const [currentId, setCurrentId] = useState(() => chats[0].id);
+  const [initialSeed] = useState(() => seed(props, props.defaultModel ?? models[0]?.id ?? "", playDemo));
+  const [chats, setChats] = useState<Chat[]>(initialSeed.chats);
+  const [currentId, setCurrentId] = useState(initialSeed.currentId);
   const chatsRef = useRef(chats);
   const currentRef = useRef(currentId);
+  const storageKeyRef = useRef(props.storageKey);
+  storageKeyRef.current = props.storageKey;
+  const lastPersistAtRef = useRef(0);
+  const persistTimerRef = useRef<number | null>(null);
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<AiChatAttachment[]>([]);
   const [running, setRunning] = useState<Run | null>(null);
@@ -158,7 +199,8 @@ export function AiChat(props: AiChatProps) {
   }
 
   async function run(chatId: string, turnId: string, versionId: string) {
-    const current: Run = { controller: new AbortController(), chatId, turnId, versionId, started: performance.now() };
+    const startedAt = Date.now();
+    const current: Run = { controller: new AbortController(), chatId, turnId, versionId, started: startedAt };
     const { signal } = current.controller;
     runRef.current = current;
     setRunning(current);
@@ -166,20 +208,42 @@ export function AiChat(props: AiChatProps) {
     const replyModel = modelFor(pending?.model ?? modelId);
     announce(isZh ? `${replyModel.name} 正在生成回复` : `${replyModel.name} is replying${sim}`);
     const patch = (fn: (reply: Reply) => Reply) => updateThread(chatId, thread => patchReply(thread, turnId, versionId, fn));
-    const seconds = () => Math.max(1, Math.round((performance.now() - current.started) / 1000));
+    patch(reply => ({ ...reply, thinkingStartedAt: startedAt }));
+    const seconds = () => Math.max(1, Math.round((Date.now() - current.started) / 1000));
     try {
       const thread = chatsRef.current.find(item => item.id === chatId)?.thread ?? emptyThread;
       for await (const event of responder(messagesUpTo(thread, turnId), { signal, model: replyModel })) {
         if (signal.aborted) return;
-        if (event.type === "reasoning") patch(reply => ({ ...reply, reasoning: reply.reasoning + event.delta }));
-        else if (event.type === "reasoning-end") patch(reply => ({ ...reply, thoughtFor: event.seconds ?? seconds() }));
-        else if (event.type === "tool") patch(reply => ({ ...reply, tools: upsertTool(reply.tools, event.tool) }));
-        else if (event.type === "sources") patch(reply => ({ ...reply, sources: event.sources }));
-        else if (event.type === "text") patch(reply => ({ ...reply, text: reply.text + event.delta, status: "streaming", thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds() : undefined) }));
-        else if (event.type === "error") throw new Error(event.message);
+        if (event.type === "reasoning") {
+          patch(reply => ({
+            ...reply,
+            reasoning: reply.reasoning + event.delta,
+            ...(reply.status === "thinking" && !reply.text ? { thoughtFor: undefined } : {}),
+          }));
+        } else if (event.type === "reasoning-end") {
+          patch(reply => ({ ...reply, thoughtFor: event.seconds ?? seconds() }));
+        } else if (event.type === "tool") {
+          patch(reply => ({ ...reply, tools: upsertTool(reply.tools, event.tool) }));
+        } else if (event.type === "sources") {
+          patch(reply => ({ ...reply, sources: event.sources }));
+        } else if (event.type === "text") {
+          patch(reply => ({
+            ...reply,
+            text: reply.text + event.delta,
+            status: "streaming",
+            thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds() : undefined),
+          }));
+        } else if (event.type === "error") {
+          throw new Error(event.message);
+        }
       }
       if (signal.aborted) return;
-      patch(reply => ({ ...reply, streamDone: true, status: reply.text ? "streaming" : "done", thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds() : undefined) }));
+      patch(reply => ({
+        ...reply,
+        streamDone: true,
+        status: reply.text ? "streaming" : "done",
+        thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds() : undefined),
+      }));
       if (!findReply(current)?.text) finish(current, "done");
     } catch (error) {
       if (signal.aborted) return;
@@ -193,7 +257,7 @@ export function AiChat(props: AiChatProps) {
     const current = runRef.current;
     if (!current) return;
     current.controller.abort();
-    const seconds = Math.max(1, Math.round((performance.now() - current.started) / 1000));
+    const seconds = Math.max(1, Math.round((Date.now() - current.started) / 1000));
     updateThread(current.chatId, thread => patchReply(thread, current.turnId, current.versionId, reply => ({
       ...reply, status: "stopped", text: reply.text.slice(0, reply.shown), streamDone: true, thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds : undefined),
       tools: reply.tools.map(tool => tool.status === "running" ? { ...tool, status: "error", name: tool.activeName ?? tool.name, summary: isZh ? "已停止" : "Stopped" } : tool),
@@ -341,13 +405,78 @@ export function AiChat(props: AiChatProps) {
         }
         return;
       }
-      const cut = nextCut(reply.text, reply.shown, reply.text.length - reply.shown > 600 ? 4 : 3, reply.streamDone);
-      if (cut > reply.shown) updateThread(running.chatId, thread => patchReply(thread, running.turnId, running.versionId, current => ({ ...current, shown: cut, marks: [...(current.marks ?? []), current.shown] })));
+      const remaining = reply.text.length - reply.shown;
+      const wordsPerTick = reply.streamDone
+        ? (remaining > 1200 ? 12 : remaining > 400 ? 8 : 5)
+        : (remaining > 600 ? 6 : 3);
+      let cut = nextCut(reply.text, reply.shown, wordsPerTick, reply.streamDone);
+      // Hardened settlement guard: once streamDone is true, never stall mid-table or mid-block.
+      if (reply.streamDone && cut <= reply.shown) {
+        cut = reply.text.length;
+      }
+      if (cut > reply.shown) {
+        const doneNow = reply.streamDone && cut >= reply.text.length;
+        updateThread(running.chatId, thread => patchReply(thread, running.turnId, running.versionId, current => ({
+          ...current,
+          shown: cut,
+          marks: [...(current.marks ?? []), current.shown],
+          ...(doneNow ? { status: "done" as const } : {}),
+        })));
+        if (doneNow) {
+          finish(running, "done");
+        }
+      }
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock reads live state through refs
   }, [running]);
+
+  // Persist chats + currentId to localStorage when storageKey is configured.
+  useEffect(() => {
+    const key = props.storageKey;
+    if (!key) return;
+    const flush = () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      lastPersistAtRef.current = Date.now();
+      savePersistedChatState(key, chatsRef.current, currentRef.current);
+    };
+    if (!running) {
+      flush();
+      return;
+    }
+    const elapsed = Date.now() - lastPersistAtRef.current;
+    if (elapsed >= PERSIST_STREAM_THROTTLE_MS) {
+      flush();
+      return;
+    }
+    if (persistTimerRef.current === null) {
+      persistTimerRef.current = window.setTimeout(flush, PERSIST_STREAM_THROTTLE_MS - elapsed);
+    }
+  }, [chats, currentId, running, props.storageKey]);
+
+  useEffect(() => {
+    const flushLatest = () => {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      const key = storageKeyRef.current;
+      if (key) {
+        savePersistedChatState(key, chatsRef.current, currentRef.current);
+      }
+    };
+    window.addEventListener("beforeunload", flushLatest);
+    return () => {
+      window.removeEventListener("beforeunload", flushLatest);
+      flushLatest();
+      window.clearTimeout(demoTimer.current);
+      runRef.current?.controller.abort();
+    };
+  }, []);
 
   // Stick to the bottom while content grows, following on a soft lerp so new lines glide up. Scrolling up releases it.
   useEffect(() => {
@@ -409,8 +538,6 @@ export function AiChat(props: AiChatProps) {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- starts once when the card first enters the viewport
   }, [inView]);
-
-  useEffect(() => () => { window.clearTimeout(demoTimer.current); runRef.current?.controller.abort(); }, []);
 
   /* Render -------------------------------------------------------------------------------------------------------- */
 

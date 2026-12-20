@@ -25,8 +25,15 @@ import {
 import styles from './AiAssistantPanel.module.css';
 
 export const MAX_AI_TOOL_ROUNDS = 5;
+export const AI_CHAT_STORAGE_PREFIX = 'novapulse_ai_chats_v1:';
 const MAX_TOOL_RESULT_CHARS = 12_000;
 const MAX_HISTORY_MESSAGES = 11;
+
+export function getAiChatStorageKey(userId: string | null | undefined): string | undefined {
+  const normalized = typeof userId === 'string' ? userId.trim() : '';
+  if (!normalized || normalized === 'anonymous') return undefined;
+  return `${AI_CHAT_STORAGE_PREFIX}${normalized}`;
+}
 
 export interface ProxyToolCall {
   readonly id: string;
@@ -51,8 +58,215 @@ export interface ProxyChatResponse {
   readonly code?: string;
   readonly message?: ProxyChatMessage | string;
   readonly model?: string;
+  readonly finishReason?: string;
   readonly source?: 'server';
   readonly retryAfterSeconds?: number;
+}
+
+export interface ParsedSseToolCallDelta {
+  readonly index: number;
+  readonly id?: string;
+  readonly name?: string;
+  readonly arguments?: string;
+}
+
+export interface ParsedSseEvent {
+  readonly reasoningDelta?: string;
+  readonly contentDelta?: string;
+  readonly toolCallDeltas?: readonly ParsedSseToolCallDelta[];
+  readonly finishReason?: string;
+  readonly error?: { readonly code?: string; readonly message?: string };
+}
+
+export function formatLengthTruncationNotice(alreadyStreamed: string, locale: Locale): string {
+  const fenceCount = (alreadyStreamed.match(/^\s*```/gm) ?? []).length;
+  const closeFence = fenceCount % 2 === 1 ? '\n```' : '';
+  const note =
+    locale === 'zh'
+      ? '> 注：本次回复已达到最大输出长度限制，如需查看其余明细可继续追问。'
+      : '> Note: Response reached the maximum output length. Ask a follow-up to continue.';
+  return `${closeFence}\n\n${note}`;
+}
+
+export async function* parseOpenAiSseStream(
+  body: ReadableStream<Uint8Array>,
+  signal?: AbortSignal,
+): AsyncIterable<ParsedSseEvent> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let lineBuffer = '';
+  let dataLines: string[] = [];
+
+  const parseBlock = (rawBlock: string): ParsedSseEvent | 'DONE' | null => {
+    const trimmed = rawBlock.trim();
+    if (!trimmed) return null;
+    if (trimmed === '[DONE]') return 'DONE';
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return null;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const obj = parsed as Record<string, unknown>;
+    if (obj.error) {
+      const errObj =
+        typeof obj.error === 'object' && obj.error !== null && !Array.isArray(obj.error)
+          ? (obj.error as Record<string, unknown>)
+          : null;
+      return {
+        error: {
+          code: typeof errObj?.code === 'string' ? errObj.code : 'UPSTREAM_ERROR',
+          message:
+            typeof errObj?.message === 'string'
+              ? errObj.message
+              : typeof obj.error === 'string'
+                ? obj.error
+                : undefined,
+        },
+      };
+    }
+
+    const choices = Array.isArray(obj.choices) ? obj.choices : [];
+    const choice =
+      choices[0] && typeof choices[0] === 'object' && !Array.isArray(choices[0])
+        ? (choices[0] as Record<string, unknown>)
+        : null;
+    if (!choice) return null;
+
+    const delta =
+      choice.delta && typeof choice.delta === 'object' && !Array.isArray(choice.delta)
+        ? (choice.delta as Record<string, unknown>)
+        : choice.message && typeof choice.message === 'object' && !Array.isArray(choice.message)
+          ? (choice.message as Record<string, unknown>)
+          : null;
+
+    const reasoningDelta =
+      delta && typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0
+        ? delta.reasoning_content
+        : delta && typeof delta.reasoning === 'string' && delta.reasoning.length > 0
+          ? delta.reasoning
+          : undefined;
+
+    const contentDelta =
+      delta && typeof delta.content === 'string' && delta.content.length > 0
+        ? delta.content
+        : typeof choice.text === 'string' && choice.text.length > 0
+          ? choice.text
+          : undefined;
+
+    const rawToolCalls = delta && Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
+    const toolCallDeltas: ParsedSseToolCallDelta[] = [];
+    for (let i = 0; i < rawToolCalls.length; i += 1) {
+      const entry = rawToolCalls[i];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const tc = entry as Record<string, unknown>;
+      const index =
+        typeof tc.index === 'number' && Number.isInteger(tc.index) && tc.index >= 0 ? tc.index : i;
+      const id = typeof tc.id === 'string' && tc.id.trim() ? tc.id.trim() : undefined;
+      const fn =
+        tc.function && typeof tc.function === 'object' && !Array.isArray(tc.function)
+          ? (tc.function as Record<string, unknown>)
+          : null;
+      const name = typeof fn?.name === 'string' && fn.name.length > 0 ? fn.name : undefined;
+      const args =
+        typeof fn?.arguments === 'string'
+          ? fn.arguments
+          : fn?.arguments !== undefined && fn?.arguments !== null
+            ? JSON.stringify(fn.arguments)
+            : undefined;
+      if (id || name || args !== undefined) {
+        toolCallDeltas.push({
+          index,
+          ...(id ? { id } : {}),
+          ...(name ? { name } : {}),
+          ...(args !== undefined ? { arguments: args } : {}),
+        });
+      }
+    }
+
+    const finishReason =
+      typeof choice.finish_reason === 'string' && choice.finish_reason.trim()
+        ? choice.finish_reason.trim()
+        : undefined;
+
+    if (!reasoningDelta && !contentDelta && toolCallDeltas.length === 0 && !finishReason) {
+      return null;
+    }
+
+    return {
+      ...(reasoningDelta ? { reasoningDelta } : {}),
+      ...(contentDelta ? { contentDelta } : {}),
+      ...(toolCallDeltas.length > 0 ? { toolCallDeltas } : {}),
+      ...(finishReason ? { finishReason } : {}),
+    };
+  };
+
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      lineBuffer += decoder.decode(value, { stream: true });
+      let nl = lineBuffer.indexOf('\n');
+      while (nl !== -1) {
+        const rawLine = lineBuffer.slice(0, nl);
+        lineBuffer = lineBuffer.slice(nl + 1);
+        const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+        if (line === '') {
+          if (dataLines.length > 0) {
+            const block = dataLines.join('\n');
+            dataLines = [];
+            const event = parseBlock(block);
+            if (event === 'DONE') return;
+            if (event) yield event;
+          }
+        } else if (!line.startsWith(':') && line.startsWith('data:')) {
+          const payload = line.slice(5).startsWith(' ') ? line.slice(6) : line.slice(5);
+          if (dataLines.length > 0) {
+            const prevCandidate = dataLines.join('\n').trim();
+            if (prevCandidate === '[DONE]') {
+              dataLines = [];
+              return;
+            }
+            try {
+              JSON.parse(prevCandidate);
+              const event = parseBlock(prevCandidate);
+              dataLines = [];
+              if (event === 'DONE') return;
+              if (event) yield event;
+            } catch {
+              // continue multi-line data payload
+            }
+          }
+          dataLines.push(payload);
+        }
+        nl = lineBuffer.indexOf('\n');
+      }
+    }
+
+    lineBuffer += decoder.decode();
+    if (lineBuffer.length > 0) {
+      const line = lineBuffer.endsWith('\r') ? lineBuffer.slice(0, -1) : lineBuffer;
+      if (line.startsWith('data:')) {
+        const payload = line.slice(5).startsWith(' ') ? line.slice(6) : line.slice(5);
+        dataLines.push(payload);
+      }
+    }
+    if (dataLines.length > 0) {
+      const event = parseBlock(dataLines.join('\n'));
+      if (event && event !== 'DONE') yield event;
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // ignore reader cancel errors
+    }
+    reader.releaseLock();
+  }
 }
 
 export interface AiProxyFailure {
@@ -280,12 +494,13 @@ export async function* executeAgenticChatTurn(params: {
 
   const toolDefinitions = getOpenAiToolDefinitions();
 
-  const callProxy = async (
+  const fetchProxyResponse = async (
     conversation: readonly ProxyChatMessage[],
     toolChoice: 'auto' | 'none',
-  ): Promise<ProxyChatMessage> => {
+  ): Promise<Response> => {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
+      Accept: 'text/event-stream, application/json',
       'x-showcase-session': sessionId,
     };
 
@@ -299,6 +514,7 @@ export async function* executeAgenticChatTurn(params: {
           tools: toolDefinitions,
           tool_choice: toolChoice,
           temperature: 0.2,
+          stream: true,
         }),
         signal,
       });
@@ -310,7 +526,12 @@ export async function* executeAgenticChatTurn(params: {
     }
 
     const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-    if (res.ok && contentType && !contentType.includes('application/json')) {
+    if (
+      res.ok &&
+      contentType &&
+      !contentType.includes('text/event-stream') &&
+      !contentType.includes('application/json')
+    ) {
       throw new Error(
         formatAiProxyError(
           { status: res.status, code: 'PROXY_UNAVAILABLE' },
@@ -319,8 +540,8 @@ export async function* executeAgenticChatTurn(params: {
       );
     }
 
-    const json = (await res.json().catch(() => null)) as ProxyChatResponse | null;
-    if (!res.ok || !json?.ok || !isAssistantPayload(json.message)) {
+    if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as ProxyChatResponse | null;
       const retryHeader = res.headers.get('Retry-After');
       const retryFromHeader = retryHeader ? Number.parseInt(retryHeader, 10) : NaN;
       const retryAfterSeconds =
@@ -334,7 +555,7 @@ export async function* executeAgenticChatTurn(params: {
         formatAiProxyError(
           {
             status: res.status,
-            code: json?.code ?? (res.ok && json === null ? 'PROXY_UNAVAILABLE' : undefined),
+            code: json?.code,
             retryAfterSeconds,
           },
           getSnapshot().locale,
@@ -342,7 +563,7 @@ export async function* executeAgenticChatTurn(params: {
       );
     }
 
-    return json.message;
+    return res;
   };
 
   const cleanHistory = buildCleanConversationHistory(messages, MAX_HISTORY_MESSAGES);
@@ -351,27 +572,158 @@ export async function* executeAgenticChatTurn(params: {
     ...cleanHistory,
   ];
 
-  let finalContent = '';
+  let totalStreamedText = '';
+  let sawAnyReasoning = false;
+  let emittedReasoningEnd = false;
+  let writingNotified = false;
 
-  // Real server LLM + in-browser V3-permission-enforced tool-calling loop.
+  const ensureReasoningEnded = (): ChatStreamEvent | null => {
+    if (emittedReasoningEnd) return null;
+    emittedReasoningEnd = true;
+    return { type: 'reasoning-end' };
+  };
+
+  const notifyWritingOnce = () => {
+    if (writingNotified) return;
+    writingNotified = true;
+    onWriting?.();
+  };
+
+  // Real server LLM (SSE streaming with JSON fallback) + in-browser V3-permission-enforced tool-calling loop.
   // Allows up to MAX_AI_TOOL_ROUNDS tool turns plus one guaranteed final synthesis turn with tool_choice: 'none'.
   for (let round = 0; round <= MAX_AI_TOOL_ROUNDS; round += 1) {
     const allowTools = round < MAX_AI_TOOL_ROUNDS;
-    const msg = await callProxy(conversation, allowTools ? 'auto' : 'none');
+    const res = await fetchProxyResponse(conversation, allowTools ? 'auto' : 'none');
+    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
 
-    const reasoning =
-      typeof msg.reasoning_content === 'string' && msg.reasoning_content.trim()
-        ? msg.reasoning_content.trim()
-        : undefined;
-    if (reasoning) {
-      yield {
-        type: 'reasoning',
-        delta: getSnapshot().maskText(reasoning),
-      };
-      yield { type: 'reasoning-end' };
+    let roundReasoning = '';
+    let roundContent = '';
+    let roundFinishReason = '';
+    let rawToolCalls: ProxyToolCall[] = [];
+    let streamedContentThisRound = false;
+
+    if (contentType.includes('text/event-stream') && res.body) {
+      const toolCallAcc = new Map<number, { id: string; name: string; arguments: string }>();
+      let roundReasoningPrefixInserted = false;
+
+      for await (const sseEvent of parseOpenAiSseStream(res.body, signal)) {
+        if (sseEvent.error) {
+          throw new Error(
+            formatAiProxyError(
+              { status: 502, code: sseEvent.error.code ?? 'UPSTREAM_ERROR' },
+              getSnapshot().locale,
+            ),
+          );
+        }
+
+        if (sseEvent.reasoningDelta) {
+          if (sawAnyReasoning && !roundReasoningPrefixInserted && roundReasoning.length === 0) {
+            roundReasoningPrefixInserted = true;
+            yield { type: 'reasoning', delta: '\n\n' };
+          }
+          sawAnyReasoning = true;
+          roundReasoning += sseEvent.reasoningDelta;
+          yield {
+            type: 'reasoning',
+            delta: getSnapshot().maskText(sseEvent.reasoningDelta),
+          };
+        }
+
+        if (sseEvent.toolCallDeltas && sseEvent.toolCallDeltas.length > 0) {
+          for (const tcDelta of sseEvent.toolCallDeltas) {
+            const existing = toolCallAcc.get(tcDelta.index) ?? {
+              id: '',
+              name: '',
+              arguments: '',
+            };
+            if (tcDelta.id) existing.id = tcDelta.id;
+            if (tcDelta.name) existing.name += tcDelta.name;
+            if (tcDelta.arguments) existing.arguments += tcDelta.arguments;
+            toolCallAcc.set(tcDelta.index, existing);
+          }
+        }
+
+        if (sseEvent.contentDelta) {
+          const endEv = ensureReasoningEnded();
+          if (endEv) yield endEv;
+          notifyWritingOnce();
+          const maskedDelta = getSnapshot().maskText(sseEvent.contentDelta);
+          if (totalStreamedText.length > 0 && !streamedContentThisRound) {
+            totalStreamedText += '\n\n';
+            yield { type: 'text', delta: '\n\n' };
+          }
+          streamedContentThisRound = true;
+          roundContent += sseEvent.contentDelta;
+          totalStreamedText += maskedDelta;
+          yield { type: 'text', delta: maskedDelta };
+        }
+
+        if (sseEvent.finishReason) {
+          roundFinishReason = sseEvent.finishReason;
+        }
+      }
+
+      const sortedEntries = [...toolCallAcc.entries()].sort((a, b) => a[0] - b[0]);
+      rawToolCalls = sortedEntries
+        .filter(([, item]) => item.name.trim().length > 0)
+        .map(([idx, item]) => ({
+          id: item.id.trim() || `bi-tool-${Date.now()}-${round}-${idx}`,
+          type: 'function' as const,
+          function: {
+            name: item.name.trim(),
+            arguments: item.arguments || '{}',
+          },
+        }));
+    } else {
+      // Backwards-compatible JSON response path
+      const json = (await res.json().catch(() => null)) as ProxyChatResponse | null;
+      if (!json?.ok || !isAssistantPayload(json.message)) {
+        throw new Error(
+          formatAiProxyError(
+            {
+              status: res.status,
+              code: json?.code ?? (json === null ? 'PROXY_UNAVAILABLE' : undefined),
+              retryAfterSeconds: json?.retryAfterSeconds,
+            },
+            getSnapshot().locale,
+          ),
+        );
+      }
+
+      const msg = json.message;
+      roundFinishReason = typeof json.finishReason === 'string' ? json.finishReason : '';
+      const reasoning =
+        typeof msg.reasoning_content === 'string' && msg.reasoning_content.trim()
+          ? msg.reasoning_content.trim()
+          : '';
+      if (reasoning) {
+        if (sawAnyReasoning) {
+          yield { type: 'reasoning', delta: '\n\n' };
+        }
+        sawAnyReasoning = true;
+        roundReasoning = reasoning;
+        yield {
+          type: 'reasoning',
+          delta: getSnapshot().maskText(reasoning),
+        };
+      }
+
+      rawToolCalls = Array.isArray(msg.tool_calls)
+        ? msg.tool_calls.map((tc, idx) => ({
+            id: tc.id?.trim() || `bi-tool-${Date.now()}-${round}-${idx}`,
+            type: 'function' as const,
+            function: {
+              name: tc.function?.name?.trim() || 'unknown',
+              arguments:
+                typeof tc.function?.arguments === 'string'
+                  ? tc.function.arguments
+                  : JSON.stringify(tc.function?.arguments ?? {}),
+            },
+          }))
+        : [];
+      roundContent = typeof msg.content === 'string' ? msg.content.trim() : '';
     }
 
-    const rawToolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
     if (allowTools && rawToolCalls.length > 0) {
       const normalizedToolCalls: ProxyToolCall[] = rawToolCalls.map((tc, idx) => ({
         id: tc.id?.trim() || `bi-tool-${Date.now()}-${round}-${idx}`,
@@ -388,9 +740,9 @@ export async function* executeAgenticChatTurn(params: {
       // Preserve reasoning_content alongside tool_calls for thinking MaaS models (DeepSeek/Kimi/Qwen3).
       conversation.push({
         role: 'assistant',
-        content: msg.content ?? null,
+        content: roundContent || null,
         tool_calls: normalizedToolCalls,
-        ...(reasoning ? { reasoning_content: reasoning } : {}),
+        ...(roundReasoning.trim() ? { reasoning_content: roundReasoning.trim() } : {}),
       });
 
       for (const tc of normalizedToolCalls) {
@@ -452,25 +804,39 @@ export async function* executeAgenticChatTurn(params: {
       continue;
     }
 
-    finalContent = typeof msg.content === 'string' ? msg.content.trim() : '';
+    // Final non-tool round: if content arrived via JSON mode (not yet streamed), emit it now.
+    if (!streamedContentThisRound && roundContent) {
+      const endEv = ensureReasoningEnded();
+      if (endEv) yield endEv;
+      notifyWritingOnce();
+      const text = getSnapshot().maskText(roundContent);
+      const chunkSize = 32;
+      for (let i = 0; i < text.length; i += chunkSize) {
+        const chunk = text.slice(i, i + chunkSize);
+        totalStreamedText += chunk;
+        yield { type: 'text', delta: chunk };
+        if (streamChunkDelayMs > 0) {
+          await sleep(streamChunkDelayMs, signal);
+        }
+      }
+    }
+
+    if (roundFinishReason === 'length' && totalStreamedText.trim().length > 0) {
+      const notice = formatLengthTruncationNotice(totalStreamedText, getSnapshot().locale);
+      totalStreamedText += notice;
+      yield { type: 'text', delta: notice };
+    }
     break;
   }
 
-  if (!finalContent) {
+  if (!totalStreamedText.trim()) {
     throw new Error(
       formatAiProxyError({ status: 502, code: 'UPSTREAM_EMPTY' }, getSnapshot().locale),
     );
   }
 
-  onWriting?.();
-  const text = getSnapshot().maskText(finalContent);
-  const chunkSize = 32;
-  for (let i = 0; i < text.length; i += chunkSize) {
-    yield { type: 'text', delta: text.slice(i, i + chunkSize) };
-    if (streamChunkDelayMs > 0) {
-      await sleep(streamChunkDelayMs, signal);
-    }
-  }
+  const endEv = ensureReasoningEnded();
+  if (endEv) yield endEv;
 }
 
 export function AiAssistantPanel() {
@@ -500,6 +866,7 @@ export function AiAssistantPanel() {
   } = useI18n();
 
   const activeUserId = effectivePermissions.userId || 'anonymous';
+  const chatStorageKey = getAiChatStorageKey(effectivePermissions.userId);
   const [chatSessionKey, setChatSessionKey] = useState(0);
   const [seedMessages, setSeedMessages] = useState<AiChatMessage[] | undefined>(undefined);
   const [activeChatTitle, setActiveChatTitle] = useState<string | undefined>(undefined);
@@ -714,6 +1081,7 @@ export function AiAssistantPanel() {
         <AiChat
           key={`${activeUserId}-${chatSessionKey}`}
           className={styles.chatRoot}
+          storageKey={chatStorageKey}
           locale={locale}
           models={models}
           defaultModel="novapulse-maas-agent"

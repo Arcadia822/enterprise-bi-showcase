@@ -602,14 +602,20 @@ function isPreviousLineInTable(text: string, lineStart: number): boolean {
  * block changes shape after it appears.
  */
 export function nextCut(text: string, from: number, words: number, final: boolean): number {
+  if (from >= text.length) return text.length;
+  const stepWords = Math.max(1, words);
   let i = from;
-  for (let n = 0; n < words && i < text.length; n += 1) i = wordEnd(text, i);
+  for (let n = 0; n < stepWords && i < text.length; n += 1) i = wordEnd(text, i);
   if (i >= text.length && !final) {
     let j = text.length;
     while (j > from && !isSpace(text[j - 1])) j -= 1;
     i = j;
   }
-  if (i <= from) return from;
+  if (i <= from) return final ? text.length : from;
+  const clamp = (cut: number) => {
+    const bounded = Math.min(text.length, Math.max(from, cut));
+    return final && bounded <= from ? text.length : bounded;
+  };
   for (let guard = 0; guard < 6; guard += 1) {
     // When `i` sits right after `\n`, inspect the line that just ended rather than an empty trailing line.
     const probe = i > from && text[i - 1] === "\n" ? i - 1 : i;
@@ -619,7 +625,7 @@ export function nextCut(text: string, from: number, words: number, final: boolea
     const line = stripCr(text.slice(lineStart, lineEnd));
 
     if (FENCE.test(line)) {
-      if (newline !== -1) return Math.max(i, newline + 1);
+      if (newline !== -1) return clamp(Math.max(i, newline + 1));
       return final ? text.length : Math.max(from, lineStart);
     }
 
@@ -631,7 +637,7 @@ export function nextCut(text: string, from: number, words: number, final: boolea
           return final ? text.length : Math.max(from, lineStart);
         }
         if (hasUnescapedPipe(line)) {
-          return Math.max(i, newline + 1);
+          return clamp(Math.max(i, newline + 1));
         }
       }
     }
@@ -645,7 +651,7 @@ export function nextCut(text: string, from: number, words: number, final: boolea
     if (prevIsHeaderCandidate) {
       const aligns = parseTableAlignments(line);
       if (aligns && splitTableCells(prevLine, 0).length === aligns.length) {
-        if (newline !== -1) return Math.max(i, newline + 1);
+        if (newline !== -1) return clamp(Math.max(i, newline + 1));
         return final ? text.length : Math.max(from, prevStart);
       }
       if (newline === -1 && !final && isPartialTableDelimiterPrefix(line)) {
@@ -658,7 +664,7 @@ export function nextCut(text: string, from: number, words: number, final: boolea
       return Math.max(from, lineStart);
     }
     if (HR.test(line)) {
-      if (newline !== -1) return Math.max(i, newline + 1);
+      if (newline !== -1) return clamp(Math.max(i, newline + 1));
       return final ? text.length : Math.max(from, lineStart);
     }
 
@@ -674,7 +680,7 @@ export function nextCut(text: string, from: number, words: number, final: boolea
 
       const aligns = parseTableAlignments(nextLine);
       if (aligns && splitTableCells(line, 0).length === aligns.length) {
-        if (nextNewline !== -1) return Math.max(i, nextNewline + 1);
+        if (nextNewline !== -1) return clamp(Math.max(i, nextNewline + 1));
         return final ? text.length : Math.max(from, lineStart);
       }
       // Only wait when the next line is STILL incomplete (`nextNewline === -1`) AND could still become a delimiter.
@@ -693,7 +699,7 @@ export function nextCut(text: string, from: number, words: number, final: boolea
     }
     break;
   }
-  return i;
+  return clamp(i);
 }
 
 function segmentsToPlainText(segments: Segment[]): string {
