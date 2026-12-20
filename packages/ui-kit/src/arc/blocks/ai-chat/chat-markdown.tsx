@@ -541,7 +541,11 @@ function parseBlocks(lines: string[], offsets: number[], sourceLength: number, d
 }
 
 export function parseMarkdown(source: string): Block[] {
-  const rawLines = source.split("\n");
+  const cleanSource =
+    source.includes("\u2060") || source.includes("\u2061")
+      ? source.replace(/[\u2060\u2061]/g, "")
+      : source;
+  const rawLines = cleanSource.split("\n");
   const lines: string[] = [];
   const offsets: number[] = [];
   let at = 0;
@@ -550,7 +554,7 @@ export function parseMarkdown(source: string): Block[] {
     lines.push(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
     at += rawLine.length + 1;
   }
-  return parseBlocks(lines, offsets, source.length, 0);
+  return parseBlocks(lines, offsets, cleanSource.length, 0);
 }
 
 /* The reveal clock ------------------------------------------------------------------------------------------------ */
@@ -806,34 +810,36 @@ function highlight(value: string): ReactNode {
   return out.length === 1 ? out[0] : out;
 }
 
-function SourcePreview({ source, n }: { source: ChatSource; n: number }) {
+function SourcePreview({ source, n, transformText }: { source: ChatSource; n: number; transformText?: (value: string) => string }) {
   const Mark = source.mark;
+  const fmt = (v: string) => (transformText ? transformText(v) : v);
   return <div className={styles.sourcePreview}>
     <p className={styles.sourceSite}>
       {Mark ? <Mark className={styles.sourceMark} style={{ color: source.color }} aria-hidden="true" /> : <Globe className={styles.sourceMark} size={14} strokeWidth={1.75} aria-hidden="true" />}
       <span>{domainOf(source.url)}</span>
       <span className={styles.sourceN}>{n}</span>
     </p>
-    <p className={styles.sourceTitle}>{source.title}</p>
-    {source.snippet && <p className={styles.sourceSnippet}>{source.snippet}</p>}
+    <p className={styles.sourceTitle}>{fmt(source.title)}</p>
+    {source.snippet && <p className={styles.sourceSnippet}>{fmt(source.snippet)}</p>}
   </div>;
 }
 
-function CiteChip({ n, source, fresh }: { n: number; source?: ChatSource; fresh: boolean }) {
+function CiteChip({ n, source, fresh, transformText }: { n: number; source?: ChatSource; fresh: boolean; transformText?: (value: string) => string }) {
   const className = [styles.cite, fresh ? styles.chunk : ""].filter(Boolean).join(" ");
   const href = source ? safeHref(source.url) : null;
   if (!source || !href) return <span className={className} data-missing="">{n}</span>;
-  return <HoverCard side="top" align="center" openDelay={220} className={styles.sourceCard} content={<SourcePreview source={source} n={n} />}>
-    <a className={className} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Source ${n}: ${source.title}, ${domainOf(source.url)}`}>{n}</a>
+  const displayTitle = transformText ? transformText(source.title) : source.title;
+  return <HoverCard side="top" align="center" openDelay={220} className={styles.sourceCard} content={<SourcePreview source={source} n={n} transformText={transformText} />}>
+    <a className={className} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Source ${n}: ${displayTitle}, ${domainOf(source.url)}`}>{n}</a>
   </HoverCard>;
 }
 
-function Segments({ segments, marks, sources }: { segments: Segment[]; marks?: number[]; sources: ChatSource[] }) {
+function Segments({ segments, marks, sources, transformText }: { segments: Segment[]; marks?: number[]; sources: ChatSource[]; transformText?: (value: string) => string }) {
   return segments.map((segment, idx) => {
-    if ("cite" in segment) return <CiteChip key={`c${segment.start}-${idx}`} n={segment.cite} source={sources[segment.cite - 1]} fresh={!!marks} />;
+    if ("cite" in segment) return <CiteChip key={`c${segment.start}-${idx}`} n={segment.cite} source={sources[segment.cite - 1]} fresh={!!marks} transformText={transformText} />;
     if ("link" in segment) {
       return <a key={`l${segment.start}-${idx}`} className={styles.mdLink} href={segment.href} target="_blank" rel="noopener noreferrer">
-        <Segments segments={segment.segments} marks={marks} sources={sources} />
+        <Segments segments={segment.segments} marks={marks} sources={sources} transformText={transformText} />
       </a>;
     }
     const body = pieces(segment.text, segment.start, marks);
@@ -859,8 +865,8 @@ function CodeBlock({ block, marks }: { block: Extract<Block, { kind: "code" }>; 
   </div>;
 }
 
-function HeadingBlock({ block, marks, sources }: { block: Extract<Block, { kind: "h" }>; marks?: number[]; sources: ChatSource[] }) {
-  const content = <Segments segments={block.segments} marks={marks} sources={sources} />;
+function HeadingBlock({ block, marks, sources, transformText }: { block: Extract<Block, { kind: "h" }>; marks?: number[]; sources: ChatSource[]; transformText?: (value: string) => string }) {
+  const content = <Segments segments={block.segments} marks={marks} sources={sources} transformText={transformText} />;
   const props = { className: styles.heading, "data-level": block.level };
   switch (block.level) {
     case 1: return <h1 {...props}>{content}</h1>;
@@ -879,14 +885,14 @@ function alignClass(align: TableAlign): string | undefined {
   return undefined;
 }
 
-function TableBlock({ block, marks, sources }: { block: Extract<Block, { kind: "table" }>; marks?: number[]; sources: ChatSource[] }) {
+function TableBlock({ block, marks, sources, transformText }: { block: Extract<Block, { kind: "table" }>; marks?: number[]; sources: ChatSource[]; transformText?: (value: string) => string }) {
   return <ScrollArea axis="horizontal" className={[styles.tableWrap, marks ? styles.chunk : ""].filter(Boolean).join(" ")}>
     <table className={styles.table}>
       <thead>
         <tr>
           {block.headers.map((header, idx) => (
             <th key={`${header.start}-${idx}`} className={alignClass(header.align)} data-align={header.align ?? undefined}>
-              <Segments segments={header.segments} marks={marks} sources={sources} />
+              <Segments segments={header.segments} marks={marks} sources={sources} transformText={transformText} />
             </th>
           ))}
         </tr>
@@ -898,7 +904,7 @@ function TableBlock({ block, marks, sources }: { block: Extract<Block, { kind: "
               const align = block.headers[cellIdx]?.align ?? null;
               return (
                 <td key={`${cell.start}-${cellIdx}`} className={alignClass(align)} data-align={align ?? undefined}>
-                  <Segments segments={cell.segments} marks={marks} sources={sources} />
+                  <Segments segments={cell.segments} marks={marks} sources={sources} transformText={transformText} />
                 </td>
               );
             })}
@@ -909,19 +915,19 @@ function TableBlock({ block, marks, sources }: { block: Extract<Block, { kind: "
   </ScrollArea>;
 }
 
-function Blocks({ blocks, marks, sources }: { blocks: Block[]; marks?: number[]; sources: ChatSource[] }) {
+function Blocks({ blocks, marks, sources, transformText }: { blocks: Block[]; marks?: number[]; sources: ChatSource[]; transformText?: (value: string) => string }) {
   return blocks.map(block => {
     if (block.kind === "code") return <CodeBlock key={`code${block.start}`} block={block} marks={marks} />;
     if (block.kind === "hr") return <hr key={`hr${block.start}`} className={styles.hr} />;
     if (block.kind === "blockquote") {
       return <blockquote key={`bq${block.start}`} className={styles.blockquote}>
-        <Blocks blocks={block.blocks} marks={marks} sources={sources} />
+        <Blocks blocks={block.blocks} marks={marks} sources={sources} transformText={transformText} />
       </blockquote>;
     }
-    if (block.kind === "table") return <TableBlock key={`table${block.start}`} block={block} marks={marks} sources={sources} />;
-    if (block.kind === "h") return <HeadingBlock key={`h${block.start}`} block={block} marks={marks} sources={sources} />;
-    if (block.kind === "p") return <p key={`p${block.start}`} className={styles.paragraph}><Segments segments={block.segments} marks={marks} sources={sources} /></p>;
-    const items = block.items.map(item => <li key={item.start} className={marks ? styles.chunk : undefined}><Segments segments={item.segments} marks={marks} sources={sources} /></li>);
+    if (block.kind === "table") return <TableBlock key={`table${block.start}`} block={block} marks={marks} sources={sources} transformText={transformText} />;
+    if (block.kind === "h") return <HeadingBlock key={`h${block.start}`} block={block} marks={marks} sources={sources} transformText={transformText} />;
+    if (block.kind === "p") return <p key={`p${block.start}`} className={styles.paragraph}><Segments segments={block.segments} marks={marks} sources={sources} transformText={transformText} /></p>;
+    const items = block.items.map(item => <li key={item.start} className={marks ? styles.chunk : undefined}><Segments segments={item.segments} marks={marks} sources={sources} transformText={transformText} /></li>);
     return block.kind === "ol"
       ? <ol key={`ol${block.start}`} className={styles.list} start={block.first !== 1 ? block.first : undefined}>{items}</ol>
       : <ul key={`ul${block.start}`} className={styles.list}>{items}</ul>;
@@ -935,11 +941,12 @@ export interface MarkdownProps {
   /** Chunk start offsets while streaming; leave undefined for settled text. */
   marks?: number[];
   sources?: ChatSource[];
+  transformText?: (value: string) => string;
 }
 
-export const Markdown = memo(function Markdown({ source, shown, marks, sources = [] }: MarkdownProps) {
+export const Markdown = memo(function Markdown({ source, shown, marks, sources = [], transformText }: MarkdownProps) {
   const blocks = parseMarkdown(shown === undefined ? source : source.slice(0, shown));
   return <div className={styles.markdown}>
-    <Blocks blocks={blocks} marks={marks} sources={sources} />
+    <Blocks blocks={blocks} marks={marks} sources={sources} transformText={transformText} />
   </div>;
 });

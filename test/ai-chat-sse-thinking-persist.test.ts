@@ -16,8 +16,10 @@ import {
   getAiChatStorageKey,
   parseOpenAiSseStream,
   purgeAllPersistedAiChats,
+  trimConversationToPayloadBudget,
 } from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
-import { maskFreeformText } from '../domains/novapulse/web/lib/privacy-mask.ts';
+import { PII_SENTINEL, maskFreeformText } from '../domains/novapulse/web/lib/privacy-mask.ts';
+import { purgeLocalAuthAndDataCaches } from '../packages/bi-shell/src/auth/auth-client.ts';
 import {
   buildAuthorizedBootstrapDataset,
   unpackShowcaseBootstrap,
@@ -958,5 +960,147 @@ describe('SHOWCASE-AI-SSE: localStorage Chat Persistence & Cross-Persona V3 Isol
     expect(reloadedSingleHuge).not.toBeNull();
     const reloadedSinglePath = walk(reloadedSingleHuge!.chats[0]!.thread);
     expect(reloadedSinglePath[reloadedSinglePath.length - 1]?.version.prompt).toBe('Q-23');
+  });
+
+  test('Round 2 P1 regressions: sentinel-free Markdown masking, cold-boot cache purge, UTF-8 body budget, implicit-index SSE tool calls, TTFT timer & multi-version pruning', async () => {
+    // P1 #1: Sentinel-free masking + parseMarkdown strips U+2060 so line-1 GFM tables/headings/fences NEVER collapse;
+    // pre-sentineled values are never double-obfuscated.
+    const line1Table = '| 合同 | 金额 |\n| :--- | ---: |\n| NP-2026-0101 | ¥18.6M |';
+    const maskedNoSentinel = maskFreeformText(line1Table, true, false);
+    expect(maskedNoSentinel.startsWith(PII_SENTINEL)).toBe(false);
+    expect(maskedNoSentinel).not.toContain('18.6M');
+    const blocksNoSentinel = parseMarkdown(maskedNoSentinel);
+    expect(blocksNoSentinel[0]?.kind).toBe('table');
+
+    // Even if a pre-sentineled string reaches parseMarkdown, defense-in-depth preserves line-1 table & heading
+    const withSentinel = `${PII_SENTINEL}${line1Table}`;
+    expect(parseMarkdown(withSentinel)[0]?.kind).toBe('table');
+    expect(parseMarkdown(`${PII_SENTINEL}### 标题`)[0]?.kind).toBe('h');
+
+    // Idempotent masking: already-sentineled token is NOT double-obfuscated
+    const onceMasked = maskFreeformText('¥18.6M', true, true);
+    expect(onceMasked.startsWith(PII_SENTINEL)).toBe(true);
+    const secondPass = maskFreeformText(`总金额 ${onceMasked} 备注`, true, false);
+    expect(secondPass).toContain(onceMasked.slice(1));
+
+    // P1 #2: Cold-boot purgeLocalAuthAndDataCaches('novapulse_bi') clears novapulse_ai_chats_v1:*
+    const bootStorage = createMemoryStorage();
+    bootStorage.setItem('novapulse_ai_chats_v1:np_u01', '{"version":1,"currentId":"c1","chats":[]}');
+    bootStorage.setItem('novapulse_bi:session', 'old');
+    await purgeLocalAuthAndDataCaches('novapulse_bi', {
+      storage: bootStorage,
+      sessionStorage: createMemoryStorage(),
+      cacheStorage: null,
+      getOpfsDirectory: null,
+      indexedDb: null,
+    });
+    expect(bootStorage.getItem('novapulse_ai_chats_v1:np_u01')).toBeNull();
+    expect(bootStorage.getItem('novapulse_bi:session')).toBeNull();
+
+    // P1 #3: Multi-turn CJK wide-table history + tool calls stays strictly <= 220 KB UTF-8 and <= 96 messages
+    const hugeCjkTable = '亚太核心交付项目明细表数据行'.repeat(1800); // ~25.2k chars (~75KB UTF-8)
+    const heavyConversation = [
+      { role: 'system' as const, content: 'System prompt' },
+      { role: 'user' as const, content: '第一轮提问' },
+      { role: 'assistant' as const, content: hugeCjkTable },
+      { role: 'user' as const, content: '第二轮提问' },
+      { role: 'assistant' as const, content: hugeCjkTable },
+      { role: 'user' as const, content: '第三轮提问' },
+      { role: 'assistant' as const, content: hugeCjkTable },
+      { role: 'user' as const, content: '第四轮提问' },
+      { role: 'assistant' as const, content: hugeCjkTable },
+      { role: 'user' as const, content: '当前最新提问' },
+    ];
+    const budgeted = trimConversationToPayloadBudget(heavyConversation, [], 220 * 1024, 96);
+    const budgetedBytes = new TextEncoder().encode(JSON.stringify({ messages: budgeted })).byteLength;
+    expect(budgetedBytes).toBeLessThanOrEqual(220 * 1024);
+    expect(budgeted[0]?.role).toBe('system');
+    expect(budgeted[budgeted.length - 1]?.content).toBe('当前最新提问');
+
+    // P1 #4: Upstream SSE omitting `index` across 2 parallel multi-chunk tool calls assigns stable distinct slots
+    const implicitIdxStream = createNormalizedSseStream(
+      makeChunkedStream([
+        'data: {"choices":[{"delta":{"tool_calls":[{"id":"call_a","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"lim"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"it\\":2}"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"id":"call_b","type":"function","function":{"name":"bi_query_collections","arguments":"{\\"lim"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"it\\":3}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+      { fallbackModel: 'maas-v1' },
+    );
+    const { directoryUsers, eff, dataset } = loadAgenticFixtures();
+    let implicitRound = 0;
+    const executedToolNames: string[] = [];
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '同时查项目和回款' }],
+      getSnapshot: () => ({
+        route: 'overview',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => s,
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'sse-implicit-idx',
+      fetchImpl: async () => {
+        implicitRound += 1;
+        if (implicitRound === 1) {
+          return new Response(implicitIdxStream, {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          });
+        }
+        return new Response(
+          makeChunkedStream([
+            'data: {"choices":[{"delta":{"content":"两个工具均已正确并行执行。"},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      },
+      streamChunkDelayMs: 0,
+    })) {
+      if (ev.type === 'tool' && ev.tool.status === 'done') {
+        executedToolNames.push(ev.tool.input?.[0] ?? '');
+      }
+    }
+    expect(implicitRound).toBe(2);
+    expect(executedToolNames.length).toBe(2);
+    expect(executedToolNames[0]).toContain('bi_query_projects({"limit":2})');
+    expect(executedToolNames[1]).toContain('bi_query_collections({"limit":3})');
+
+    // P2: Single-turn multi-version chat >512 KB UTF-8 prunes non-active versions instead of failing persistence
+    const mvStorage = createMemoryStorage();
+    const mvThread = threadFrom(
+      [
+        { role: 'user', content: '重试多次的宽表' },
+        { role: 'assistant', content: '行'.repeat(28_000) },
+      ],
+      'novapulse-maas-agent',
+      'mvbig',
+    );
+    const rootT = mvThread.turns[mvThread.root!]!;
+    const baseV = rootT.versions[0]!;
+    rootT.versions = Array.from({ length: 8 }, (_, idx) => ({
+      ...baseV,
+      id: `mvbig-v${idx}`,
+      prompt: `Retry-${idx}`,
+      reply: { ...baseV.reply, id: `mvbig-r${idx}`, text: `V${idx}-` + '宽'.repeat(28_000), shown: 28_003 },
+    }));
+    rootT.active = 7;
+    expect(
+      savePersistedChatState(
+        'novapulse_ai_chats_v1:np_mvbig',
+        [{ id: 'chat-mvbig', title: 'Big MV', group: '今天', thread: mvThread }],
+        'chat-mvbig',
+        mvStorage,
+      ),
+    ).toBe(true);
+    const restoredMvBig = loadPersistedChatState('novapulse_ai_chats_v1:np_mvbig', mvStorage);
+    expect(walk(restoredMvBig!.chats[0]!.thread)[0]?.version.prompt).toBe('Retry-7');
   });
 });

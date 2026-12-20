@@ -309,6 +309,30 @@ export function maskFreeformText(
   salt?: number,
 ): string {
   if (!masked || !text) return text;
+  if (text.startsWith(PII_SENTINEL)) {
+    return includeSentinel ? text : stripSentinel(text);
+  }
+  if (text.includes(PII_SENTINEL)) {
+    const parts = text.split(PII_SENTINEL);
+    const outParts: string[] = [];
+    for (let idx = 0; idx < parts.length; idx += 1) {
+      const part = parts[idx] ?? '';
+      if (idx === 0) {
+        outParts.push(maskFreeformText(part, true, false, salt));
+      } else {
+        const tokenEnd = part.search(/[\s,，。；;：:()（）\[\]【】|]/);
+        if (tokenEnd === -1) {
+          outParts.push(part);
+        } else {
+          outParts.push(
+            part.slice(0, tokenEnd) + maskFreeformText(part.slice(tokenEnd), true, false, salt),
+          );
+        }
+      }
+    }
+    const joined = outParts.join('');
+    return includeSentinel && joined !== text ? `${PII_SENTINEL}${joined}` : joined;
+  }
   let out = stripSentinel(text);
   out = replaceWithBounds(out, PROJECT_RE, (m) => obfuscateProjectName(m, true, false, salt));
   out = replaceWithBounds(out, CONTRACT_RE, (m) => obfuscateContractNo(m, true, false, salt));

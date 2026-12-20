@@ -15,7 +15,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const MAX_BODY_BYTES = 256 * 1024;
-const MAX_MESSAGES = 64;
+const MAX_MESSAGES = 96;
 const MAX_MESSAGE_CONTENT_CHARS = 32_000;
 const MAX_SSE_LINE_BUFFER_CHARS = 512 * 1024;
 const MAX_SSE_EVENT_DATA_CHARS = 512 * 1024;
@@ -694,7 +694,7 @@ export function normalizeUpstreamChatPayload(
 }
 
 export interface NormalizedSseToolCallDelta {
-  readonly index: number;
+  readonly index?: number;
   readonly id?: string;
   readonly type?: 'function';
   readonly function?: {
@@ -731,12 +731,10 @@ function extractDeltaToolCalls(rawDelta: Record<string, unknown>): readonly Norm
     const entry = rawList[i];
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const obj = entry as Record<string, unknown>;
-    const rawIndex =
-      typeof obj.index === 'number' && Number.isInteger(obj.index) && obj.index >= 0
-        ? obj.index
-        : i;
-    if (rawIndex >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
-    const index = rawIndex;
+    const hasExplicitIndex =
+      typeof obj.index === 'number' && Number.isInteger(obj.index) && obj.index >= 0;
+    if (hasExplicitIndex && (obj.index as number) >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
+    const index = hasExplicitIndex ? (obj.index as number) : undefined;
     const id =
       typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 128) : undefined;
     const fnObj =
@@ -753,7 +751,7 @@ function extractDeltaToolCalls(rawDelta: Record<string, unknown>): readonly Norm
           : undefined;
     if (!id && !name && argsStr === undefined) continue;
     out.push({
-      index,
+      ...(index !== undefined ? { index } : {}),
       ...(id ? { id } : {}),
       type: 'function',
       ...(name !== undefined || argsStr !== undefined
@@ -901,6 +899,44 @@ export function createNormalizedSseStream(
   let lastModel = fallbackModel;
   let doneSent = false;
   let streamClosed = false;
+  const implicitToolIdToSlot = new Map<string, number>();
+  const usedToolSlots = new Set<number>();
+  let lastImplicitToolSlot = 0;
+  let nextImplicitToolSlot = 0;
+
+  const assignStableToolSlots = (
+    toolCalls: readonly NormalizedSseToolCallDelta[],
+  ): readonly NormalizedSseToolCallDelta[] => {
+    const out: NormalizedSseToolCallDelta[] = [];
+    for (const tc of toolCalls) {
+      let slot: number;
+      if (tc.index !== undefined) {
+        slot = tc.index;
+        usedToolSlots.add(slot);
+        if (tc.id) implicitToolIdToSlot.set(tc.id, slot);
+      } else if (tc.id) {
+        const mapped = implicitToolIdToSlot.get(tc.id);
+        if (mapped !== undefined) {
+          slot = mapped;
+        } else {
+          while (usedToolSlots.has(nextImplicitToolSlot) && nextImplicitToolSlot < MAX_TOOL_CALLS_PER_MESSAGE) {
+            nextImplicitToolSlot += 1;
+          }
+          if (nextImplicitToolSlot >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
+          slot = nextImplicitToolSlot;
+          usedToolSlots.add(slot);
+          implicitToolIdToSlot.set(tc.id, slot);
+        }
+        lastImplicitToolSlot = slot;
+      } else {
+        slot = lastImplicitToolSlot;
+        usedToolSlots.add(slot);
+      }
+      if (slot >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
+      out.push({ ...tc, index: slot });
+    }
+    return out;
+  };
 
   const closeStream = (streamController: ReadableStreamDefaultController<Uint8Array>) => {
     if (streamClosed) return;
@@ -998,13 +1034,26 @@ export function createNormalizedSseStream(
           sawFinishReason = true;
         }
 
+        const normalizedToolCalls = event.delta.tool_calls?.length
+          ? assignStableToolSlots(event.delta.tool_calls)
+          : undefined;
+        const outgoingDelta: NormalizedSseDelta =
+          normalizedToolCalls && normalizedToolCalls.length > 0
+            ? { ...event.delta, tool_calls: normalizedToolCalls }
+            : {
+                ...(event.delta.reasoning_content
+                  ? { reasoning_content: event.delta.reasoning_content }
+                  : {}),
+                ...(event.delta.content ? { content: event.delta.content } : {}),
+              };
+
         streamController.enqueue(
           encodeSseChunk({
             model: event.model,
             choices: [
               {
                 index: 0,
-                delta: event.delta,
+                delta: outgoingDelta,
                 finish_reason: event.finish_reason,
               },
             ],

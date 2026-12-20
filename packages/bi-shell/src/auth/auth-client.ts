@@ -878,6 +878,10 @@ export async function purgeLocalAuthAndDataCaches(
   const preserveLocalKeys = options?.preserveLocalKeys ?? DEFAULT_PRESERVED_LOCAL_KEYS;
 
   clearPrefixedStorage(localStore, storagePrefix, preserveLocalKeys);
+  const domainBase = storagePrefix.replace(/_bi$/, '');
+  if (domainBase) {
+    clearPrefixedStorage(localStore, `${domainBase}_ai_chats_v1`, []);
+  }
   clearPrefixedStorage(sessionStore, storagePrefix, []);
 
   if (options?.clearCaches) {

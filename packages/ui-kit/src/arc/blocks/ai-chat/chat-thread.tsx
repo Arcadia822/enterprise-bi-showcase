@@ -58,7 +58,7 @@ function UserMessage({ turnId, version, busy, reduced, locale = "en", transformT
     </form> : <>
       <div className={cx(styles.userActions, styles.hoverable)}>
         <CopyAction text={displayPrompt} reduced={reduced} locale={locale} onCopied={actions.copied} />
-        <ActionButton label={isZh ? "编辑" : "Edit"} disabled={busy} onClick={() => { setDraft(version.prompt); setEditing(true); }}><Pencil size={15} strokeWidth={1.75} aria-hidden="true" /></ActionButton>
+        <ActionButton label={isZh ? "编辑" : "Edit"} disabled={busy || displayPrompt !== version.prompt} onClick={() => { setDraft(version.prompt); setEditing(true); }}><Pencil size={15} strokeWidth={1.75} aria-hidden="true" /></ActionButton>
       </div>
       <div className={styles.bubble}>
         {version.attachments && version.attachments.length > 0 && <ul className={styles.bubbleFiles} aria-label={isZh ? "附件" : "Attachments"}>
@@ -85,8 +85,8 @@ function AssistantReply({ turn, version, model, busy, reduced, locale = "en", tr
     {reply.tools.length > 0 && <Tools key={`tools-${reply.id}`} tools={reply.tools} reduced={reduced} locale={locale} transformText={transformText} />}
     {reply.shown > 0 && (
       isTransformed
-        ? <Markdown source={displayVisible} sources={reply.sources} />
-        : <Markdown source={reply.text} shown={reply.shown} marks={reply.marks} sources={reply.sources} />
+        ? <Markdown source={displayVisible} sources={reply.sources} transformText={transformText} />
+        : <Markdown source={reply.text} shown={reply.shown} marks={reply.marks} sources={reply.sources} transformText={transformText} />
     )}
     {reply.status === "stopped" && <p className={cx(styles.statusLine, styles.fadeIn)}><Square size={11} strokeWidth={0} fill="currentColor" aria-hidden="true" />{reply.shown ? (isZh ? "已停止生成" : "Stopped") : (isZh ? "回答开始前已中止" : "Stopped before answering")}</p>}
     {reply.status === "error" && <div className={cx(styles.error, styles.fadeIn)}>

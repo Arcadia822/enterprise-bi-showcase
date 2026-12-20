@@ -163,9 +163,22 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+function safeSlice(value: string, maxChars: number): string {
+  if (value.length <= maxChars) return value;
+  let end = Math.max(0, maxChars);
+  // Avoid splitting a UTF-16 surrogate pair at the slice boundary.
+  if (end > 0 && end < value.length) {
+    const code = value.charCodeAt(end - 1);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      end -= 1;
+    }
+  }
+  return value.slice(0, end);
+}
+
 function clipString(value: unknown, maxChars: number): string {
   if (typeof value !== "string") return "";
-  return value.length > maxChars ? value.slice(0, maxChars) : value;
+  return safeSlice(value, maxChars);
 }
 
 function sanitizeSource(raw: unknown): ChatSource | null {
@@ -644,6 +657,26 @@ export function savePersistedChatState(
     if (!trimmed) break;
     state = { ...state, chats: [trimmed] };
     serialized = JSON.stringify(state);
+  }
+
+  // If a single 1-turn chat still exceeds MAX_PERSISTED_STORAGE_BYTES (e.g. many retry versions), prune non-active versions.
+  if (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES && state.chats.length === 1) {
+    const only = state.chats[0];
+    const prunedTurns: Record<string, Turn> = {};
+    let prunedAny = false;
+    for (const [turnId, turn] of Object.entries(only.thread.turns)) {
+      if (turn.versions.length > 1) {
+        const activeVer = turn.versions[turn.active] ?? turn.versions[0];
+        prunedTurns[turnId] = { ...turn, versions: [activeVer], active: 0 };
+        prunedAny = true;
+      } else {
+        prunedTurns[turnId] = turn;
+      }
+    }
+    if (prunedAny) {
+      state = { ...state, chats: [{ ...only, thread: sanitizeThread({ root: only.thread.root, turns: prunedTurns }) }] };
+      serialized = JSON.stringify(state);
+    }
   }
 
   if (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES) {

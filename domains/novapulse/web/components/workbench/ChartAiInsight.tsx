@@ -95,7 +95,7 @@ function formatChartAiTurn(answer: ChartAiAnswer): string {
 
 export function useChartAiInsight(config: ChartAiConfig) {
   const { locale } = useI18n();
-  const { upsertChartAiChat, setAiOpen } = useWorkbench();
+  const { upsertChartAiChat, setAiOpen, effectivePermissions } = useWorkbench();
   const reduced = Boolean(useReducedMotion());
   const drawerId = useId();
 
@@ -111,6 +111,8 @@ export function useChartAiInsight(config: ChartAiConfig) {
   const streamTimerRef = useRef<number | null>(null);
   const chatIdRef = useRef<string | null>(null);
   const chatHistoryRef = useRef<AiChartChatMessage[]>([]);
+  const scopeSig = `${effectivePermissions.userId || ''}:${effectivePermissions.permHash || ''}`;
+  const prevScopeSigRef = useRef<string>(scopeSig);
 
   const clearTimers = useCallback(() => {
     if (thinkingTimerRef.current !== null) {
@@ -124,6 +126,20 @@ export function useChartAiInsight(config: ChartAiConfig) {
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
+
+  // Reset chart AI session refs & close drawer whenever persona or V3 permHash changes.
+  useEffect(() => {
+    if (prevScopeSigRef.current === scopeSig) return;
+    prevScopeSigRef.current = scopeSig;
+    clearTimers();
+    chatIdRef.current = null;
+    chatHistoryRef.current = [];
+    setOpenState(false);
+    setStatusState('idle');
+    setActiveDriverId(null);
+    setActiveFollowUpId(null);
+    setVisibleChars(0);
+  }, [scopeSig, clearTimers]);
 
   const currentAnswer = useMemo<ChartAiAnswer>(() => {
     if (activeFollowUpId && config.followUps?.length) {

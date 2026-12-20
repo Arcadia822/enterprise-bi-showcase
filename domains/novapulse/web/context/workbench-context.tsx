@@ -2500,15 +2500,35 @@ export function WorkbenchProvider({
 
   const prevAuthPhaseRef = useRef<BiShellAuthPhase>(authPhase);
   const prevResolvedScopeRef = useRef<string | null>(storageScopeKey);
+  const prevAiPermHashRef = useRef<string>(effectivePermissions.permHash || '');
+
+  // Clear in-memory chart AI sessions & pending prompts on same-user V3 permHash revocation,
+  // cache purge, or sandbox demo reset so stale privileged chart histories never reappear.
+  useEffect(() => {
+    const nextHash = effectivePermissions.permHash || '';
+    const prevHash = prevAiPermHashRef.current;
+    prevAiPermHashRef.current = nextHash;
+    if (prevHash && nextHash && prevHash !== nextHash) {
+      setAiChartSessions([]);
+      setActiveAiChartSessionId(null);
+      setPendingAiPrompt(null);
+    }
+  }, [effectivePermissions.permHash]);
+
+  useEffect(() => {
+    const onPurgeOrReset = () => {
+      setAiChartSessions([]);
+      setActiveAiChartSessionId(null);
+      setPendingAiPrompt(null);
+    };
+    window.addEventListener('bi:cache-purge', onPurgeOrReset);
+    return () => window.removeEventListener('bi:cache-purge', onPurgeOrReset);
+  }, []);
+
   useEffect(() => {
     const prev = prevAuthPhaseRef.current;
     prevAuthPhaseRef.current = authPhase;
-    if (prev === 'authenticated' && authPhase === 'unauthenticated') {
-      purgeLegacyUnscopedStorage(storagePrefix);
-      resetPrivacySessionSalt();
-      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-        window.dispatchEvent(new Event('bi:cache-purge'));
-      }
+    if (authPhase === 'unauthenticated' && prev !== 'unauthenticated') {
       if (typeof window !== 'undefined' && window.localStorage) {
         try {
           const aiKeys: string[] = [];
@@ -2521,12 +2541,19 @@ export function WorkbenchProvider({
           // ignore storage errors
         }
       }
-      prevResolvedScopeRef.current = null;
-      setHydratedScopeKey(null);
-      setActiveDrilldown(null);
       setAiChartSessions([]);
       setActiveAiChartSessionId(null);
       setPendingAiPrompt(null);
+    }
+    if (prev === 'authenticated' && authPhase === 'unauthenticated') {
+      purgeLegacyUnscopedStorage(storagePrefix);
+      resetPrivacySessionSalt();
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new Event('bi:cache-purge'));
+      }
+      prevResolvedScopeRef.current = null;
+      setHydratedScopeKey(null);
+      setActiveDrilldown(null);
       setAiOpenState(false);
       setSettingsOpen(false);
       setPermissionsTabState('allowlist');

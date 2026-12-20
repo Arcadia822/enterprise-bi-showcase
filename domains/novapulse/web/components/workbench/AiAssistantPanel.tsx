@@ -17,6 +17,7 @@ import {
 import type { Locale } from '@local-bi/contracts';
 import { useWorkbench } from '../../context/workbench-context.tsx';
 import { useI18n } from '../../i18n/context.tsx';
+import { maskFreeformText } from '../../lib/privacy-mask.ts';
 import {
   SHOWCASE_MCP_TOOLS,
   executeShowcaseMcpTool,
@@ -31,6 +32,8 @@ export const AI_CHAT_STORAGE_PREFIX = 'novapulse_ai_chats_v1:';
 const MAX_TOOL_RESULT_CHARS = 12_000;
 const MAX_HISTORY_MESSAGES = 11;
 const MAX_OUTGOING_MESSAGE_CHARS = 30_000;
+const MAX_PROXY_REQUEST_BYTES = 220 * 1024;
+const MAX_PROXY_MESSAGES = 96;
 const MAX_CLIENT_SSE_LINE_BUFFER_CHARS = 512 * 1024;
 const MAX_CLIENT_SSE_EVENT_DATA_CHARS = 512 * 1024;
 const MAX_CLIENT_SSE_DATA_LINES = 512;
@@ -392,9 +395,109 @@ function parseToolCallArgumentsStrict(
   return { ok: false };
 }
 
+function safeSliceText(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  let end = Math.max(0, maxChars);
+  if (end > 0 && end < text.length) {
+    const code = text.charCodeAt(end - 1);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      end -= 1;
+    }
+  }
+  return text.slice(0, end);
+}
+
 function clipOutgoingMessage(text: string, maxChars: number = MAX_OUTGOING_MESSAGE_CHARS): string {
   if (text.length <= maxChars) return text;
-  return `${text.slice(0, Math.max(0, maxChars - 1))}…`;
+  return `${safeSliceText(text, Math.max(0, maxChars - 1))}…`;
+}
+
+function measureUtf8Bytes(text: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).byteLength;
+  }
+  return text.length * 3;
+}
+
+export function trimConversationToPayloadBudget(
+  conversation: readonly ProxyChatMessage[],
+  tools: readonly unknown[],
+  maxBytes: number = MAX_PROXY_REQUEST_BYTES,
+  maxMessages: number = MAX_PROXY_MESSAGES,
+): ProxyChatMessage[] {
+  const estimate = (msgs: readonly ProxyChatMessage[]) =>
+    measureUtf8Bytes(
+      JSON.stringify({
+        messages: msgs,
+        tools,
+        tool_choice: 'auto',
+        temperature: 0.2,
+        stream: true,
+      }),
+    );
+
+  // Clone mutably so we never mutate caller references.
+  let msgs: ProxyChatMessage[] = conversation.map((m) => ({ ...m }));
+  if (msgs.length <= maxMessages && estimate(msgs) <= maxBytes) {
+    return msgs;
+  }
+
+  // Find index of the latest user turn (start of the active turn + its tool-calling trace).
+  let activeTurnStart = 1;
+  for (let i = msgs.length - 1; i >= 1; i -= 1) {
+    if (msgs[i]?.role === 'user') {
+      activeTurnStart = i;
+      break;
+    }
+  }
+
+  // Stage 1: Drop oldest prior history pairs (between system[0] and activeTurnStart) while maintaining user-first alternation.
+  while (
+    activeTurnStart > 1 &&
+    (msgs.length > maxMessages || estimate(msgs) > maxBytes)
+  ) {
+    const dropCount =
+      msgs[1]?.role === 'user' && msgs[2]?.role === 'assistant' && activeTurnStart >= 3 ? 2 : 1;
+    msgs = [msgs[0]!, ...msgs.slice(1 + dropCount)];
+    activeTurnStart -= dropCount;
+    while (activeTurnStart > 1 && msgs[1]?.role === 'assistant') {
+      msgs = [msgs[0]!, ...msgs.slice(2)];
+      activeTurnStart -= 1;
+    }
+  }
+
+  // Stage 2: Compact older-round reasoning_content (preserving the latest assistant message's reasoning if possible).
+  if (estimate(msgs) > maxBytes) {
+    for (let i = 1; i < msgs.length - 1 && estimate(msgs) > maxBytes; i += 1) {
+      const m = msgs[i];
+      if (m?.reasoning_content) {
+        const { reasoning_content: _dropped, ...rest } = m;
+        msgs[i] = rest;
+      }
+    }
+  }
+
+  // Stage 3: Compact large historical or earlier-round tool/assistant payloads until under UTF-8 budget.
+  for (const capChars of [8000, 4000, 2000]) {
+    if (estimate(msgs) <= maxBytes) break;
+    for (let i = 1; i < msgs.length && estimate(msgs) > maxBytes; i += 1) {
+      const m = msgs[i];
+      if (!m) continue;
+      if (typeof m.content === 'string' && m.content.length > capChars) {
+        msgs[i] = { ...m, content: clipOutgoingMessage(m.content, capChars) };
+      }
+      if (typeof m.reasoning_content === 'string' && m.reasoning_content.length > capChars) {
+        msgs[i] = { ...msgs[i]!, reasoning_content: clipOutgoingMessage(m.reasoning_content, capChars) };
+      }
+    }
+  }
+
+  // Stage 4: Hard message count guard (keep system + newest messages if somehow still > maxMessages).
+  if (msgs.length > maxMessages) {
+    msgs = [msgs[0]!, ...msgs.slice(-(maxMessages - 1))];
+  }
+
+  return msgs;
 }
 
 export function serializeToolResultForLlm(
@@ -585,6 +688,12 @@ export async function* executeAgenticChatTurn(params: {
     conversation: readonly ProxyChatMessage[],
     toolChoice: 'auto' | 'none',
   ): Promise<Response> => {
+    const boundedMessages = trimConversationToPayloadBudget(
+      conversation,
+      toolDefinitions,
+      MAX_PROXY_REQUEST_BYTES,
+      MAX_PROXY_MESSAGES,
+    );
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream, application/json',
@@ -597,7 +706,7 @@ export async function* executeAgenticChatTurn(params: {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          messages: conversation,
+          messages: boundedMessages,
           tools: toolDefinitions,
           tool_choice: toolChoice,
           temperature: 0.2,
@@ -666,10 +775,10 @@ export async function* executeAgenticChatTurn(params: {
   let thinkingPhaseStartMs: number | null = null;
   let writingNotified = false;
 
-  const beginThinkingPhase = () => {
+  const beginThinkingPhase = (anchorMs?: number) => {
     reasoningPhaseOpen = true;
     if (thinkingPhaseStartMs === null) {
-      thinkingPhaseStartMs = Date.now();
+      thinkingPhaseStartMs = typeof anchorMs === 'number' ? anchorMs : Date.now();
     }
   };
 
@@ -696,10 +805,13 @@ export async function* executeAgenticChatTurn(params: {
     onWriting?.();
   };
 
+  let lastRoundProducedText = false;
+
   // Real server LLM (SSE streaming with JSON fallback) + in-browser V3-permission-enforced tool-calling loop.
   // Allows up to MAX_AI_TOOL_ROUNDS tool turns plus one guaranteed final synthesis turn with tool_choice: 'none'.
   for (let round = 0; round <= MAX_AI_TOOL_ROUNDS; round += 1) {
     const allowTools = round < MAX_AI_TOOL_ROUNDS;
+    const roundRequestStartMs = Date.now();
     const res = await fetchProxyResponse(conversation, allowTools ? 'auto' : 'none');
     const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
 
@@ -708,11 +820,13 @@ export async function* executeAgenticChatTurn(params: {
     let roundFinishReason = '';
     let rawToolCalls: ProxyToolCall[] = [];
     let streamedContentThisRound = false;
+    lastRoundProducedText = false;
 
     if (contentType.includes('text/event-stream') && res.body) {
       const toolCallAcc = new Map<number, { id: string; name: string; arguments: string }>();
       let roundReasoningPrefixInserted = false;
       let nextImplicitSlot = 0;
+      let lastImplicitSlot = 0;
 
       for await (const sseEvent of parseOpenAiSseStream(res.body, signal)) {
         if (sseEvent.error) {
@@ -725,7 +839,9 @@ export async function* executeAgenticChatTurn(params: {
         }
 
         if (sseEvent.reasoningDelta) {
-          beginThinkingPhase();
+          // Anchor the first reasoning delta of this round to roundRequestStartMs so TTFT is included
+          // and settled `thoughtFor` never rewinds backwards relative to the live UI timer.
+          beginThinkingPhase(roundReasoning.length === 0 ? roundRequestStartMs : undefined);
           if (sawAnyReasoning && !roundReasoningPrefixInserted && roundReasoning.length === 0) {
             roundReasoningPrefixInserted = true;
             yield { type: 'reasoning', delta: '\n\n' };
@@ -741,15 +857,26 @@ export async function* executeAgenticChatTurn(params: {
         if (sseEvent.toolCallDeltas && sseEvent.toolCallDeltas.length > 0) {
           pauseThinkingPhase();
           for (const tcDelta of sseEvent.toolCallDeltas) {
-            let slotIndex = tcDelta.index;
-            if (!tcDelta.hasExplicitIndex) {
-              const currentSlot = toolCallAcc.get(slotIndex);
-              if (
-                currentSlot &&
-                tcDelta.id &&
-                currentSlot.id &&
-                currentSlot.id !== tcDelta.id
-              ) {
+            let slotIndex = tcDelta.hasExplicitIndex
+              ? tcDelta.index
+              : tcDelta.id
+                ? tcDelta.index
+                : lastImplicitSlot;
+
+            const currentSlot = toolCallAcc.get(slotIndex);
+            // If a new distinct tool call id collides with an occupied slot (regardless of explicit/implicit index),
+            // allocate a fresh slot and keep subsequent implicit continuation chunks routed to it.
+            if (currentSlot && tcDelta.id && currentSlot.id && currentSlot.id !== tcDelta.id) {
+              let existingForId: number | undefined;
+              for (const [k, v] of toolCallAcc.entries()) {
+                if (v.id === tcDelta.id) {
+                  existingForId = k;
+                  break;
+                }
+              }
+              if (existingForId !== undefined) {
+                slotIndex = existingForId;
+              } else {
                 while (toolCallAcc.has(nextImplicitSlot) && nextImplicitSlot < MAX_TOOL_CALLS_PER_TURN) {
                   nextImplicitSlot += 1;
                 }
@@ -757,6 +884,9 @@ export async function* executeAgenticChatTurn(params: {
               }
             }
             if (slotIndex >= MAX_TOOL_CALLS_PER_TURN) continue;
+            if (!tcDelta.hasExplicitIndex || tcDelta.id) {
+              lastImplicitSlot = slotIndex;
+            }
             const existing = toolCallAcc.get(slotIndex) ?? {
               id: '',
               name: '',
@@ -778,6 +908,7 @@ export async function* executeAgenticChatTurn(params: {
             yield { type: 'text', delta: '\n\n' };
           }
           streamedContentThisRound = true;
+          lastRoundProducedText = true;
           roundContent += sseEvent.contentDelta;
           totalStreamedText += sseEvent.contentDelta;
           yield { type: 'text', delta: sseEvent.contentDelta };
@@ -823,7 +954,7 @@ export async function* executeAgenticChatTurn(params: {
           ? msg.reasoning_content.trim()
           : '';
       if (reasoning) {
-        beginThinkingPhase();
+        beginThinkingPhase(roundRequestStartMs);
         if (sawAnyReasoning) {
           yield { type: 'reasoning', delta: '\n\n' };
         }
@@ -957,6 +1088,11 @@ export async function* executeAgenticChatTurn(params: {
       const endEv = endThinkingPhaseEvent();
       if (endEv) yield endEv;
       notifyWritingOnce();
+      if (totalStreamedText.length > 0) {
+        totalStreamedText += '\n\n';
+        yield { type: 'text', delta: '\n\n' };
+      }
+      lastRoundProducedText = true;
       const chunkSize = 32;
       for (let i = 0; i < roundContent.length; i += chunkSize) {
         const chunk = roundContent.slice(i, i + chunkSize);
@@ -972,6 +1108,7 @@ export async function* executeAgenticChatTurn(params: {
       const endEv = endThinkingPhaseEvent();
       if (endEv) yield endEv;
       notifyWritingOnce();
+      lastRoundProducedText = true;
       const notice = formatLengthTruncationNotice(totalStreamedText, getSnapshot().locale);
       totalStreamedText += notice;
       yield { type: 'text', delta: notice };
@@ -979,7 +1116,7 @@ export async function* executeAgenticChatTurn(params: {
     break;
   }
 
-  if (!totalStreamedText.trim()) {
+  if (!totalStreamedText.trim() || !lastRoundProducedText) {
     throw new Error(
       formatAiProxyError({ status: 502, code: 'UPSTREAM_EMPTY' }, getSnapshot().locale),
     );
@@ -1018,9 +1155,16 @@ export function AiAssistantPanel() {
   const {
     locale,
     t,
+    privacyMask,
     maskText,
     getDepartmentLabel,
   } = useI18n();
+
+  // Sentinel-free render-time masker for Markdown/chat surfaces so U+2060 never corrupts line-1 GFM tables, headings, lists, or fences.
+  const maskChatText = useCallback(
+    (value: string) => maskFreeformText(value, privacyMask, false),
+    [privacyMask],
+  );
 
   const activeUserId = effectivePermissions.userId || 'anonymous';
   const activePermHash = effectivePermissions.permHash || undefined;
@@ -1171,7 +1315,9 @@ export function AiAssistantPanel() {
       : null;
 
   const effectiveStorageKey =
-    !isPersonaTransition && !isPermHashRevocation ? chatStorageKey : undefined;
+    !isPersonaTransition && !isPermHashRevocation && Boolean(activePermHash)
+      ? chatStorageKey
+      : undefined;
 
   const models = useMemo<ChatModel[]>(
     () => [
@@ -1286,8 +1432,9 @@ export function AiAssistantPanel() {
           className={styles.chatRoot}
           storageKey={effectiveStorageKey}
           storageScopeTag={activePermHash}
+          purgeEventName="bi:cache-purge"
           initialChatId={effectiveSeed?.seedId}
-          transformText={maskText}
+          transformText={maskChatText}
           locale={locale}
           models={models}
           defaultModel="novapulse-maas-agent"
