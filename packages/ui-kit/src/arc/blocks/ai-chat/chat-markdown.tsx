@@ -557,10 +557,29 @@ export function parseMarkdown(source: string): Block[] {
 
 const isSpace = (char: string | undefined) => char === " " || char === "\n" || char === "\r" || char === "\t";
 
+const isCjkChar = (char: string | undefined): boolean => {
+  if (!char) return false;
+  const code = char.charCodeAt(0);
+  return (
+    (code >= 0x3000 && code <= 0x30ff) ||
+    (code >= 0x3400 && code <= 0x9fff) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xff00 && code <= 0xffef)
+  );
+};
+
 function wordEnd(text: string, from: number) {
   let i = from;
   while (i < text.length && isSpace(text[i])) i += 1;
-  while (i < text.length && !isSpace(text[i])) i += 1;
+  if (i < text.length && isCjkChar(text[i])) {
+    let steps = 0;
+    while (i < text.length && isCjkChar(text[i]) && steps < 4) {
+      i += 1;
+      steps += 1;
+    }
+    return i;
+  }
+  while (i < text.length && !isSpace(text[i]) && !isCjkChar(text[i])) i += 1;
   return i;
 }
 
@@ -608,7 +627,10 @@ export function nextCut(text: string, from: number, words: number, final: boolea
   for (let n = 0; n < stepWords && i < text.length; n += 1) i = wordEnd(text, i);
   if (i >= text.length && !final) {
     let j = text.length;
-    while (j > from && !isSpace(text[j - 1])) j -= 1;
+    while (j > from && !isSpace(text[j - 1]) && !isCjkChar(text[j - 1])) j -= 1;
+    if (j === text.length && isCjkChar(text[j - 1]) && text.length - from > 1) {
+      j = text.length - 1;
+    }
     i = j;
   }
   if (i <= from) return final ? text.length : from;

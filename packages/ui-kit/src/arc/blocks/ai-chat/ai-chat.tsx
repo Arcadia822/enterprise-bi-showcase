@@ -43,6 +43,12 @@ export interface AiChatProps {
   onNewChat?: () => void;
   /** Optional localStorage key for persisting conversations (chats + currentId) across reloads. */
   storageKey?: string;
+  /** Optional permission/policy tag bound to persisted chats; mismatch invalidates & purges stale persisted state. */
+  storageScopeTag?: string;
+  /** Optional deterministic id for the `initialMessages` seed chat so reopening does not mint duplicates. */
+  initialChatId?: string;
+  /** Optional render/copy-time display transform (e.g. privacy masking) applied to complete strings without mutating persisted canonical text. */
+  transformText?: (value: string) => string;
   locale?: "zh" | "en";
   className?: string;
 }
@@ -56,13 +62,23 @@ let counter = 0;
 const makeId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${(counter++).toString(36)}`;
 const SUGGESTION_ICON = { database: Database, timer: Timer, activity: Activity, search: Search };
 
-function seed(props: AiChatProps, model: string, demo: boolean): { chats: Chat[]; currentId: string } {
+function seed(
+  props: AiChatProps,
+  model: string,
+  demo: boolean,
+): { chats: Chat[]; currentId: string; externalHistoryIds: Set<string> } {
   const isZh = props.locale === "zh";
   const earlierLabel = isZh ? "更早" : "Earlier";
   const todayLabel = isZh ? "今天" : "Today";
   const history = (props.history ?? (props.respond || props.initialMessages ? [] : sampleHistory))
     .map(item => ({ id: item.id, title: item.title, group: item.group ?? earlierLabel, thread: threadFrom(item.messages, model, item.id) }));
-  const persisted = props.storageKey ? loadPersistedChatState(props.storageKey) : null;
+  const persisted = props.storageKey
+    ? loadPersistedChatState(props.storageKey, undefined, props.storageScopeTag)
+    : null;
+  const persistedIds = new Set((persisted?.chats ?? []).map(item => item.id));
+  const externalHistoryIds = new Set(
+    history.filter(item => !persistedIds.has(item.id)).map(item => item.id),
+  );
 
   const mergeUnique = (primary: Chat[], extras: Chat[]): Chat[] => {
     const seen = new Set(primary.map(item => item.id));
@@ -78,15 +94,17 @@ function seed(props: AiChatProps, model: string, demo: boolean): { chats: Chat[]
 
   if (props.initialMessages?.length) {
     const first = props.initialMessages.find(message => message.role === "user")?.content ?? "";
-    const seedId = persisted ? makeId("chat") : "chat-current";
+    const seedId = props.initialChatId?.trim() || (persisted ? makeId("chat") : "chat-current");
     const current: Chat = {
       id: seedId,
       title: props.title ?? titleFor(first),
       group: todayLabel,
       thread: threadFrom(props.initialMessages, model, seedId),
     };
-    const chats = mergeUnique([current], [...(persisted?.chats ?? []), ...history]);
-    return { chats, currentId: current.id };
+    externalHistoryIds.delete(seedId);
+    const remainingPersisted = (persisted?.chats ?? []).filter(item => item.id !== seedId);
+    const chats = mergeUnique([current], [...remainingPersisted, ...history]);
+    return { chats, currentId: current.id, externalHistoryIds };
   }
 
   if (persisted && persisted.chats.length > 0) {
@@ -94,7 +112,7 @@ function seed(props: AiChatProps, model: string, demo: boolean): { chats: Chat[]
     const currentId = chats.some(item => item.id === persisted.currentId)
       ? persisted.currentId
       : chats[0].id;
-    return { chats, currentId };
+    return { chats, currentId, externalHistoryIds };
   }
 
   let current: Chat;
@@ -104,7 +122,7 @@ function seed(props: AiChatProps, model: string, demo: boolean): { chats: Chat[]
     current = { id: "chat-new", title: props.title ?? "", group: todayLabel, thread: emptyThread };
   }
   const chats = mergeUnique([current], history);
-  return { chats, currentId: current.id };
+  return { chats, currentId: current.id, externalHistoryIds };
 }
 
 /**
@@ -133,8 +151,10 @@ export function AiChat(props: AiChatProps) {
   const [currentId, setCurrentId] = useState(initialSeed.currentId);
   const chatsRef = useRef(chats);
   const currentRef = useRef(currentId);
+  const externalHistoryIdsRef = useRef<Set<string>>(initialSeed.externalHistoryIds);
   const storageKeyRef = useRef(props.storageKey);
-  storageKeyRef.current = props.storageKey;
+  const storageScopeTagRef = useRef(props.storageScopeTag);
+  const purgedRef = useRef(false);
   const lastPersistAtRef = useRef(0);
   const persistTimerRef = useRef<number | null>(null);
   const [draft, setDraft] = useState("");
@@ -163,7 +183,10 @@ export function AiChat(props: AiChatProps) {
   /* State plumbing ------------------------------------------------------------------------------------------------ */
 
   const commit = useCallback((fn: (list: Chat[]) => Chat[]) => { chatsRef.current = fn(chatsRef.current); setChats(chatsRef.current); }, []);
-  const updateThread = useCallback((chatId: string, fn: (thread: Thread) => Thread) => commit(list => list.map(item => item.id === chatId ? { ...item, thread: fn(item.thread) } : item)), [commit]);
+  const updateThread = useCallback((chatId: string, fn: (thread: Thread) => Thread) => {
+    externalHistoryIdsRef.current.delete(chatId);
+    commit(list => list.map(item => item.id === chatId ? { ...item, thread: fn(item.thread) } : item));
+  }, [commit]);
   const findReply = (run: Pick<Run, "chatId" | "turnId" | "versionId">) => chatsRef.current.find(item => item.id === run.chatId)?.thread.turns[run.turnId]?.versions.find(version => version.id === run.versionId)?.reply;
   const announce = useCallback((text: string) => setAnnouncement(previous => ({ text, n: previous.n + 1 })), []);
   const sim = simulated ? " (simulated)" : "";
@@ -208,7 +231,7 @@ export function AiChat(props: AiChatProps) {
     const replyModel = modelFor(pending?.model ?? modelId);
     announce(isZh ? `${replyModel.name} 正在生成回复` : `${replyModel.name} is replying${sim}`);
     const patch = (fn: (reply: Reply) => Reply) => updateThread(chatId, thread => patchReply(thread, turnId, versionId, fn));
-    patch(reply => ({ ...reply, thinkingStartedAt: startedAt }));
+    patch(reply => ({ ...reply, thinkingActive: true, thinkingStartedAt: startedAt }));
     const seconds = () => Math.max(1, Math.round((Date.now() - current.started) / 1000));
     try {
       const thread = chatsRef.current.find(item => item.id === chatId)?.thread ?? emptyThread;
@@ -218,10 +241,19 @@ export function AiChat(props: AiChatProps) {
           patch(reply => ({
             ...reply,
             reasoning: reply.reasoning + event.delta,
-            ...(reply.status === "thinking" && !reply.text ? { thoughtFor: undefined } : {}),
+            thinkingActive: true,
+            thinkingStartedAt:
+              reply.thinkingStartedAt ??
+              (reply.thoughtFor ? Date.now() - reply.thoughtFor * 1000 : startedAt),
+            thoughtFor: undefined,
           }));
         } else if (event.type === "reasoning-end") {
-          patch(reply => ({ ...reply, thoughtFor: event.seconds ?? seconds() }));
+          patch(reply => ({
+            ...reply,
+            thinkingActive: false,
+            thinkingStartedAt: undefined,
+            thoughtFor: reply.reasoning ? (event.seconds ?? seconds()) : undefined,
+          }));
         } else if (event.type === "tool") {
           patch(reply => ({ ...reply, tools: upsertTool(reply.tools, event.tool) }));
         } else if (event.type === "sources") {
@@ -231,6 +263,8 @@ export function AiChat(props: AiChatProps) {
             ...reply,
             text: reply.text + event.delta,
             status: "streaming",
+            thinkingActive: false,
+            thinkingStartedAt: undefined,
             thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds() : undefined),
           }));
         } else if (event.type === "error") {
@@ -242,13 +276,26 @@ export function AiChat(props: AiChatProps) {
         ...reply,
         streamDone: true,
         status: reply.text ? "streaming" : "done",
+        thinkingActive: false,
+        thinkingStartedAt: undefined,
         thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds() : undefined),
       }));
       if (!findReply(current)?.text) finish(current, "done");
     } catch (error) {
       if (signal.aborted) return;
       const message = error instanceof Error ? error.message : String(error);
-      patch(reply => ({ ...reply, status: "error", error: message, text: reply.text.slice(0, reply.shown), marks: undefined, streamDone: true, tools: reply.tools.map(tool => tool.status === "running" ? { ...tool, status: "error" } : tool) }));
+      patch(reply => ({
+        ...reply,
+        status: "error",
+        error: message,
+        text: reply.text.slice(0, reply.shown),
+        marks: undefined,
+        streamDone: true,
+        thinkingActive: false,
+        thinkingStartedAt: undefined,
+        thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds() : undefined),
+        tools: reply.tools.map(tool => tool.status === "running" ? { ...tool, status: "error" } : tool),
+      }));
       finish(current, "error", message);
     }
   }
@@ -259,7 +306,13 @@ export function AiChat(props: AiChatProps) {
     current.controller.abort();
     const seconds = Math.max(1, Math.round((Date.now() - current.started) / 1000));
     updateThread(current.chatId, thread => patchReply(thread, current.turnId, current.versionId, reply => ({
-      ...reply, status: "stopped", text: reply.text.slice(0, reply.shown), streamDone: true, thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds : undefined),
+      ...reply,
+      status: "stopped",
+      text: reply.text.slice(0, reply.shown),
+      streamDone: true,
+      thinkingActive: false,
+      thinkingStartedAt: undefined,
+      thoughtFor: reply.thoughtFor ?? (reply.reasoning ? seconds : undefined),
       tools: reply.tools.map(tool => tool.status === "running" ? { ...tool, status: "error", name: tool.activeName ?? tool.name, summary: isZh ? "已停止" : "Stopped" } : tool),
     })));
     finish(current, "stopped");
@@ -432,17 +485,62 @@ export function AiChat(props: AiChatProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock reads live state through refs
   }, [running]);
 
+  const persistSnapshot = useCallback((key: string, scopeTag: string | undefined) => {
+    if (!key || purgedRef.current) return;
+    const persistable = chatsRef.current.filter(item => !externalHistoryIdsRef.current.has(item.id));
+    savePersistedChatState(key, persistable, currentRef.current, undefined, scopeTag);
+  }, []);
+
+  // Re-hydrate cleanly if storageKey or storageScopeTag changes dynamically without a React key remount.
+  useEffect(() => {
+    const prevKey = storageKeyRef.current;
+    const prevTag = storageScopeTagRef.current;
+    if (prevKey === props.storageKey && prevTag === props.storageScopeTag) return;
+
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    if (prevKey && prevKey !== props.storageKey && !purgedRef.current) {
+      persistSnapshot(prevKey, prevTag);
+    }
+    if (runRef.current) {
+      runRef.current.controller.abort();
+      runRef.current = null;
+      setRunning(null);
+    }
+    storageKeyRef.current = props.storageKey;
+    storageScopeTagRef.current = props.storageScopeTag;
+    purgedRef.current = false;
+
+    const reseeded = seed(props, modelId || models[0]?.id || "", playDemo);
+    externalHistoryIdsRef.current = reseeded.externalHistoryIds;
+    chatsRef.current = reseeded.chats;
+    currentRef.current = reseeded.currentId;
+    setChats(reseeded.chats);
+    setCurrentId(reseeded.currentId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-hydrate strictly on storage key / scope transitions
+  }, [props.storageKey, props.storageScopeTag]);
+
   // Persist chats + currentId to localStorage when storageKey is configured.
   useEffect(() => {
     const key = props.storageKey;
-    if (!key) return;
+    const scopeTag = props.storageScopeTag;
+    if (!key) {
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      return;
+    }
+    if (purgedRef.current) return;
     const flush = () => {
       if (persistTimerRef.current !== null) {
         window.clearTimeout(persistTimerRef.current);
         persistTimerRef.current = null;
       }
       lastPersistAtRef.current = Date.now();
-      savePersistedChatState(key, chatsRef.current, currentRef.current);
+      persistSnapshot(key, scopeTag);
     };
     if (!running) {
       flush();
@@ -456,7 +554,7 @@ export function AiChat(props: AiChatProps) {
     if (persistTimerRef.current === null) {
       persistTimerRef.current = window.setTimeout(flush, PERSIST_STREAM_THROTTLE_MS - elapsed);
     }
-  }, [chats, currentId, running, props.storageKey]);
+  }, [chats, currentId, running, props.storageKey, props.storageScopeTag, persistSnapshot]);
 
   useEffect(() => {
     const flushLatest = () => {
@@ -465,18 +563,35 @@ export function AiChat(props: AiChatProps) {
         persistTimerRef.current = null;
       }
       const key = storageKeyRef.current;
+      if (key && !purgedRef.current) {
+        persistSnapshot(key, storageScopeTagRef.current);
+      }
+    };
+    const onCachePurge = () => {
+      purgedRef.current = true;
+      if (persistTimerRef.current !== null) {
+        window.clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      const key = storageKeyRef.current;
       if (key) {
-        savePersistedChatState(key, chatsRef.current, currentRef.current);
+        try {
+          window.localStorage?.removeItem(key);
+        } catch {
+          // ignore storage access errors
+        }
       }
     };
     window.addEventListener("beforeunload", flushLatest);
+    window.addEventListener("bi:cache-purge", onCachePurge);
     return () => {
       window.removeEventListener("beforeunload", flushLatest);
+      window.removeEventListener("bi:cache-purge", onCachePurge);
       flushLatest();
       window.clearTimeout(demoTimer.current);
       runRef.current?.controller.abort();
     };
-  }, []);
+  }, [persistSnapshot]);
 
   // Stick to the bottom while content grows, following on a soft lerp so new lines glide up. Scrolling up releases it.
   useEffect(() => {
@@ -550,7 +665,8 @@ export function AiChat(props: AiChatProps) {
     }
     return order.map(name => ({ name, chats: byGroup.get(name)! }));
   }, [chats]);
-  const title = chat.title || newChatLabel;
+  const rawTitle = chat.title || newChatLabel;
+  const title = props.transformText && chat.title ? props.transformText(chat.title) : rawTitle;
 
   return <section ref={rootRef} className={cx(styles.root, className)} aria-label={isZh ? "AI 对话" : "AI chat"}>
     <header className={styles.header}>
@@ -566,7 +682,7 @@ export function AiChat(props: AiChatProps) {
             {groups.map(group => <Menu.RadioGroup key={group.name} value={chat.id} onValueChange={openChat}>
               <Menu.Label className={styles.menuLabel}>{group.name}</Menu.Label>
               {group.chats.map(item => <Menu.RadioItem key={item.id} value={item.id} className={styles.menuItem}>
-                <span className={styles.menuName}>{item.title || untitledLabel}</span>
+                <span className={styles.menuName}>{item.title ? (props.transformText ? props.transformText(item.title) : item.title) : untitledLabel}</span>
                 <span className={styles.menuCheck}><Menu.ItemIndicator><Check size={15} strokeWidth={1.75} aria-hidden="true" /></Menu.ItemIndicator></span>
               </Menu.RadioItem>)}
             </Menu.RadioGroup>)}
@@ -587,7 +703,7 @@ export function AiChat(props: AiChatProps) {
             <ChatPane key={chat.id} id={chat.id} reduced={reduced} onShow={restoreScroll}>
               {path.length ? <div className={styles.thread}>
                 {path.map(({ turn, version }, index) => <TurnView key={turn.id} turn={turn} version={version} model={modelFor(version.reply.model)}
-                  last={index === path.length - 1} busy={busy} reduced={reduced} locale={locale} actions={actions} />)}
+                  last={index === path.length - 1} busy={busy} reduced={reduced} locale={locale} transformText={props.transformText} actions={actions} />)}
               </div> : <div className={styles.empty}>
                 <h2 className={styles.greeting}>{greeting}</h2>
                 <ul className={styles.suggestions}>

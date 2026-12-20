@@ -2509,6 +2509,18 @@ export function WorkbenchProvider({
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         window.dispatchEvent(new Event('bi:cache-purge'));
       }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          const aiKeys: string[] = [];
+          for (let i = 0; i < window.localStorage.length; i += 1) {
+            const k = window.localStorage.key(i);
+            if (k && k.startsWith('novapulse_ai_chats_v1:')) aiKeys.push(k);
+          }
+          for (const k of aiKeys) window.localStorage.removeItem(k);
+        } catch {
+          // ignore storage errors
+        }
+      }
       prevResolvedScopeRef.current = null;
       setHydratedScopeKey(null);
       setActiveDrilldown(null);

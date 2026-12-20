@@ -18,7 +18,8 @@ export interface Reply {
   streamDone: boolean;
   reasoning: string;
   thoughtFor?: number;
-  /** Ephemeral epoch ms timestamp while thinking is actively ticking; never persisted. */
+  /** Ephemeral active-thinking flag & epoch ms timestamp while thinking ticks; never persisted. */
+  thinkingActive?: boolean;
   thinkingStartedAt?: number;
   tools: ChatTool[];
   sources: ChatSource[];
@@ -42,6 +43,7 @@ export function newReply(id: string, model: string): Reply {
     shown: 0,
     streamDone: false,
     reasoning: "",
+    thinkingActive: true,
     thinkingStartedAt: Date.now(),
     tools: [],
     sources: [],
@@ -146,7 +148,15 @@ const VALID_TOOL_ICONS = new Set<NonNullable<ChatTool["icon"]>>(["search", "data
 export interface PersistedAiChatState {
   readonly version: typeof AI_CHAT_PERSIST_VERSION;
   readonly currentId: string;
+  readonly scopeTag?: string;
   readonly chats: Chat[];
+}
+
+function utf8ByteLength(value: string): number {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(value).byteLength;
+  }
+  return value.length * 2;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -307,9 +317,36 @@ function sanitizeThread(raw: unknown): Thread {
     return emptyThread;
   }
 
-  // BFS from root to keep only reachable turns up to MAX_PERSISTED_TURNS_PER_CHAT and break cycles.
+  // First walk the active chain from root (breaking cycles) so when a thread exceeds
+  // MAX_PERSISTED_TURNS_PER_CHAT we keep the NEWEST turns rather than dropping recent history.
+  const activeChain: string[] = [];
+  const activeSeen = new Set<string>();
+  let cursor: string | null = rawRoot;
+  while (cursor && !activeSeen.has(cursor) && !FORBIDDEN_KEYS.has(cursor)) {
+    if (!Object.prototype.hasOwnProperty.call(rawTurns, cursor)) break;
+    const rawTurn: unknown = rawTurns[cursor];
+    if (!isPlainRecord(rawTurn) || !Array.isArray(rawTurn.versions) || rawTurn.versions.length === 0) break;
+    activeSeen.add(cursor);
+    activeChain.push(cursor);
+    const rawActive =
+      typeof rawTurn.active === "number" && Number.isInteger(rawTurn.active)
+        ? Math.max(0, Math.min(rawTurn.versions.length - 1, rawTurn.active))
+        : 0;
+    const activeVer: unknown = rawTurn.versions[rawActive];
+    const nextId: string | null =
+      isPlainRecord(activeVer) && typeof activeVer.next === "string" && activeVer.next.trim()
+        ? activeVer.next.trim()
+        : null;
+    cursor = nextId && nextId !== cursor ? nextId : null;
+  }
+
+  if (activeChain.length === 0) return emptyThread;
+  const keptActiveChain = activeChain.slice(-MAX_PERSISTED_TURNS_PER_CHAT);
+  const effectiveRoot = keptActiveChain[0];
+
+  // Seed BFS from kept newest active turns first so active conversation history is always prioritized.
   const turns: Record<string, Turn> = {};
-  const queue: string[] = [rawRoot];
+  const queue: string[] = [...keptActiveChain];
   const visited = new Set<string>();
 
   while (queue.length > 0 && visited.size < MAX_PERSISTED_TURNS_PER_CHAT) {
@@ -320,10 +357,32 @@ function sanitizeThread(raw: unknown): Thread {
     if (!isPlainRecord(rawTurn) || !Array.isArray(rawTurn.versions) || rawTurn.versions.length === 0) continue;
 
     visited.add(turnId);
+    const rawActiveIdx =
+      typeof rawTurn.active === "number" && Number.isInteger(rawTurn.active)
+        ? Math.max(0, Math.min(rawTurn.versions.length - 1, rawTurn.active))
+        : 0;
+
+    // Keep up to MAX_PERSISTED_VERSIONS_PER_TURN newest versions while ALWAYS retaining rawActiveIdx.
+    const selectedIndices: number[] = [];
+    if (rawTurn.versions.length <= MAX_PERSISTED_VERSIONS_PER_TURN) {
+      for (let i = 0; i < rawTurn.versions.length; i += 1) selectedIndices.push(i);
+    } else {
+      const start = Math.max(0, rawTurn.versions.length - MAX_PERSISTED_VERSIONS_PER_TURN);
+      for (let i = start; i < rawTurn.versions.length; i += 1) selectedIndices.push(i);
+      if (!selectedIndices.includes(rawActiveIdx)) {
+        selectedIndices[0] = rawActiveIdx;
+        selectedIndices.sort((a, b) => a - b);
+      }
+    }
+
     const versions: Version[] = [];
-    for (let vIdx = 0; vIdx < Math.min(rawTurn.versions.length, MAX_PERSISTED_VERSIONS_PER_TURN); vIdx += 1) {
+    let mappedActive = 0;
+    for (const vIdx of selectedIndices) {
       const rawVersion = rawTurn.versions[vIdx];
       if (!isPlainRecord(rawVersion)) continue;
+      if (vIdx === rawActiveIdx) {
+        mappedActive = versions.length;
+      }
       const versionId = clipString(rawVersion.id, 128).trim() || `${turnId}-v${vIdx}`;
       const prompt = clipString(rawVersion.prompt, MAX_PERSISTED_TEXT_CHARS);
       const attachments = sanitizeAttachments(rawVersion.attachments);
@@ -348,16 +407,15 @@ function sanitizeThread(raw: unknown): Thread {
       }
     }
     if (versions.length === 0) continue;
-    const rawActive = typeof rawTurn.active === "number" && Number.isInteger(rawTurn.active) ? rawTurn.active : 0;
-    const active = Math.max(0, Math.min(versions.length - 1, rawActive));
+    const active = Math.max(0, Math.min(versions.length - 1, mappedActive));
     turns[turnId] = { id: turnId, versions, active };
   }
 
-  if (!Object.prototype.hasOwnProperty.call(turns, rawRoot)) {
+  if (!Object.prototype.hasOwnProperty.call(turns, effectiveRoot)) {
     return emptyThread;
   }
 
-  // Prune any `next` pointer referencing a turn dropped by cap/validation or creating a cycle along the chain.
+  // Prune any `next` pointer referencing a turn dropped by cap/validation.
   for (const turnId of Object.keys(turns)) {
     const turn = turns[turnId];
     turns[turnId] = {
@@ -369,7 +427,7 @@ function sanitizeThread(raw: unknown): Thread {
     };
   }
 
-  return { root: rawRoot, turns };
+  return { root: effectiveRoot, turns };
 }
 
 function sanitizeChat(raw: unknown, idx: number): Chat | null {
@@ -385,11 +443,31 @@ function sanitizeChat(raw: unknown, idx: number): Chat | null {
 export function buildPersistedChatState(
   chats: readonly Chat[],
   currentId: string,
+  scopeTag?: string,
 ): PersistedAiChatState {
+  // Pre-slice raw chat list before deep sanitization so oversized inputs stay O(MAX_PERSISTED_CHATS).
+  const preselected: unknown[] = [];
+  const seenRawIds = new Set<string>();
+  const addCandidate = (entry: unknown) => {
+    if (!isPlainRecord(entry)) return;
+    const rawId = typeof entry.id === "string" ? entry.id.trim() : "";
+    if (rawId && (FORBIDDEN_KEYS.has(rawId) || seenRawIds.has(rawId))) return;
+    if (rawId) seenRawIds.add(rawId);
+    preselected.push(entry);
+  };
+  if (currentId) {
+    const activeRaw = chats.find(c => isPlainRecord(c) && c.id === currentId);
+    if (activeRaw) addCandidate(activeRaw);
+  }
+  for (const entry of chats) {
+    if (preselected.length >= MAX_PERSISTED_CHATS * 2) break;
+    addCandidate(entry);
+  }
+
   const seenIds = new Set<string>();
   const sanitized: Chat[] = [];
-  for (let i = 0; i < chats.length; i += 1) {
-    const clean = sanitizeChat(chats[i], i);
+  for (let i = 0; i < preselected.length; i += 1) {
+    const clean = sanitizeChat(preselected[i], i);
     if (!clean || seenIds.has(clean.id)) continue;
     seenIds.add(clean.id);
     sanitized.push(clean);
@@ -411,15 +489,40 @@ export function buildPersistedChatState(
     ? currentId
     : (capped[0]?.id ?? "");
 
+  const cleanScopeTag = typeof scopeTag === "string" && scopeTag.trim() ? clipString(scopeTag.trim(), 128) : undefined;
+
   return {
     version: AI_CHAT_PERSIST_VERSION,
     currentId: effectiveCurrentId,
+    ...(cleanScopeTag ? { scopeTag: cleanScopeTag } : {}),
     chats: capped,
   };
 }
 
-export function parsePersistedChatState(raw: string | null | undefined): PersistedAiChatState | null {
+function dropOldestTurnFromChat(chat: Chat): Chat | null {
+  const rootId = chat.thread.root;
+  if (!rootId) return null;
+  const rootTurn = chat.thread.turns[rootId];
+  if (!rootTurn) return null;
+  const activeVersion = rootTurn.versions[rootTurn.active] ?? rootTurn.versions[0];
+  const nextRoot = activeVersion?.next ?? null;
+  if (!nextRoot || !Object.prototype.hasOwnProperty.call(chat.thread.turns, nextRoot)) {
+    return null;
+  }
+  const nextTurns = { ...chat.thread.turns };
+  delete nextTurns[rootId];
+  return {
+    ...chat,
+    thread: sanitizeThread({ root: nextRoot, turns: nextTurns }),
+  };
+}
+
+export function parsePersistedChatState(
+  raw: string | null | undefined,
+  expectedScopeTag?: string,
+): PersistedAiChatState | null {
   if (!raw || typeof raw !== "string") return null;
+  if (raw.length > MAX_PERSISTED_STORAGE_BYTES * 2) return null;
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -428,8 +531,13 @@ export function parsePersistedChatState(raw: string | null | undefined): Persist
   }
   if (!isPlainRecord(parsed) || parsed.version !== AI_CHAT_PERSIST_VERSION) return null;
   if (!Array.isArray(parsed.chats)) return null;
+  const storedScopeTag =
+    typeof parsed.scopeTag === "string" && parsed.scopeTag.trim() ? parsed.scopeTag.trim() : undefined;
+  if (expectedScopeTag && storedScopeTag !== expectedScopeTag) {
+    return null;
+  }
   const rawCurrentId = typeof parsed.currentId === "string" ? parsed.currentId : "";
-  const state = buildPersistedChatState(parsed.chats as Chat[], rawCurrentId);
+  const state = buildPersistedChatState(parsed.chats as Chat[], rawCurrentId, storedScopeTag);
   if (state.chats.length === 0) return null;
   return state;
 }
@@ -447,16 +555,48 @@ function getDefaultLocalStorage(): Storage | null {
 
 export function loadPersistedChatState(
   storageKey: string,
-  storage?: Pick<Storage, "getItem"> | null,
+  storage?: Pick<Storage, "getItem" | "removeItem"> | null,
+  expectedScopeTag?: string,
 ): PersistedAiChatState | null {
   const key = storageKey.trim();
   if (!key) return null;
   const target = storage === undefined ? getDefaultLocalStorage() : storage;
   if (!target) return null;
   try {
-    return parsePersistedChatState(target.getItem(key));
+    const raw = target.getItem(key);
+    if (!raw) return null;
+    const parsed = parsePersistedChatState(raw, expectedScopeTag);
+    if (!parsed && expectedScopeTag && typeof target.removeItem === "function") {
+      // Proactively purge invalidated permission-scope state so stale restricted replies never linger.
+      target.removeItem(key);
+    }
+    return parsed;
   } catch {
     return null;
+  }
+}
+
+export function purgePersistedChatsByPrefix(
+  prefix: string,
+  storage?: Pick<Storage, "length" | "key" | "removeItem"> | null,
+): void {
+  const cleanPrefix = prefix.trim();
+  if (!cleanPrefix) return;
+  const target = storage === undefined ? getDefaultLocalStorage() : storage;
+  if (!target) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < target.length; i += 1) {
+      const k = target.key(i);
+      if (k && k.startsWith(cleanPrefix)) {
+        keys.push(k);
+      }
+    }
+    for (const k of keys) {
+      target.removeItem(k);
+    }
+  } catch {
+    // ignore storage access errors
   }
 }
 
@@ -465,13 +605,14 @@ export function savePersistedChatState(
   chats: readonly Chat[],
   currentId: string,
   storage?: Pick<Storage, "setItem" | "removeItem"> | null,
+  scopeTag?: string,
 ): boolean {
   const key = storageKey.trim();
   if (!key) return false;
   const target = storage === undefined ? getDefaultLocalStorage() : storage;
   if (!target) return false;
 
-  let state = buildPersistedChatState(chats, currentId);
+  let state = buildPersistedChatState(chats, currentId, scopeTag);
   const hasRealContent = state.chats.some(
     chat => chat.thread.root !== null || chat.title.trim().length > 0,
   );
@@ -485,8 +626,8 @@ export function savePersistedChatState(
   }
 
   let serialized = JSON.stringify(state);
-  // Progressively trim oldest non-current chats if payload exceeds MAX_PERSISTED_STORAGE_BYTES.
-  while (serialized.length > MAX_PERSISTED_STORAGE_BYTES && state.chats.length > 1) {
+  // Progressively trim oldest non-current chats if UTF-8 payload exceeds MAX_PERSISTED_STORAGE_BYTES.
+  while (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES && state.chats.length > 1) {
     let dropIdx = state.chats.length - 1;
     if (state.chats[dropIdx]?.id === state.currentId) {
       dropIdx = state.chats.length - 2;
@@ -497,7 +638,15 @@ export function savePersistedChatState(
     serialized = JSON.stringify(state);
   }
 
-  if (serialized.length > MAX_PERSISTED_STORAGE_BYTES) {
+  // If the single active chat still exceeds MAX_PERSISTED_STORAGE_BYTES, drop its oldest turns so persistence never stalls.
+  while (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES && state.chats.length === 1) {
+    const trimmed = dropOldestTurnFromChat(state.chats[0]);
+    if (!trimmed) break;
+    state = { ...state, chats: [trimmed] };
+    serialized = JSON.stringify(state);
+  }
+
+  if (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES) {
     return false;
   }
 
@@ -505,6 +654,18 @@ export function savePersistedChatState(
     target.setItem(key, serialized);
     return true;
   } catch {
+    // On QuotaExceededError, try compacting to just the active chat (trimming old turns if needed).
+    if (state.chats.length > 1) {
+      const activeOnly = state.chats.find(c => c.id === state.currentId) ?? state.chats[0];
+      if (activeOnly) {
+        try {
+          target.setItem(key, JSON.stringify({ ...state, chats: [activeOnly] }));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+    }
     return false;
   }
 }

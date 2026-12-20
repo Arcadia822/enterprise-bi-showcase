@@ -10,6 +10,7 @@ import {
   type ChatStreamEvent,
   type ChatSuggestion,
 } from '@local-bi/ui-kit/arc/blocks/ai-chat/ai-chat.tsx';
+import { purgePersistedChatsByPrefix } from '@local-bi/ui-kit/arc/blocks/ai-chat/chat-state.ts';
 import {
   PostgresqlMark,
 } from '@local-bi/ui-kit/arc/blocks/ai-chat/ai-chat-marks.tsx';
@@ -22,17 +23,31 @@ import {
   getOpenAiToolDefinitions,
   type ShowcaseMcpToolResult,
 } from '../../showcase/mcp-tool-runner.ts';
+import { SHOWCASE_PERSONA_EVENT } from '../../showcase/sandbox-store.ts';
 import styles from './AiAssistantPanel.module.css';
 
 export const MAX_AI_TOOL_ROUNDS = 5;
 export const AI_CHAT_STORAGE_PREFIX = 'novapulse_ai_chats_v1:';
 const MAX_TOOL_RESULT_CHARS = 12_000;
 const MAX_HISTORY_MESSAGES = 11;
+const MAX_OUTGOING_MESSAGE_CHARS = 30_000;
+const MAX_CLIENT_SSE_LINE_BUFFER_CHARS = 512 * 1024;
+const MAX_CLIENT_SSE_EVENT_DATA_CHARS = 512 * 1024;
+const MAX_CLIENT_SSE_DATA_LINES = 512;
+const MAX_TOOL_CALLS_PER_TURN = 12;
+const ALLOWED_BI_TOOL_NAME_RE = /^bi_[a-z0-9_]{1,60}$/;
 
 export function getAiChatStorageKey(userId: string | null | undefined): string | undefined {
   const normalized = typeof userId === 'string' ? userId.trim() : '';
-  if (!normalized || normalized === 'anonymous') return undefined;
+  const lowered = normalized.toLowerCase();
+  if (!normalized || lowered === 'anonymous' || lowered === 'guest') return undefined;
   return `${AI_CHAT_STORAGE_PREFIX}${normalized}`;
+}
+
+export function purgeAllPersistedAiChats(
+  storage?: Pick<Storage, 'length' | 'key' | 'removeItem'> | null,
+): void {
+  purgePersistedChatsByPrefix(AI_CHAT_STORAGE_PREFIX, storage);
 }
 
 export interface ProxyToolCall {
@@ -65,6 +80,7 @@ export interface ProxyChatResponse {
 
 export interface ParsedSseToolCallDelta {
   readonly index: number;
+  readonly hasExplicitIndex: boolean;
   readonly id?: string;
   readonly name?: string;
   readonly arguments?: string;
@@ -79,13 +95,18 @@ export interface ParsedSseEvent {
 }
 
 export function formatLengthTruncationNotice(alreadyStreamed: string, locale: Locale): string {
+  const hasContent = alreadyStreamed.trim().length > 0;
   const fenceCount = (alreadyStreamed.match(/^\s*```/gm) ?? []).length;
   const closeFence = fenceCount % 2 === 1 ? '\n```' : '';
   const note =
     locale === 'zh'
-      ? '> 注：本次回复已达到最大输出长度限制，如需查看其余明细可继续追问。'
-      : '> Note: Response reached the maximum output length. Ask a follow-up to continue.';
-  return `${closeFence}\n\n${note}`;
+      ? hasContent
+        ? '> 注：本次回复已达到最大输出长度限制，如需查看其余明细可继续追问。'
+        : '> 注：本次思考与工具调用已达到最大输出长度限制，请缩小查询范围或拆分问题后重试。'
+      : hasContent
+        ? '> Note: Response reached the maximum output length. Ask a follow-up to continue.'
+        : '> Note: Thinking reached the maximum output length before producing a reply. Please narrow your question and retry.';
+  return hasContent ? `${closeFence}\n\n${note}` : note;
 }
 
 export async function* parseOpenAiSseStream(
@@ -96,6 +117,7 @@ export async function* parseOpenAiSseStream(
   const decoder = new TextDecoder();
   let lineBuffer = '';
   let dataLines: string[] = [];
+  let dataChars = 0;
 
   const parseBlock = (rawBlock: string): ParsedSseEvent | 'DONE' | null => {
     const trimmed = rawBlock.trim();
@@ -157,12 +179,14 @@ export async function* parseOpenAiSseStream(
 
     const rawToolCalls = delta && Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
     const toolCallDeltas: ParsedSseToolCallDelta[] = [];
-    for (let i = 0; i < rawToolCalls.length; i += 1) {
+    for (let i = 0; i < Math.min(rawToolCalls.length, MAX_TOOL_CALLS_PER_TURN); i += 1) {
       const entry = rawToolCalls[i];
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
       const tc = entry as Record<string, unknown>;
-      const index =
-        typeof tc.index === 'number' && Number.isInteger(tc.index) && tc.index >= 0 ? tc.index : i;
+      const hasExplicitIndex =
+        typeof tc.index === 'number' && Number.isInteger(tc.index) && tc.index >= 0;
+      const index = hasExplicitIndex ? (tc.index as number) : i;
+      if (index >= MAX_TOOL_CALLS_PER_TURN) continue;
       const id = typeof tc.id === 'string' && tc.id.trim() ? tc.id.trim() : undefined;
       const fn =
         tc.function && typeof tc.function === 'object' && !Array.isArray(tc.function)
@@ -178,6 +202,7 @@ export async function* parseOpenAiSseStream(
       if (id || name || args !== undefined) {
         toolCallDeltas.push({
           index,
+          hasExplicitIndex,
           ...(id ? { id } : {}),
           ...(name ? { name } : {}),
           ...(args !== undefined ? { arguments: args } : {}),
@@ -202,6 +227,64 @@ export async function* parseOpenAiSseStream(
     };
   };
 
+  const processLine = (
+    rawLine: string,
+  ): { done: boolean; event?: ParsedSseEvent } => {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    if (line === '') {
+      if (dataLines.length > 0) {
+        const block = dataLines.join('\n');
+        dataLines = [];
+        dataChars = 0;
+        const event = parseBlock(block);
+        if (event === 'DONE') return { done: true };
+        if (event) return { done: false, event };
+      }
+      return { done: false };
+    }
+    if (line.startsWith(':')) {
+      return { done: false };
+    }
+    if (line.startsWith('data:')) {
+      const payload = line.slice(5).startsWith(' ') ? line.slice(6) : line.slice(5);
+      let flushedEvent: ParsedSseEvent | undefined;
+      if (dataLines.length > 0) {
+        const lastTrimmed = dataLines[dataLines.length - 1]?.trimEnd() ?? '';
+        if (lastTrimmed === '[DONE]' || lastTrimmed.endsWith('}')) {
+          const prevCandidate = dataLines.join('\n').trim();
+          if (prevCandidate === '[DONE]') {
+            dataLines = [];
+            dataChars = 0;
+            return { done: true };
+          }
+          try {
+            JSON.parse(prevCandidate);
+            const event = parseBlock(prevCandidate);
+            dataLines = [];
+            dataChars = 0;
+            if (event === 'DONE') return { done: true };
+            if (event) flushedEvent = event;
+          } catch {
+            // continue multi-line data payload
+          }
+        }
+      }
+      if (
+        dataLines.length + 1 > MAX_CLIENT_SSE_DATA_LINES ||
+        dataChars + payload.length > MAX_CLIENT_SSE_EVENT_DATA_CHARS
+      ) {
+        return {
+          done: true,
+          event: { error: { code: 'UPSTREAM_ERROR', message: 'SSE event exceeded size limit' } },
+        };
+      }
+      dataLines.push(payload);
+      dataChars += payload.length;
+      return { done: false, ...(flushedEvent ? { event: flushedEvent } : {}) };
+    }
+    return { done: false };
+  };
+
   try {
     while (true) {
       if (signal?.aborted) {
@@ -210,53 +293,36 @@ export async function* parseOpenAiSseStream(
       const { done, value } = await reader.read();
       if (done) break;
       lineBuffer += decoder.decode(value, { stream: true });
+      if (lineBuffer.length > MAX_CLIENT_SSE_LINE_BUFFER_CHARS) {
+        yield { error: { code: 'UPSTREAM_ERROR', message: 'SSE line exceeded size limit' } };
+        return;
+      }
       let nl = lineBuffer.indexOf('\n');
       while (nl !== -1) {
         const rawLine = lineBuffer.slice(0, nl);
         lineBuffer = lineBuffer.slice(nl + 1);
-        const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
-        if (line === '') {
-          if (dataLines.length > 0) {
-            const block = dataLines.join('\n');
-            dataLines = [];
-            const event = parseBlock(block);
-            if (event === 'DONE') return;
-            if (event) yield event;
-          }
-        } else if (!line.startsWith(':') && line.startsWith('data:')) {
-          const payload = line.slice(5).startsWith(' ') ? line.slice(6) : line.slice(5);
-          if (dataLines.length > 0) {
-            const prevCandidate = dataLines.join('\n').trim();
-            if (prevCandidate === '[DONE]') {
-              dataLines = [];
-              return;
-            }
-            try {
-              JSON.parse(prevCandidate);
-              const event = parseBlock(prevCandidate);
-              dataLines = [];
-              if (event === 'DONE') return;
-              if (event) yield event;
-            } catch {
-              // continue multi-line data payload
-            }
-          }
-          dataLines.push(payload);
-        }
+        const res = processLine(rawLine);
+        if (res.event) yield res.event;
+        if (res.done) return;
         nl = lineBuffer.indexOf('\n');
       }
     }
 
     lineBuffer += decoder.decode();
+    if (lineBuffer.length > MAX_CLIENT_SSE_LINE_BUFFER_CHARS) {
+      yield { error: { code: 'UPSTREAM_ERROR', message: 'SSE line exceeded size limit' } };
+      return;
+    }
     if (lineBuffer.length > 0) {
-      const line = lineBuffer.endsWith('\r') ? lineBuffer.slice(0, -1) : lineBuffer;
-      if (line.startsWith('data:')) {
-        const payload = line.slice(5).startsWith(' ') ? line.slice(6) : line.slice(5);
-        dataLines.push(payload);
-      }
+      const res = processLine(lineBuffer);
+      lineBuffer = '';
+      if (res.event) yield res.event;
+      if (res.done) return;
     }
     if (dataLines.length > 0) {
       const event = parseBlock(dataLines.join('\n'));
+      dataLines = [];
+      dataChars = 0;
       if (event && event !== 'DONE') yield event;
     }
   } finally {
@@ -295,20 +361,40 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export function parseToolCallArguments(rawArgs: unknown): Record<string, unknown> {
-  if (rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)) {
-    return rawArgs as Record<string, unknown>;
+  const parsed = parseToolCallArgumentsStrict(rawArgs);
+  return parsed.ok ? parsed.args : {};
+}
+
+function parseToolCallArgumentsStrict(
+  rawArgs: unknown,
+): { readonly ok: true; readonly args: Record<string, unknown>; readonly serialized: string } | { readonly ok: false } {
+  if (rawArgs === undefined || rawArgs === null) {
+    return { ok: true, args: {}, serialized: '{}' };
   }
-  if (typeof rawArgs === 'string' && rawArgs.trim()) {
+  if (typeof rawArgs === 'object' && !Array.isArray(rawArgs)) {
+    const args = rawArgs as Record<string, unknown>;
+    return { ok: true, args, serialized: JSON.stringify(args) };
+  }
+  if (typeof rawArgs === 'string') {
+    const trimmed = rawArgs.trim();
+    if (!trimmed) {
+      return { ok: true, args: {}, serialized: '{}' };
+    }
     try {
-      const parsed = JSON.parse(rawArgs) as unknown;
+      const parsed = JSON.parse(trimmed) as unknown;
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
+        return { ok: true, args: parsed as Record<string, unknown>, serialized: trimmed };
       }
     } catch {
-      return {};
+      return { ok: false };
     }
   }
-  return {};
+  return { ok: false };
+}
+
+function clipOutgoingMessage(text: string, maxChars: number = MAX_OUTGOING_MESSAGE_CHARS): string {
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, Math.max(0, maxChars - 1))}…`;
 }
 
 export function serializeToolResultForLlm(
@@ -355,8 +441,9 @@ export function buildCleanConversationHistory(
   const normalized: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   for (const m of messages) {
     const role: 'user' | 'assistant' = m.role === 'assistant' ? 'assistant' : 'user';
-    const content = typeof m.content === 'string' ? m.content.trim() : '';
-    if (!content) continue;
+    const rawContent = typeof m.content === 'string' ? m.content.trim() : '';
+    if (!rawContent) continue;
+    const content = clipOutgoingMessage(rawContent);
     const prev = normalized[normalized.length - 1];
     if (prev && prev.role === role) {
       // If a previous user turn had no valid assistant reply, replace with latest user turn;
@@ -574,13 +661,33 @@ export async function* executeAgenticChatTurn(params: {
 
   let totalStreamedText = '';
   let sawAnyReasoning = false;
-  let emittedReasoningEnd = false;
+  let reasoningPhaseOpen = false;
+  let accumulatedThinkingMs = 0;
+  let thinkingPhaseStartMs: number | null = null;
   let writingNotified = false;
 
-  const ensureReasoningEnded = (): ChatStreamEvent | null => {
-    if (emittedReasoningEnd) return null;
-    emittedReasoningEnd = true;
-    return { type: 'reasoning-end' };
+  const beginThinkingPhase = () => {
+    reasoningPhaseOpen = true;
+    if (thinkingPhaseStartMs === null) {
+      thinkingPhaseStartMs = Date.now();
+    }
+  };
+
+  const pauseThinkingPhase = () => {
+    if (thinkingPhaseStartMs !== null) {
+      accumulatedThinkingMs += Math.max(0, Date.now() - thinkingPhaseStartMs);
+      thinkingPhaseStartMs = null;
+    }
+  };
+
+  const endThinkingPhaseEvent = (): ChatStreamEvent | null => {
+    pauseThinkingPhase();
+    if (!sawAnyReasoning || !reasoningPhaseOpen) return null;
+    reasoningPhaseOpen = false;
+    return {
+      type: 'reasoning-end',
+      seconds: Math.max(1, Math.round(accumulatedThinkingMs / 1000)),
+    };
   };
 
   const notifyWritingOnce = () => {
@@ -605,6 +712,7 @@ export async function* executeAgenticChatTurn(params: {
     if (contentType.includes('text/event-stream') && res.body) {
       const toolCallAcc = new Map<number, { id: string; name: string; arguments: string }>();
       let roundReasoningPrefixInserted = false;
+      let nextImplicitSlot = 0;
 
       for await (const sseEvent of parseOpenAiSseStream(res.body, signal)) {
         if (sseEvent.error) {
@@ -617,6 +725,7 @@ export async function* executeAgenticChatTurn(params: {
         }
 
         if (sseEvent.reasoningDelta) {
+          beginThinkingPhase();
           if (sawAnyReasoning && !roundReasoningPrefixInserted && roundReasoning.length === 0) {
             roundReasoningPrefixInserted = true;
             yield { type: 'reasoning', delta: '\n\n' };
@@ -625,13 +734,30 @@ export async function* executeAgenticChatTurn(params: {
           roundReasoning += sseEvent.reasoningDelta;
           yield {
             type: 'reasoning',
-            delta: getSnapshot().maskText(sseEvent.reasoningDelta),
+            delta: sseEvent.reasoningDelta,
           };
         }
 
         if (sseEvent.toolCallDeltas && sseEvent.toolCallDeltas.length > 0) {
+          pauseThinkingPhase();
           for (const tcDelta of sseEvent.toolCallDeltas) {
-            const existing = toolCallAcc.get(tcDelta.index) ?? {
+            let slotIndex = tcDelta.index;
+            if (!tcDelta.hasExplicitIndex) {
+              const currentSlot = toolCallAcc.get(slotIndex);
+              if (
+                currentSlot &&
+                tcDelta.id &&
+                currentSlot.id &&
+                currentSlot.id !== tcDelta.id
+              ) {
+                while (toolCallAcc.has(nextImplicitSlot) && nextImplicitSlot < MAX_TOOL_CALLS_PER_TURN) {
+                  nextImplicitSlot += 1;
+                }
+                slotIndex = nextImplicitSlot;
+              }
+            }
+            if (slotIndex >= MAX_TOOL_CALLS_PER_TURN) continue;
+            const existing = toolCallAcc.get(slotIndex) ?? {
               id: '',
               name: '',
               arguments: '',
@@ -639,23 +765,22 @@ export async function* executeAgenticChatTurn(params: {
             if (tcDelta.id) existing.id = tcDelta.id;
             if (tcDelta.name) existing.name += tcDelta.name;
             if (tcDelta.arguments) existing.arguments += tcDelta.arguments;
-            toolCallAcc.set(tcDelta.index, existing);
+            toolCallAcc.set(slotIndex, existing);
           }
         }
 
         if (sseEvent.contentDelta) {
-          const endEv = ensureReasoningEnded();
+          const endEv = endThinkingPhaseEvent();
           if (endEv) yield endEv;
           notifyWritingOnce();
-          const maskedDelta = getSnapshot().maskText(sseEvent.contentDelta);
           if (totalStreamedText.length > 0 && !streamedContentThisRound) {
             totalStreamedText += '\n\n';
             yield { type: 'text', delta: '\n\n' };
           }
           streamedContentThisRound = true;
           roundContent += sseEvent.contentDelta;
-          totalStreamedText += maskedDelta;
-          yield { type: 'text', delta: maskedDelta };
+          totalStreamedText += sseEvent.contentDelta;
+          yield { type: 'text', delta: sseEvent.contentDelta };
         }
 
         if (sseEvent.finishReason) {
@@ -666,6 +791,7 @@ export async function* executeAgenticChatTurn(params: {
       const sortedEntries = [...toolCallAcc.entries()].sort((a, b) => a[0] - b[0]);
       rawToolCalls = sortedEntries
         .filter(([, item]) => item.name.trim().length > 0)
+        .slice(0, MAX_TOOL_CALLS_PER_TURN)
         .map(([idx, item]) => ({
           id: item.id.trim() || `bi-tool-${Date.now()}-${round}-${idx}`,
           type: 'function' as const,
@@ -697,6 +823,7 @@ export async function* executeAgenticChatTurn(params: {
           ? msg.reasoning_content.trim()
           : '';
       if (reasoning) {
+        beginThinkingPhase();
         if (sawAnyReasoning) {
           yield { type: 'reasoning', delta: '\n\n' };
         }
@@ -704,12 +831,12 @@ export async function* executeAgenticChatTurn(params: {
         roundReasoning = reasoning;
         yield {
           type: 'reasoning',
-          delta: getSnapshot().maskText(reasoning),
+          delta: reasoning,
         };
       }
 
       rawToolCalls = Array.isArray(msg.tool_calls)
-        ? msg.tool_calls.map((tc, idx) => ({
+        ? msg.tool_calls.slice(0, MAX_TOOL_CALLS_PER_TURN).map((tc, idx) => ({
             id: tc.id?.trim() || `bi-tool-${Date.now()}-${round}-${idx}`,
             type: 'function' as const,
             function: {
@@ -724,32 +851,53 @@ export async function* executeAgenticChatTurn(params: {
       roundContent = typeof msg.content === 'string' ? msg.content.trim() : '';
     }
 
-    if (allowTools && rawToolCalls.length > 0) {
-      const normalizedToolCalls: ProxyToolCall[] = rawToolCalls.map((tc, idx) => ({
-        id: tc.id?.trim() || `bi-tool-${Date.now()}-${round}-${idx}`,
-        type: 'function',
-        function: {
-          name: tc.function?.name?.trim() || 'unknown',
-          arguments:
-            typeof tc.function?.arguments === 'string'
-              ? tc.function.arguments
-              : JSON.stringify(tc.function?.arguments ?? {}),
-        },
-      }));
+    // Never execute tool calls from a truncated `finish_reason === 'length'` round or with invalid/non-bi_* names/JSON.
+    const validExecutableCalls: Array<{
+      readonly call: ProxyToolCall;
+      readonly parsedArgs: Record<string, unknown>;
+    }> = [];
+    if (allowTools && roundFinishReason !== 'length' && rawToolCalls.length > 0) {
+      for (let idx = 0; idx < Math.min(rawToolCalls.length, MAX_TOOL_CALLS_PER_TURN); idx += 1) {
+        const tc = rawToolCalls[idx]!;
+        const fnName = tc.function?.name?.trim() || '';
+        if (!ALLOWED_BI_TOOL_NAME_RE.test(fnName)) continue;
+        const parsed = parseToolCallArgumentsStrict(tc.function?.arguments);
+        if (!parsed.ok) continue;
+        validExecutableCalls.push({
+          call: {
+            id: tc.id?.trim() || `bi-tool-${Date.now()}-${round}-${idx}`,
+            type: 'function',
+            function: {
+              name: fnName,
+              arguments: parsed.serialized,
+            },
+          },
+          parsedArgs: parsed.args,
+        });
+      }
+    }
+
+    if (validExecutableCalls.length > 0) {
+      const pauseEv = endThinkingPhaseEvent();
+      if (pauseEv) yield pauseEv;
+      const normalizedToolCalls = validExecutableCalls.map((entry) => entry.call);
+      const clippedContent = roundContent ? clipOutgoingMessage(roundContent) : null;
+      const clippedReasoning = roundReasoning.trim()
+        ? clipOutgoingMessage(roundReasoning.trim())
+        : undefined;
 
       // Preserve reasoning_content alongside tool_calls for thinking MaaS models (DeepSeek/Kimi/Qwen3).
       conversation.push({
         role: 'assistant',
-        content: roundContent || null,
+        content: clippedContent,
         tool_calls: normalizedToolCalls,
-        ...(roundReasoning.trim() ? { reasoning_content: roundReasoning.trim() } : {}),
+        ...(clippedReasoning ? { reasoning_content: clippedReasoning } : {}),
       });
 
-      for (const tc of normalizedToolCalls) {
+      for (const { call: tc, parsedArgs } of validExecutableCalls) {
         const currentSnap = getSnapshot();
         const isZhNow = currentSnap.locale === 'zh';
         const fnName = tc.function.name;
-        const parsedArgs = parseToolCallArguments(tc.function.arguments);
         const toolSpec = SHOWCASE_MCP_TOOLS.find((item) => item.name === fnName);
         const displayLabel = toolSpec ? (isZhNow ? toolSpec.labelZh : toolSpec.labelEn) : fnName;
 
@@ -806,13 +954,12 @@ export async function* executeAgenticChatTurn(params: {
 
     // Final non-tool round: if content arrived via JSON mode (not yet streamed), emit it now.
     if (!streamedContentThisRound && roundContent) {
-      const endEv = ensureReasoningEnded();
+      const endEv = endThinkingPhaseEvent();
       if (endEv) yield endEv;
       notifyWritingOnce();
-      const text = getSnapshot().maskText(roundContent);
       const chunkSize = 32;
-      for (let i = 0; i < text.length; i += chunkSize) {
-        const chunk = text.slice(i, i + chunkSize);
+      for (let i = 0; i < roundContent.length; i += chunkSize) {
+        const chunk = roundContent.slice(i, i + chunkSize);
         totalStreamedText += chunk;
         yield { type: 'text', delta: chunk };
         if (streamChunkDelayMs > 0) {
@@ -821,7 +968,10 @@ export async function* executeAgenticChatTurn(params: {
       }
     }
 
-    if (roundFinishReason === 'length' && totalStreamedText.trim().length > 0) {
+    if (roundFinishReason === 'length') {
+      const endEv = endThinkingPhaseEvent();
+      if (endEv) yield endEv;
+      notifyWritingOnce();
       const notice = formatLengthTruncationNotice(totalStreamedText, getSnapshot().locale);
       totalStreamedText += notice;
       yield { type: 'text', delta: notice };
@@ -835,8 +985,15 @@ export async function* executeAgenticChatTurn(params: {
     );
   }
 
-  const endEv = ensureReasoningEnded();
+  const endEv = endThinkingPhaseEvent();
   if (endEv) yield endEv;
+}
+
+interface OwnedChatSeed {
+  readonly ownerUserId: string;
+  readonly seedId?: string;
+  readonly title?: string;
+  readonly messages: AiChatMessage[];
 }
 
 export function AiAssistantPanel() {
@@ -866,14 +1023,24 @@ export function AiAssistantPanel() {
   } = useI18n();
 
   const activeUserId = effectivePermissions.userId || 'anonymous';
+  const activePermHash = effectivePermissions.permHash || undefined;
   const chatStorageKey = getAiChatStorageKey(effectivePermissions.userId);
   const [chatSessionKey, setChatSessionKey] = useState(0);
-  const [seedMessages, setSeedMessages] = useState<AiChatMessage[] | undefined>(undefined);
-  const [activeChatTitle, setActiveChatTitle] = useState<string | undefined>(undefined);
+  const [ownedSeed, setOwnedSeed] = useState<OwnedChatSeed | null>(null);
   const idleTimerRef = useRef<number | null>(null);
   const activeRunSeqRef = useRef(0);
   const prevUserIdRef = useRef<string>(activeUserId);
+  const prevPermHashRef = useRef<string | undefined>(activePermHash);
   const sessionIdRef = useRef<string>(`np_ai_${Math.random().toString(36).slice(2, 10)}`);
+
+  // Detect synchronous persona or permission-hash transition during render BEFORE passing
+  // any storageKey, initialMessages, or chartHistory into <AiChat>, preventing cross-persona contamination.
+  const isPersonaTransition = prevUserIdRef.current !== activeUserId;
+  const isPermHashRevocation =
+    Boolean(prevPermHashRef.current) &&
+    Boolean(activePermHash) &&
+    prevPermHashRef.current !== activePermHash &&
+    !isPersonaTransition;
 
   const clearIdleTimer = useCallback(() => {
     if (idleTimerRef.current !== null) {
@@ -889,20 +1056,41 @@ export function AiAssistantPanel() {
     };
   }, [clearIdleTimer, setAiStatus]);
 
-  // Strict cross-persona V3 isolation: switching personas aborts in-flight turns (via key remount),
-  // rotates session ID, and wipes prior persona messages & chart seeds immediately.
+  // Strict cross-persona V3 isolation & live V3 permission revocation handling.
   useEffect(() => {
-    if (prevUserIdRef.current === activeUserId) return;
+    const userChanged = prevUserIdRef.current !== activeUserId;
+    const permChanged =
+      Boolean(prevPermHashRef.current) &&
+      Boolean(activePermHash) &&
+      prevPermHashRef.current !== activePermHash;
     prevUserIdRef.current = activeUserId;
+    prevPermHashRef.current = activePermHash;
+    if (!userChanged && !permChanged) return;
+
     activeRunSeqRef.current += 1;
     clearIdleTimer();
     setAiStatus('idle');
     clearActiveChartAiChat();
-    setSeedMessages(undefined);
-    setActiveChatTitle(undefined);
+    setOwnedSeed(null);
     sessionIdRef.current = `np_ai_${Math.random().toString(36).slice(2, 10)}`;
     setChatSessionKey((k) => k + 1);
-  }, [activeUserId, clearIdleTimer, setAiStatus, clearActiveChartAiChat]);
+  }, [activeUserId, activePermHash, clearIdleTimer, setAiStatus, clearActiveChartAiChat]);
+
+  // Purge persisted AI chats on sandbox "Reset Demo Data" event.
+  useEffect(() => {
+    const onPersonaEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ reset?: boolean }>).detail;
+      if (!detail?.reset) return;
+      activeRunSeqRef.current += 1;
+      clearIdleTimer();
+      setAiStatus('idle');
+      setOwnedSeed(null);
+      purgeAllPersistedAiChats();
+      setChatSessionKey((k) => k + 1);
+    };
+    window.addEventListener(SHOWCASE_PERSONA_EVENT, onPersonaEvent);
+    return () => window.removeEventListener(SHOWCASE_PERSONA_EVENT, onPersonaEvent);
+  }, [clearIdleTimer, setAiStatus]);
 
   const stateRef = useRef({
     route,
@@ -932,11 +1120,13 @@ export function AiAssistantPanel() {
   useEffect(() => {
     if (!pendingAiPrompt) return;
     clearActiveChartAiChat();
-    setActiveChatTitle(undefined);
-    setSeedMessages([{ role: 'user', content: maskText(pendingAiPrompt.text) }]);
+    setOwnedSeed({
+      ownerUserId: activeUserId,
+      messages: [{ role: 'user', content: pendingAiPrompt.text }],
+    });
     setChatSessionKey((k) => k + 1);
     clearPendingAiPrompt();
-  }, [pendingAiPrompt, clearPendingAiPrompt, clearActiveChartAiChat, maskText]);
+  }, [pendingAiPrompt, activeUserId, clearPendingAiPrompt, clearActiveChartAiChat]);
 
   useEffect(() => {
     if (aiChartSyncSeq <= 0 || !activeAiChartSessionId) return;
@@ -944,31 +1134,44 @@ export function AiAssistantPanel() {
     if (!session) return;
     clearIdleTimer();
     setAiStatus('idle');
-    setSeedMessages(
-      session.messages.map((m) => ({
+    setOwnedSeed({
+      ownerUserId: activeUserId,
+      seedId: session.id,
+      title: session.title,
+      messages: session.messages.map((m) => ({
         role: m.role,
-        content: maskText(m.content),
+        content: m.content,
       })),
-    );
-    setActiveChatTitle(maskText(session.title));
+    });
     setChatSessionKey((k) => k + 1);
-  }, [aiChartSyncSeq, activeAiChartSessionId, aiChartSessions, clearIdleTimer, setAiStatus, maskText]);
+    clearActiveChartAiChat();
+  }, [aiChartSyncSeq, activeAiChartSessionId, aiChartSessions, activeUserId, clearIdleTimer, setAiStatus, clearActiveChartAiChat]);
 
   const chartHistory = useMemo<AiChatHistoryItem[]>(
     () =>
-      aiChartSessions
-        .filter((s) => s.id !== activeAiChartSessionId)
-        .map((s) => ({
-          id: s.id,
-          title: maskText(s.title),
-          group: locale === 'zh' ? '图表分析' : 'Chart Analysis',
-          messages: s.messages.map((m) => ({
-            role: m.role,
-            content: maskText(m.content),
-          })),
-        })),
-    [aiChartSessions, activeAiChartSessionId, locale, maskText],
+      isPersonaTransition || isPermHashRevocation
+        ? []
+        : aiChartSessions
+            .filter((s) => s.id !== activeAiChartSessionId)
+            .map((s) => ({
+              id: s.id,
+              title: s.title,
+              group: locale === 'zh' ? '图表分析' : 'Chart Analysis',
+              messages: s.messages.map((m) => ({
+                role: m.role,
+                content: m.content,
+              })),
+            })),
+    [aiChartSessions, activeAiChartSessionId, locale, isPersonaTransition, isPermHashRevocation],
   );
+
+  const effectiveSeed =
+    !isPersonaTransition && !isPermHashRevocation && ownedSeed?.ownerUserId === activeUserId
+      ? ownedSeed
+      : null;
+
+  const effectiveStorageKey =
+    !isPersonaTransition && !isPermHashRevocation ? chatStorageKey : undefined;
 
   const models = useMemo<ChatModel[]>(
     () => [
@@ -1081,13 +1284,16 @@ export function AiAssistantPanel() {
         <AiChat
           key={`${activeUserId}-${chatSessionKey}`}
           className={styles.chatRoot}
-          storageKey={chatStorageKey}
+          storageKey={effectiveStorageKey}
+          storageScopeTag={activePermHash}
+          initialChatId={effectiveSeed?.seedId}
+          transformText={maskText}
           locale={locale}
           models={models}
           defaultModel="novapulse-maas-agent"
           respond={respond}
-          initialMessages={seedMessages}
-          title={activeChatTitle}
+          initialMessages={effectiveSeed?.messages}
+          title={effectiveSeed?.title}
           history={chartHistory}
           suggestions={suggestions}
           greeting={
@@ -1102,8 +1308,7 @@ export function AiAssistantPanel() {
             clearIdleTimer();
             setAiStatus('idle');
             clearActiveChartAiChat();
-            setActiveChatTitle(undefined);
-            setSeedMessages(undefined);
+            setOwnedSeed(null);
           }}
         />
       </div>

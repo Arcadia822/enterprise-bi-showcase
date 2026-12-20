@@ -874,6 +874,26 @@ export class ShowcaseSandboxEngine {
     }
   }
 
+  private purgePersistedAiChats(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const storage = window.localStorage;
+      if (!storage) return;
+      const keys: string[] = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const k = storage.key(i);
+        if (k && k.startsWith('novapulse_ai_chats_v1:')) {
+          keys.push(k);
+        }
+      }
+      for (const k of keys) {
+        storage.removeItem(k);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   signOut(): void {
     const next: ShowcasePersistedState = {
       ...this.state,
@@ -881,6 +901,10 @@ export class ShowcaseSandboxEngine {
       updatedAt: new Date().toISOString(),
     };
     this.persist(next, false);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('bi:cache-purge'));
+      this.purgePersistedAiChats();
+    }
   }
 
   resetDemoSandbox(): ShowcasePersistedState {
@@ -890,6 +914,8 @@ export class ShowcaseSandboxEngine {
     };
     this.persist(fresh, true);
     if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('bi:cache-purge'));
+      this.purgePersistedAiChats();
       window.dispatchEvent(
         new CustomEvent(SHOWCASE_PERSONA_EVENT, {
           detail: { personaId: fresh.activePersonaId, reset: true },

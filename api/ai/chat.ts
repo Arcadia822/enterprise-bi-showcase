@@ -16,7 +16,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const MAX_MESSAGES = 64;
-const MAX_MESSAGE_CONTENT_CHARS = 16_000;
+const MAX_MESSAGE_CONTENT_CHARS = 32_000;
+const MAX_SSE_LINE_BUFFER_CHARS = 512 * 1024;
+const MAX_SSE_EVENT_DATA_CHARS = 512 * 1024;
+const MAX_SSE_DATA_LINES = 512;
+const MAX_UPSTREAM_JSON_BYTES = 512 * 1024;
 const MAX_TOOLS = 24;
 const MAX_TOOL_DESCRIPTION_CHARS = 512;
 const MAX_TOOL_PARAMS_JSON_CHARS = 4096;
@@ -654,14 +658,6 @@ export function normalizeUpstreamChatPayload(
 
   const toolCalls = rawMsg ? extractUpstreamToolCalls(rawMsg) : [];
 
-  if (!trimmedText && toolCalls.length === 0) {
-    return {
-      ok: false,
-      code: 'UPSTREAM_EMPTY',
-      rawMessage: 'Upstream AI provider returned an empty response',
-    };
-  }
-
   const model =
     typeof data.model === 'string' && data.model.trim() ? data.model.trim() : fallbackModel;
   const finishReason =
@@ -670,6 +666,14 @@ export function normalizeUpstreamChatPayload(
       : toolCalls.length > 0
         ? 'tool_calls'
         : 'stop';
+
+  if (!trimmedText && toolCalls.length === 0 && !(finishReason === 'length' && reasoningContent)) {
+    return {
+      ok: false,
+      code: 'UPSTREAM_EMPTY',
+      rawMessage: 'Upstream AI provider returned an empty response',
+    };
+  }
   const usage =
     data.usage && typeof data.usage === 'object' && !Array.isArray(data.usage)
       ? (data.usage as Record<string, unknown>)
@@ -727,10 +731,12 @@ function extractDeltaToolCalls(rawDelta: Record<string, unknown>): readonly Norm
     const entry = rawList[i];
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const obj = entry as Record<string, unknown>;
-    const index =
+    const rawIndex =
       typeof obj.index === 'number' && Number.isInteger(obj.index) && obj.index >= 0
         ? obj.index
         : i;
+    if (rawIndex >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
+    const index = rawIndex;
     const id =
       typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 128) : undefined;
     const fnObj =
@@ -885,16 +891,53 @@ export function createNormalizedSseStream(
     onComplete?.();
   };
 
+  const decoder = new TextDecoder();
+  let lineBuffer = '';
+  let dataLines: string[] = [];
+  let dataChars = 0;
+  let sawFinishReason = false;
+  let sawAnyPayload = false;
+  let sawToolCalls = false;
+  let lastModel = fallbackModel;
+  let doneSent = false;
+  let streamClosed = false;
+
+  const closeStream = (streamController: ReadableStreamDefaultController<Uint8Array>) => {
+    if (streamClosed) return;
+    streamClosed = true;
+    try {
+      streamController.close();
+    } catch {
+      // ignore if already closed
+    }
+    finishOnce();
+  };
+
+  const emitErrorAndClose = (
+    streamController: ReadableStreamDefaultController<Uint8Array>,
+    code: string,
+    message: string,
+  ) => {
+    if (!doneSent && !streamClosed) {
+      streamController.enqueue(encodeSseChunk({ error: { code, message } }));
+      streamController.enqueue(encodeSseDone());
+      doneSent = true;
+    }
+    if (reader) {
+      void reader.cancel().catch(() => {});
+    }
+    closeStream(streamController);
+  };
+
   return new ReadableStream<Uint8Array>({
-    async start(streamController) {
-      const decoder = new TextDecoder();
-      let lineBuffer = '';
-      let dataLines: string[] = [];
-      let sawFinishReason = false;
-      let sawAnyPayload = false;
-      let sawToolCalls = false;
-      let lastModel = fallbackModel;
-      let doneSent = false;
+    start() {
+      reader = upstreamBody.getReader();
+    },
+    async pull(streamController) {
+      if (streamClosed || !reader) {
+        closeStream(streamController);
+        return;
+      }
 
       const emitDataBlock = (rawBlock: string): boolean => {
         const trimmed = rawBlock.trim();
@@ -974,85 +1017,145 @@ export function createNormalizedSseStream(
         if (dataLines.length === 0) return false;
         const block = dataLines.join('\n');
         dataLines = [];
+        dataChars = 0;
         return emitDataBlock(block);
       };
 
-      const processLine = (rawLine: string): boolean => {
+      const processLine = (rawLine: string): 'done' | 'overflow' | 'continue' => {
         const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
         if (line === '') {
-          return flushDataLines();
+          return flushDataLines() ? 'done' : 'continue';
         }
         if (line.startsWith(':')) {
-          return false;
+          return 'continue';
         }
         if (line.startsWith('data:')) {
           const payload = line.slice(5).startsWith(' ') ? line.slice(6) : line.slice(5);
-          // Support non-standard proxies that omit blank lines between complete JSON data events.
+          // Support non-standard proxies that omit blank lines between complete JSON data events
+          // without O(N^2) JSON.parse calls on every line: only probe when previous line ends with '}' or '[DONE]'.
           if (dataLines.length > 0) {
-            const candidate = dataLines.join('\n').trim();
-            if (candidate === '[DONE]') {
-              if (flushDataLines()) return true;
-            } else {
-              try {
-                JSON.parse(candidate);
-                if (flushDataLines()) return true;
-              } catch {
-                // Multi-line JSON data block still accumulating.
+            const lastTrimmed = dataLines[dataLines.length - 1]?.trimEnd() ?? '';
+            if (lastTrimmed === '[DONE]' || lastTrimmed.endsWith('}')) {
+              const candidate = dataLines.join('\n').trim();
+              if (candidate === '[DONE]') {
+                if (flushDataLines()) return 'done';
+              } else {
+                try {
+                  JSON.parse(candidate);
+                  if (flushDataLines()) return 'done';
+                } catch {
+                  // Multi-line JSON data block still accumulating.
+                }
               }
             }
           }
+          if (
+            dataLines.length + 1 > MAX_SSE_DATA_LINES ||
+            dataChars + payload.length > MAX_SSE_EVENT_DATA_CHARS
+          ) {
+            return 'overflow';
+          }
           dataLines.push(payload);
+          dataChars += payload.length;
         }
-        return false;
+        return 'continue';
       };
 
       try {
-        reader = upstreamBody.getReader();
-        while (true) {
+        while (!streamClosed) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) {
+            lineBuffer += decoder.decode();
+            if (lineBuffer.length > MAX_SSE_LINE_BUFFER_CHARS) {
+              emitErrorAndClose(
+                streamController,
+                'UPSTREAM_ERROR',
+                'Upstream AI stream exceeded maximum event size.',
+              );
+              return;
+            }
+            if (lineBuffer.length > 0) {
+              const status = processLine(lineBuffer);
+              lineBuffer = '';
+              if (status === 'overflow') {
+                emitErrorAndClose(
+                  streamController,
+                  'UPSTREAM_ERROR',
+                  'Upstream AI stream exceeded maximum event size.',
+                );
+                return;
+              }
+              if (status === 'done') {
+                closeStream(streamController);
+                return;
+              }
+            }
+            flushDataLines();
+
+            if (!sawFinishReason && sawAnyPayload) {
+              streamController.enqueue(
+                encodeSseChunk({
+                  model: lastModel,
+                  choices: [
+                    {
+                      index: 0,
+                      delta: {},
+                      finish_reason: sawToolCalls ? 'tool_calls' : 'stop',
+                    },
+                  ],
+                }),
+              );
+            }
+            if (!doneSent) {
+              streamController.enqueue(encodeSseDone());
+              doneSent = true;
+            }
+            closeStream(streamController);
+            return;
+          }
+
           lineBuffer += decoder.decode(value, { stream: true });
+          if (lineBuffer.length > MAX_SSE_LINE_BUFFER_CHARS) {
+            emitErrorAndClose(
+              streamController,
+              'UPSTREAM_ERROR',
+              'Upstream AI stream exceeded maximum line size.',
+            );
+            return;
+          }
+
+          let emittedThisPull = false;
           let newlineIdx = lineBuffer.indexOf('\n');
           while (newlineIdx !== -1) {
             const line = lineBuffer.slice(0, newlineIdx);
             lineBuffer = lineBuffer.slice(newlineIdx + 1);
-            if (processLine(line)) {
-              void reader.cancel().catch(() => {});
-              streamController.close();
+            const beforeSize = streamController.desiredSize;
+            const status = processLine(line);
+            if (status === 'overflow') {
+              emitErrorAndClose(
+                streamController,
+                'UPSTREAM_ERROR',
+                'Upstream AI stream exceeded maximum event size.',
+              );
               return;
+            }
+            if (status === 'done') {
+              void reader.cancel().catch(() => {});
+              closeStream(streamController);
+              return;
+            }
+            if (beforeSize !== null && streamController.desiredSize !== null && streamController.desiredSize < beforeSize) {
+              emittedThisPull = true;
             }
             newlineIdx = lineBuffer.indexOf('\n');
           }
+          // Yield to downstream consumer after enqueueing data so backpressure is respected.
+          if (emittedThisPull) {
+            return;
+          }
         }
-
-        lineBuffer += decoder.decode();
-        if (lineBuffer.length > 0) {
-          processLine(lineBuffer);
-          lineBuffer = '';
-        }
-        flushDataLines();
-
-        if (!sawFinishReason && sawAnyPayload) {
-          streamController.enqueue(
-            encodeSseChunk({
-              model: lastModel,
-              choices: [
-                {
-                  index: 0,
-                  delta: {},
-                  finish_reason: sawToolCalls ? 'tool_calls' : 'stop',
-                },
-              ],
-            }),
-          );
-        }
-        if (!doneSent) {
-          streamController.enqueue(encodeSseDone());
-          doneSent = true;
-        }
-        streamController.close();
       } catch (err) {
-        if (!isClientAborted?.() && !doneSent) {
+        if (!isClientAborted?.() && !doneSent && !streamClosed) {
           const isTimeout = err instanceof Error && err.name === 'AbortError';
           streamController.enqueue(
             encodeSseChunk({
@@ -1067,16 +1170,11 @@ export function createNormalizedSseStream(
           streamController.enqueue(encodeSseDone());
           doneSent = true;
         }
-        try {
-          streamController.close();
-        } catch {
-          // ignore if already closed/errored
-        }
-      } finally {
-        finishOnce();
+        closeStream(streamController);
       }
     },
     async cancel() {
+      streamClosed = true;
       finishOnce();
       if (reader) {
         try {
@@ -1087,6 +1185,35 @@ export function createNormalizedSseStream(
       }
     },
   });
+}
+
+async function readBoundedUpstreamJson(res: Response, maxBytes: number): Promise<unknown> {
+  if (!res.body) {
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new Error('UPSTREAM_TOO_LARGE');
+    }
+    return JSON.parse(text);
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error('UPSTREAM_TOO_LARGE');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = Buffer.concat(chunks.map((c) => Buffer.from(c.buffer, c.byteOffset, c.byteLength)));
+  return JSON.parse(merged.toString('utf8'));
 }
 
 function createBufferedSseStream(
@@ -1406,7 +1533,7 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
         if (upstreamCt.includes('application/json') && !upstreamCt.includes('text/event-stream')) {
           let rawJson: unknown;
           try {
-            rawJson = await upstreamRes.json();
+            rawJson = await readBoundedUpstreamJson(upstreamRes, MAX_UPSTREAM_JSON_BYTES);
           } catch {
             return {
               status: 502,
@@ -1478,7 +1605,7 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
 
       let rawJson: unknown;
       try {
-        rawJson = await upstreamRes.json();
+        rawJson = await readBoundedUpstreamJson(upstreamRes, MAX_UPSTREAM_JSON_BYTES);
       } catch {
         return {
           status: 502,
@@ -1721,19 +1848,44 @@ export default async function handler(
         res.flushHeaders();
       }
       const reader = result.sseStream.getReader();
+      let streamDone = false;
       try {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
-          if (res.destroyed || res.writableEnded) {
-            await reader.cancel();
+          if (done) {
+            streamDone = true;
             break;
           }
-          res.write(value);
+          if (res.destroyed || res.writableEnded) {
+            abortController.abort();
+            break;
+          }
+          const ok = res.write(value);
+          if (ok === false && typeof res.once === 'function') {
+            await new Promise<void>((resolve) => {
+              const finish = () => {
+                res.removeListener?.('drain', finish);
+                res.removeListener?.('close', finish);
+                res.removeListener?.('error', finish);
+                resolve();
+              };
+              res.once('drain', finish);
+              res.once('close', finish);
+              res.once('error', finish);
+            });
+          }
         }
       } catch {
-        // Ignore write errors on closed client connections
+        abortController.abort();
       } finally {
+        if (!streamDone) {
+          abortController.abort();
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore cancel errors
+          }
+        }
         reader.releaseLock();
         if (!res.writableEnded) {
           res.end();

@@ -274,42 +274,44 @@ function uniqueMarks(sources: ChatSource[]) {
   return sources.filter(source => { const key = domainOf(source.url); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 3);
 }
 
-function ToolChip({ tool, open, onToggle, detailId, reduced }: { tool: ChatTool; open: boolean; onToggle: () => void; detailId: string; reduced: boolean }) {
+function ToolChip({ tool, open, onToggle, detailId, reduced, transformText }: { tool: ChatTool; open: boolean; onToggle: () => void; detailId: string; reduced: boolean; transformText?: (value: string) => string }) {
   const running = tool.status === "running";
   const Icon = TOOL_ICON[tool.icon ?? "search"];
   const Mark = tool.mark;
   const hasDetail = !running && !!(tool.input?.length || tool.sources?.length || tool.output);
+  const fmt = (value: string) => (transformText ? transformText(value) : value);
   return <button type="button" className={styles.toolChip} data-status={tool.status} aria-expanded={hasDetail ? open : undefined} aria-controls={open ? detailId : undefined} disabled={!hasDetail} onClick={onToggle}>
     <IconSwap swapKey={tool.status} reduced={reduced} className={styles.toolIcon}>
       {running ? <LoaderCircle className={styles.spin} size={14} strokeWidth={1.75} /> : tool.status === "error" ? <CircleAlert size={14} strokeWidth={1.75} /> : Mark ? <Mark className={styles.mark} style={tool.color ? { color: tool.color } : undefined} title="" /> : <Icon size={14} strokeWidth={1.75} />}
     </IconSwap>
     <Swap swapKey={running ? "running" : `${tool.status}-${tool.name}`} reduced={reduced}>
-      {running ? <TextShimmer>{tool.activeName ?? tool.name}</TextShimmer> : <>
-        <span className={styles.toolName}>{tool.name}</span>
+      {running ? <TextShimmer>{fmt(tool.activeName ?? tool.name)}</TextShimmer> : <>
+        <span className={styles.toolName}>{fmt(tool.name)}</span>
         {tool.sources && tool.sources.length > 0 && <span className={styles.toolMarks}>{uniqueMarks(tool.sources).map(source => <SourceMark key={source.url} source={source} />)}</span>}
-        {tool.summary && <span className={styles.toolSummary}>{tool.summary}</span>}
+        {tool.summary && <span className={styles.toolSummary}>{fmt(tool.summary)}</span>}
       </>}
     </Swap>
   </button>;
 }
 
-function ToolDetail({ tool, locale = "en" }: { tool: ChatTool; locale?: "zh" | "en" }) {
+function ToolDetail({ tool, locale = "en", transformText }: { tool: ChatTool; locale?: "zh" | "en"; transformText?: (value: string) => string }) {
   const isZh = locale === "zh";
   const query = tool.icon === "database" || tool.icon === "code";
+  const fmt = (value: string) => (transformText ? transformText(value) : value);
   return <div className={styles.toolDetail}>
     {query ? <>
-      {tool.input?.map(line => <pre key={line} className={styles.toolCode}>{line}</pre>)}
-      {tool.output && <p className={styles.toolOutput}><span>{isZh ? "结果" : "Result"}</span><span className={styles.toolOutputValue}>{tool.output}</span></p>}
+      {tool.input?.map(line => <pre key={line} className={styles.toolCode}>{fmt(line)}</pre>)}
+      {tool.output && <p className={styles.toolOutput}><span>{isZh ? "结果" : "Result"}</span><span className={styles.toolOutputValue}>{fmt(tool.output)}</span></p>}
     </> : <>
       {tool.input && tool.input.length > 0 && <ul className={styles.queries} aria-label={isZh ? "检索记录" : "Searches"}>
-        {tool.input.map(line => <li key={line}><Search size={13} strokeWidth={1.75} aria-hidden="true" />{line}</li>)}
+        {tool.input.map(line => <li key={line}><Search size={13} strokeWidth={1.75} aria-hidden="true" />{fmt(line)}</li>)}
       </ul>}
       {tool.sources && tool.sources.length > 0 && <ol className={styles.sourceList} aria-label={isZh ? "参考来源" : "Sources"}>
         {tool.sources.map((source, index) => {
           const href = safeHref(source.url);
           const rowContent = <>
             <SourceMark source={source} />
-            <span className={styles.sourceRowTitle}>{source.title}</span>
+            <span className={styles.sourceRowTitle}>{fmt(source.title)}</span>
             <span className={styles.sourceRowDomain}>{domainOf(source.url)}</span>
           </>;
           return <li key={source.url + index}>
@@ -325,19 +327,19 @@ function ToolDetail({ tool, locale = "en" }: { tool: ChatTool; locale?: "zh" | "
   </div>;
 }
 
-export function Tools({ tools, reduced, locale = "en" }: { tools: ChatTool[]; reduced: boolean; locale?: "zh" | "en" }) {
+export function Tools({ tools, reduced, locale = "en", transformText }: { tools: ChatTool[]; reduced: boolean; locale?: "zh" | "en"; transformText?: (value: string) => string }) {
   const [open, setOpen] = useState<string | null>(null);
   const detailId = useId();
   const detail = tools.find(tool => tool.id === open && tool.status !== "running");
   return <div className={styles.tools}>
     <div className={styles.toolRow}>
-      {tools.map(tool => <ToolChip key={tool.id} tool={tool} open={open === tool.id} detailId={detailId} reduced={reduced} onToggle={() => setOpen(open === tool.id ? null : tool.id)} />)}
+      {tools.map(tool => <ToolChip key={tool.id} tool={tool} open={open === tool.id} detailId={detailId} reduced={reduced} transformText={transformText} onToggle={() => setOpen(open === tool.id ? null : tool.id)} />)}
     </div>
     <AnimatePresence initial={false}>
       {detail && <motion.div key="detail" id={detailId} className={styles.clip}
         initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
         transition={reduced ? { duration: 0 } : { height: FOLD, opacity: { duration: motionTokens.duration.fast, ease: EASE } }}>
-        <ToolDetail tool={detail} locale={locale} />
+        <ToolDetail tool={detail} locale={locale} transformText={transformText} />
       </motion.div>}
     </AnimatePresence>
   </div>;

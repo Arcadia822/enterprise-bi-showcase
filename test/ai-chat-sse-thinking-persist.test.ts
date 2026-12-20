@@ -10,11 +10,14 @@ import {
 } from '../api/ai/chat.ts';
 import {
   AI_CHAT_STORAGE_PREFIX,
+  buildCleanConversationHistory,
   executeAgenticChatTurn,
   formatLengthTruncationNotice,
   getAiChatStorageKey,
   parseOpenAiSseStream,
+  purgeAllPersistedAiChats,
 } from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
+import { maskFreeformText } from '../domains/novapulse/web/lib/privacy-mask.ts';
 import {
   buildAuthorizedBootstrapDataset,
   unpackShowcaseBootstrap,
@@ -38,6 +41,8 @@ import {
 import {
   MAX_PERSISTED_CHATS,
   MAX_PERSISTED_STORAGE_BYTES,
+  MAX_PERSISTED_TURNS_PER_CHAT,
+  MAX_PERSISTED_VERSIONS_PER_TURN,
   buildPersistedChatState,
   loadPersistedChatState,
   parsePersistedChatState,
@@ -405,15 +410,15 @@ describe('SHOWCASE-AI-SSE: Real OpenAI-Compatible SSE Proxy & Parser', () => {
 
     expect(round).toBe(2);
     // Live streaming: reasoning emitted in incremental deltas BEFORE tool and BEFORE text,
-    // and reasoning-end is emitted ONCE right before the final text (not prematurely between tool rounds).
+    // pausing cleanly around tool execution and emitting final reasoning-end before text.
     expect(reasoningDeltas.length).toBeGreaterThanOrEqual(3);
     expect(reasoningDeltas.join('')).toBe('第一轮：调用项目工具查询。\n\n第二轮：汇总并整理表格。');
-    expect(eventTypes.filter((t) => t === 'reasoning-end').length).toBe(1);
-    const reasoningEndIdx = eventTypes.indexOf('reasoning-end');
+    expect(eventTypes.filter((t) => t === 'reasoning-end').length).toBeGreaterThanOrEqual(1);
+    const lastReasoningEndIdx = eventTypes.lastIndexOf('reasoning-end');
     const firstTextIdx = eventTypes.indexOf('text');
     const lastToolIdx = eventTypes.lastIndexOf('tool');
-    expect(reasoningEndIdx).toBeGreaterThan(lastToolIdx);
-    expect(reasoningEndIdx).toBeLessThan(firstTextIdx);
+    expect(lastReasoningEndIdx).toBeGreaterThan(lastToolIdx);
+    expect(lastReasoningEndIdx).toBeLessThan(firstTextIdx);
     expect(finalText).toBe(fullTableMd);
 
     // Verify full wide table parses completely with all 16 rows intact
@@ -464,6 +469,117 @@ describe('SHOWCASE-AI-SSE: Real OpenAI-Compatible SSE Proxy & Parser', () => {
     }
     expect(out).toContain('| 1 | 2 |');
     expect(out).toContain('最大输出长度');
+
+    // Truncated tool-call round (finish_reason === 'length' with partial JSON args) MUST NOT execute unfiltered {} tool call
+    let toolEventsOnLength = 0;
+    let lengthToolOut = '';
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '查项目' }],
+      getSnapshot: () => ({
+        route: 'projects',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => s,
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'sse-length-tool',
+      fetchImpl: async () =>
+        new Response(
+          makeChunkedStream([
+            'data: {"choices":[{"index":0,"delta":{"reasoning_content":"准备查询"},"finish_reason":null}]}\n\n',
+            'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"department\\":\\"ap"}}]},"finish_reason":"length"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+      streamChunkDelayMs: 0,
+    })) {
+      if (ev.type === 'tool') toolEventsOnLength += 1;
+      if (ev.type === 'text') lengthToolOut += ev.delta;
+    }
+    expect(toolEventsOnLength).toBe(0);
+    expect(lengthToolOut).toContain('最大输出长度');
+  });
+
+  test('zero-reasoning turns never emit false reasoning-end, split-token PII stays uncorrupted in stream, and SSE bounds/EOF/parallel tool calls behave safely', async () => {
+    const { directoryUsers, eff, dataset } = loadAgenticFixtures();
+
+    // 1. Zero-reasoning turn: MUST NOT emit reasoning-end; split-token PII ("¥" + "18.6M") stays canonical in stream
+    const zeroReasoningEvents: Array<{ type: string; delta?: string }> = [];
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '今日回款' }],
+      getSnapshot: () => ({
+        route: 'overview',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => maskFreeformText(s, true),
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'sse-zero-reason',
+      fetchImpl: async () =>
+        new Response(
+          makeChunkedStream([
+            'data: {"choices":[{"index":0,"delta":{"content":"今日回款 ¥"},"finish_reason":null}]}\n\n',
+            'data: {"choices":[{"index":0,"delta":{"content":"18.6M。"},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+      streamChunkDelayMs: 0,
+    })) {
+      zeroReasoningEvents.push({
+        type: ev.type,
+        delta: ev.type === 'text' ? ev.delta : undefined,
+      });
+    }
+    expect(zeroReasoningEvents.some((e) => e.type === 'reasoning-end')).toBe(false);
+    const canonicalOut = zeroReasoningEvents
+      .filter((e) => e.type === 'text')
+      .map((e) => e.delta ?? '')
+      .join('');
+    // Canonical text stays intact without per-delta corruption; render-time masking masks the full string cleanly
+    expect(canonicalOut).toBe('今日回款 ¥18.6M。');
+    expect(maskFreeformText(canonicalOut, true)).not.toContain('18.6M');
+
+    // 2. EOF flush preserves BOTH an already-complete data event AND a trailing newline-less data line
+    const eofParsed: string[] = [];
+    for await (const ev of parseOpenAiSseStream(
+      makeChunkedStream([
+        'data: {"choices":[{"index":0,"delta":{"content":"A"},"finish_reason":null}]}\n',
+        'data: {"choices":[{"index":0,"delta":{"content":"B"},"finish_reason":"stop"}]}',
+      ]),
+    )) {
+      if (ev.contentDelta) eofParsed.push(ev.contentDelta);
+    }
+    expect(eofParsed.join('')).toBe('AB');
+
+    // 3. Oversized SSE line (>512KB) fails closed cleanly instead of buffering unbounded memory
+    const hugeLineEvents: Array<{ errorCode?: string }> = [];
+    for await (const ev of parseOpenAiSseStream(
+      makeChunkedStream([`data: ${'x'.repeat(600 * 1024)}`]),
+    )) {
+      if (ev.error) hugeLineEvents.push({ errorCode: ev.error.code });
+    }
+    expect(hugeLineEvents.some((e) => e.errorCode === 'UPSTREAM_ERROR')).toBe(true);
+
+    // 4. Outgoing history message cap prevents HTTP 400 on follow-ups after 8192-token wide tables
+    const giantReply = '宽表行数据'.repeat(8000); // 40,000 chars
+    const cappedHistory = buildCleanConversationHistory([
+      { role: 'user', content: '列出全量明细' },
+      { role: 'assistant', content: giantReply },
+      { role: 'user', content: '继续分析' },
+    ]);
+    expect((cappedHistory[1]?.content ?? '').length).toBeLessThanOrEqual(30_000);
   });
 });
 
@@ -510,6 +626,13 @@ describe('SHOWCASE-AI-SSE: nextCut Table Completion & Live Thinking Seconds', ()
       delimTicks += 1;
     }
     expect(delimShown).toBe(partialDelimiter.length);
+
+    // Spaceless Chinese paragraph MUST stream incrementally even under final=false (no freeze at shown=0)
+    const spacelessCjk =
+      '根据全集团实时经营口径分析，亚太与北美交付部本季度回款增速领跑全公司，整体现金流保持健康稳健。';
+    const firstCjkCut = nextCut(spacelessCjk, 0, 3, false);
+    expect(firstCjkCut).toBeGreaterThan(0);
+    expect(firstCjkCut).toBeLessThan(spacelessCjk.length);
   });
 
   test('ReplyHead formats live ticking thinking seconds and settled thoughtFor cleanly in ZH & EN', () => {
@@ -568,6 +691,8 @@ describe('SHOWCASE-AI-SSE: localStorage Chat Persistence & Cross-Persona V3 Isol
     expect(getAiChatStorageKey('np_u05')).toBe(`${AI_CHAT_STORAGE_PREFIX}np_u05`);
     expect(getAiChatStorageKey('')).toBeUndefined();
     expect(getAiChatStorageKey('anonymous')).toBeUndefined();
+    expect(getAiChatStorageKey('guest')).toBeUndefined();
+    expect(getAiChatStorageKey('GUEST')).toBeUndefined();
 
     const storage = createMemoryStorage();
     const u01Key = getAiChatStorageKey('np_u01')!;
@@ -749,5 +874,89 @@ describe('SHOWCASE-AI-SSE: localStorage Chat Persistence & Cross-Persona V3 Isol
     expect(savePersistedChatState('novapulse_ai_chats_v1:np_quota', heavyChats.slice(0, 1), 'heavy-0', throwingStorage)).toBe(
       false,
     );
+
+    // Permission scopeTag (permHash) mismatch invalidates & purges stale restricted chats; purgeAllPersistedAiChats clears all keys
+    const permStorage = createMemoryStorage();
+    expect(
+      savePersistedChatState(
+        'novapulse_ai_chats_v1:np_u02',
+        heavyChats.slice(0, 1),
+        'heavy-0',
+        permStorage,
+        'perm-hash-v1',
+      ),
+    ).toBe(true);
+    expect(loadPersistedChatState('novapulse_ai_chats_v1:np_u02', permStorage, 'perm-hash-v1')?.currentId).toBe(
+      'heavy-0',
+    );
+    expect(loadPersistedChatState('novapulse_ai_chats_v1:np_u02', permStorage, 'perm-hash-v2-revoked')).toBeNull();
+    expect(permStorage.getItem('novapulse_ai_chats_v1:np_u02')).toBeNull();
+
+    // purgeAllPersistedAiChats wipes all novapulse_ai_chats_v1:* keys without touching unrelated keys
+    permStorage.setItem('novapulse_ai_chats_v1:np_u01', '{}');
+    permStorage.setItem('novapulse_ai_chats_v1:np_u05', '{}');
+    permStorage.setItem('unrelated_key', 'keep');
+    purgeAllPersistedAiChats(permStorage);
+    expect(permStorage.getItem('novapulse_ai_chats_v1:np_u01')).toBeNull();
+    expect(permStorage.getItem('novapulse_ai_chats_v1:np_u05')).toBeNull();
+    expect(permStorage.getItem('unrelated_key')).toBe('keep');
+
+    // Thread exceeding MAX_PERSISTED_TURNS_PER_CHAT keeps NEWEST turns, and active version >= MAX_PERSISTED_VERSIONS_PER_TURN is preserved
+    const manyTurnsMsgs = Array.from({ length: MAX_PERSISTED_TURNS_PER_CHAT + 10 }, (_, idx) => [
+      { role: 'user' as const, content: `TurnPrompt-${idx}` },
+      { role: 'assistant' as const, content: `TurnReply-${idx}` },
+    ]).flat();
+    const longThread = threadFrom(manyTurnsMsgs, 'novapulse-maas-agent', 'long');
+    const longChat: Chat = { id: 'chat-long', title: 'Long', group: '今天', thread: longThread };
+    const sanitizedLong = buildPersistedChatState([longChat], 'chat-long');
+    const keptPath = walk(sanitizedLong.chats[0]!.thread);
+    expect(keptPath.length).toBe(MAX_PERSISTED_TURNS_PER_CHAT);
+    expect(keptPath[keptPath.length - 1]?.version.prompt).toBe(
+      `TurnPrompt-${MAX_PERSISTED_TURNS_PER_CHAT + 9}`,
+    );
+
+    // Active version at index >= MAX_PERSISTED_VERSIONS_PER_TURN is retained
+    const multiVerThread = threadFrom(
+      [
+        { role: 'user', content: 'v0' },
+        { role: 'assistant', content: 'r0' },
+      ],
+      'novapulse-maas-agent',
+      'mv',
+    );
+    const mvRoot = multiVerThread.turns[multiVerThread.root!]!;
+    const baseVer = mvRoot.versions[0]!;
+    mvRoot.versions = Array.from({ length: MAX_PERSISTED_VERSIONS_PER_TURN + 4 }, (_, i) => ({
+      ...baseVer,
+      id: `mv-v${i}`,
+      prompt: `VersionPrompt-${i}`,
+    }));
+    mvRoot.active = MAX_PERSISTED_VERSIONS_PER_TURN + 2;
+    const sanitizedMv = buildPersistedChatState(
+      [{ id: 'chat-mv', title: 'MV', group: '今天', thread: multiVerThread }],
+      'chat-mv',
+    );
+    const mvPath = walk(sanitizedMv.chats[0]!.thread);
+    expect(mvPath[0]?.version.prompt).toBe(`VersionPrompt-${MAX_PERSISTED_VERSIONS_PER_TURN + 2}`);
+
+    // Single active chat exceeding MAX_PERSISTED_STORAGE_BYTES trims oldest turns instead of stalling
+    const singleHugeStorage = createMemoryStorage();
+    const hugeTurnMsgs = Array.from({ length: 24 }, (_, i) => [
+      { role: 'user' as const, content: `Q-${i}` },
+      { role: 'assistant' as const, content: `R-${i}-` + '宽'.repeat(10_000) },
+    ]).flat();
+    const singleHugeChat: Chat = {
+      id: 'chat-single-huge',
+      title: 'Huge Single',
+      group: '今天',
+      thread: threadFrom(hugeTurnMsgs, 'novapulse-maas-agent', 'sh'),
+    };
+    expect(savePersistedChatState('novapulse_ai_chats_v1:np_sh', [singleHugeChat], 'chat-single-huge', singleHugeStorage)).toBe(
+      true,
+    );
+    const reloadedSingleHuge = loadPersistedChatState('novapulse_ai_chats_v1:np_sh', singleHugeStorage);
+    expect(reloadedSingleHuge).not.toBeNull();
+    const reloadedSinglePath = walk(reloadedSingleHuge!.chats[0]!.thread);
+    expect(reloadedSinglePath[reloadedSinglePath.length - 1]?.version.prompt).toBe('Q-23');
   });
 });
