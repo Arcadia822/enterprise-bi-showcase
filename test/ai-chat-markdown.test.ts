@@ -12,6 +12,7 @@ import {
 import {
   ModelMark,
   ReplyHead,
+  Tools,
 } from '../packages/ui-kit/src/arc/blocks/ai-chat/chat-parts.tsx';
 import type { ChatModel } from '../packages/ui-kit/src/arc/blocks/ai-chat/chat-data.ts';
 
@@ -95,61 +96,165 @@ describe('AI Chat Markdown — GFM Tables', () => {
     expect(bad.every((b) => b.kind !== 'table')).toBe(true);
   });
 
-  test('streams GFM tables via nextCut without flashing raw pipes or partial delimiter rows', () => {
-    const full = [
-      '本季度经营概览如下：',
-      '',
-      '| 业务单元 | 营收 | 利润率 |',
-      '| :--- | ---: | ---: |',
-      '| 云基础设施 | ¥18.6M | 24.5% |',
-      '| 企业数据平台 | ¥12.1M | 31.2% |',
-      '',
-      '总体保持稳健增长。',
+  test('handles even and odd backslash parity before table cell pipes (\\| vs \\\\| vs \\\\\\|)', () => {
+    const md = [
+      '| ColA | ColB |',
+      '| :--- | :--- |',
+      '| foo\\\\| bar |',
+      '| alpha\\|beta | gamma |',
+      '| path\\\\\\|pipe | ok |',
     ].join('\n');
 
-    let shown = 0;
-    const revealedSlices: string[] = [];
+    const blocks = parseMarkdown(md);
+    expect(blocks.length).toBe(1);
+    const table = blocks[0];
+    expect(table?.kind).toBe('table');
+    if (table?.kind !== 'table') throw new Error('Expected table block');
 
-    // Simulate incremental arrival 7 chars at a time (mid-cell, mid-delimiter, mid-row)
-    for (let arrived = 7; arrived <= full.length; arrived += 7) {
-      const partial = full.slice(0, arrived);
-      const isFinal = arrived >= full.length;
-      for (let tick = 0; tick < 8; tick += 1) {
-        const cut = nextCut(partial, shown, 3, isFinal);
-        if (cut <= shown) break;
-        shown = cut;
-        revealedSlices.push(partial.slice(0, shown));
+    expect(table.rows.length).toBe(3);
+    const cellText = (rowIdx: number, colIdx: number) =>
+      (table.rows[rowIdx]?.cells[colIdx]?.segments ?? [])
+        .map((seg) => ('text' in seg ? seg.text : ''))
+        .join('');
+
+    expect(cellText(0, 0)).toBe('foo\\\\');
+    expect(cellText(0, 1)).toBe('bar');
+    expect(cellText(1, 0)).toBe('alpha|beta');
+    expect(cellText(1, 1)).toBe('gamma');
+    expect(cellText(2, 0)).toBe('path\\\\|pipe');
+    expect(cellText(2, 1)).toBe('ok');
+  });
+
+  test('streams GFM tables via nextCut without flashing raw pipes, leaking outerless rows, or breaking on CRLF / >25 rows', () => {
+    function collectStreamReveals(full: string, chunkSize: number, words: number): string[] {
+      let shown = 0;
+      const revealedSlices: string[] = [];
+      for (let arrived = chunkSize; arrived <= full.length; arrived += chunkSize) {
+        const partial = full.slice(0, arrived);
+        const isFinal = arrived >= full.length;
+        for (let tick = 0; tick < 16; tick += 1) {
+          const cut = nextCut(partial, shown, words, isFinal);
+          if (cut <= shown) break;
+          shown = cut;
+          revealedSlices.push(partial.slice(0, shown));
+        }
       }
+      while (shown < full.length) {
+        const cut = nextCut(full, shown, words, true);
+        expect(cut).toBeGreaterThan(shown);
+        shown = cut;
+        revealedSlices.push(full.slice(0, shown));
+      }
+      expect(shown).toBe(full.length);
+      return revealedSlices;
     }
 
-    // Final flush
-    while (shown < full.length) {
-      const cut = nextCut(full, shown, 3, true);
-      expect(cut).toBeGreaterThan(shown);
-      shown = cut;
-      revealedSlices.push(full.slice(0, shown));
-    }
-
-    expect(shown).toBe(full.length);
-    expect(revealedSlices.length).toBeGreaterThan(2);
-
-    // No intermediate reveal may ever produce a paragraph containing raw markdown table pipes or separators
-    for (const slice of revealedSlices) {
-      const blocks = parseMarkdown(slice);
-      for (const block of blocks) {
-        if (block.kind === 'p') {
-          const text = block.segments
-            .map((seg) => ('text' in seg ? seg.text : ''))
-            .join('');
-          expect(text).not.toContain('| :---');
-          expect(text).not.toContain('| 业务单元');
-          expect(text).not.toContain('| 云基础设施');
+    function assertNoLeakedTableParagraphs(slices: string[], forbiddenInParagraph: RegExp[]) {
+      for (const slice of slices) {
+        const blocks = parseMarkdown(slice);
+        for (const block of blocks) {
+          if (block.kind === 'p') {
+            const text = block.segments
+              .map((seg) => ('text' in seg ? seg.text : ''))
+              .join('');
+            for (const rx of forbiddenInParagraph) {
+              expect(rx.test(text)).toBe(false);
+            }
+          }
         }
       }
     }
 
-    const finalBlocks = parseMarkdown(full);
-    expect(finalBlocks.some((b) => b.kind === 'table')).toBe(true);
+    // 1. Compact Chinese header (no spaces around pipes) + multiple strides & words
+    const compactZh = [
+      '概览：',
+      '',
+      '|区域|营收|同比|',
+      '|---|---|---|',
+      '|华东|¥18.6M|+14.2%|',
+      '|华南|¥12.1M|+9.6%|',
+      '',
+      '总结完成。',
+    ].join('\n');
+
+    for (const [chunkSize, words] of [
+      [1, 3],
+      [7, 3],
+      [13, 4],
+      [32, 4],
+    ] as const) {
+      const slices = collectStreamReveals(compactZh, chunkSize, words);
+      assertNoLeakedTableParagraphs(slices, [/\|区域/, /\|---/, /\|华东/, /\|华南/]);
+    }
+
+    // 2. Indented delimiter & leading ':' delimiter prefix on outerless table
+    const outerless = [
+      'Summary:',
+      '',
+      'Region | Cost | Share',
+      ':--- | ---: | :---:',
+      'Dept_1 | $2.1M | 34%',
+      'Dept_2 | $1.8M | 29%',
+      '',
+      'Done.',
+    ].join('\n');
+
+    for (const [chunkSize, words] of [
+      [1, 3],
+      [5, 3],
+      [32, 4],
+    ] as const) {
+      const slices = collectStreamReveals(outerless, chunkSize, words);
+      assertNoLeakedTableParagraphs(slices, [/Region \| Cost/, /^:---/, /Dept_1/, /Dept_2/]);
+    }
+
+    // Explicit edge checks for trailing-newline compact header, ':' prefix, and indented delimiter prefix
+    const compactTrailingNl = '概览：\n\n|区域|营收|同比|\n';
+    expect(nextCut(compactTrailingNl, 0, 3, false)).toBe('概览：\n\n'.length);
+    const colonPrefix = 'Region | Cost\n:';
+    expect(nextCut(colonPrefix, 0, 3, false)).toBe(0);
+    const indentedDelimPrefix = '| 部门 | 营收 |\n  ';
+    expect(nextCut(indentedDelimPrefix, 0, 4, false)).toBe(0);
+
+    // 3. >25 rows (30-row BI table) with chunkSize = 32 & words = 4
+    const thirtyRowTable = [
+      '| Dept | Value |',
+      '| :--- | ---: |',
+      ...Array.from({ length: 30 }, (_, idx) => `| Department ${idx + 1} | ¥${idx + 1}M |`),
+    ].join('\n');
+    const longSlices = collectStreamReveals(thirtyRowTable, 32, 4);
+    assertNoLeakedTableParagraphs(longSlices, [/\| Dept/, /\| :---/, /\| Department/]);
+    const parsedLong = parseMarkdown(thirtyRowTable);
+    expect(parsedLong.length).toBe(1);
+    expect(parsedLong[0]?.kind === 'table' && parsedLong[0].rows.length).toBe(30);
+
+    // 4. CRLF table stream
+    const crlfTable = [
+      'Intro:',
+      '',
+      '| 部门 | 营收 |',
+      '| :--- | ---: |',
+      '| 华东 | ¥18.6M |',
+      '| 华南 | ¥12.1M |',
+    ].join('\r\n');
+    for (const chunkSize of [1, 7, 32]) {
+      const slices = collectStreamReveals(crlfTable, chunkSize, 3);
+      assertNoLeakedTableParagraphs(slices, [/\| 部门/, /\| :---/, /\| 华东/, /\| 华南/]);
+    }
+  });
+
+  test('nextCut does not stall when a non-table pipe line is followed by a blank line', () => {
+    const nonTableStream = '口径说明：GMV | 含税营收\n\n1. 华东区表现稳健\n2. 华南区同比提升 ';
+    let shown = 0;
+    // Simulate streaming with final = false; reveal clock must progress past the pipe line and blank line without stalling
+    for (let tick = 0; tick < 20; tick += 1) {
+      const cut = nextCut(nonTableStream, shown, 3, false);
+      if (cut <= shown) break;
+      shown = cut;
+    }
+    expect(shown).toBeGreaterThan('口径说明：GMV | 含税营收\n\n1. 华东区表现稳健'.length);
+    const finalCut = nextCut(nonTableStream, shown, 3, true);
+    expect(finalCut).toBe(nonTableStream.length);
   });
 
   test('plainText outputs clean tab-separated table rows without raw pipes or delimiters', () => {
@@ -245,6 +350,15 @@ describe('AI Chat Markdown — Extended Syntax & XSS Protection', () => {
     expect(html).not.toContain('evil.example.com');
     // Only the single safe https link renders an <a> element
     expect(html.match(/<a\b/g)?.length ?? 0).toBe(1);
+
+    // Verify ToolDetail source list in chat-parts.tsx also guards source.url via safeHref
+    const chatPartsSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'packages/ui-kit/src/arc/blocks/ai-chat/chat-parts.tsx'),
+      'utf8',
+    );
+    expect(chatPartsSrc).toContain('const href = safeHref(source.url)');
+    expect(chatPartsSrc).not.toContain('href={source.url}');
+    expect(Tools).toBeDefined();
   });
 });
 

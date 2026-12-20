@@ -9,7 +9,7 @@ import { TextShimmer } from "../../text-shimmer/text-shimmer";
 import { Tooltip } from "../../tooltip/tooltip";
 import { ScrollThumb } from "../../scroll-area";
 import type { AiChatAttachment, ChatModel, ChatSource, ChatTool } from "./chat-data";
-import { domainOf } from "./chat-markdown";
+import { domainOf, safeHref } from "./chat-markdown";
 import styles from "./chat.module.css";
 import { writeClipboard } from "../../lib/use-copy-feedback";
 import { motionTokens } from "../../lib/motion-tokens";
@@ -240,13 +240,21 @@ function ToolDetail({ tool, locale = "en" }: { tool: ChatTool; locale?: "zh" | "
         {tool.input.map(line => <li key={line}><Search size={13} strokeWidth={1.75} aria-hidden="true" />{line}</li>)}
       </ul>}
       {tool.sources && tool.sources.length > 0 && <ol className={styles.sourceList} aria-label={isZh ? "参考来源" : "Sources"}>
-        {tool.sources.map((source, index) => <li key={source.url + index}>
-          <a href={source.url} target="_blank" rel="noreferrer" className={styles.sourceRow}>
+        {tool.sources.map((source, index) => {
+          const href = safeHref(source.url);
+          const rowContent = <>
             <SourceMark source={source} />
             <span className={styles.sourceRowTitle}>{source.title}</span>
             <span className={styles.sourceRowDomain}>{domainOf(source.url)}</span>
-          </a>
-        </li>)}
+          </>;
+          return <li key={source.url + index}>
+            {href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer" className={styles.sourceRow}>{rowContent}</a>
+            ) : (
+              <span className={styles.sourceRow}>{rowContent}</span>
+            )}
+          </li>;
+        })}
       </ol>}
     </>}
   </div>;

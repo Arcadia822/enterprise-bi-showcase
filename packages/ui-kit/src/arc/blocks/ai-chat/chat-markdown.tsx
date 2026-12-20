@@ -189,10 +189,18 @@ function inline(line: string, offset: number, into: Segment[], opts: InlineOptio
     bufferStart = next;
   };
   for (let i = 0; i < line.length;) {
-    if (opts.unescapePipe && line[i] === "\\" && line[i + 1] === "|") {
-      if (!buffer) bufferStart = offset + i + 1;
-      buffer += "|";
-      i += 2;
+    if (opts.unescapePipe && line[i] === "\\") {
+      let slashEnd = i;
+      while (slashEnd < line.length && line[slashEnd] === "\\") slashEnd += 1;
+      if (line[slashEnd] === "|" && (slashEnd - i) % 2 === 1) {
+        if (!buffer) bufferStart = offset + i;
+        buffer += `${line.slice(i, slashEnd - 1)}|`;
+        i = slashEnd + 1;
+        continue;
+      }
+      if (!buffer) bufferStart = offset + i;
+      buffer += line.slice(i, slashEnd);
+      i = slashEnd;
       continue;
     }
     if (line[i] === "`") {
@@ -301,26 +309,27 @@ const FENCE = /^\s*```/;
 const HR = /^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/;
 const BLOCKQUOTE = /^\s*>\s?/;
 
+function stripCr(line: string): string {
+  return line.endsWith("\r") ? line.slice(0, -1) : line;
+}
+
 function isEscapedPipe(line: string, index: number): boolean {
   let slashes = 0;
   for (let k = index - 1; k >= 0 && line[k] === "\\"; k -= 1) slashes += 1;
   return slashes % 2 === 1;
 }
 
-function hasUnescapedPipe(line: string): boolean {
+function hasUnescapedPipe(rawLine: string): boolean {
+  const line = stripCr(rawLine);
   let inCode = false;
   for (let i = 0; i < line.length; i += 1) {
     const ch = line[i];
-    if (ch === "\\" && line[i + 1] === "|") {
-      i += 1;
-      continue;
-    }
     if (ch === "`") {
       if (!inCode && line.indexOf("`", i + 1) === -1) continue;
       inCode = !inCode;
       continue;
     }
-    if (!inCode && ch === "|") return true;
+    if (!inCode && ch === "|" && !isEscapedPipe(line, i)) return true;
   }
   return false;
 }
@@ -330,7 +339,8 @@ interface RawTableCell {
   start: number;
 }
 
-function splitTableCells(line: string, lineOffset: number): RawTableCell[] {
+function splitTableCells(rawLine: string, lineOffset: number): RawTableCell[] {
+  const line = stripCr(rawLine);
   let left = 0;
   let right = line.length;
   while (left < right && (line[left] === " " || line[left] === "\t")) left += 1;
@@ -352,10 +362,6 @@ function splitTableCells(line: string, lineOffset: number): RawTableCell[] {
 
   for (let i = left; i < right; i += 1) {
     const ch = line[i];
-    if (ch === "\\" && line[i + 1] === "|") {
-      i += 1;
-      continue;
-    }
     if (ch === "`") {
       if (!inCode) {
         const closing = line.indexOf("`", i + 1);
@@ -365,7 +371,7 @@ function splitTableCells(line: string, lineOffset: number): RawTableCell[] {
       }
       continue;
     }
-    if (!inCode && ch === "|") {
+    if (!inCode && ch === "|" && !isEscapedPipe(line, i)) {
       pushCell(i);
       cellStart = i + 1;
     }
@@ -374,7 +380,8 @@ function splitTableCells(line: string, lineOffset: number): RawTableCell[] {
   return cells;
 }
 
-function parseTableAlignments(line: string): TableAlign[] | null {
+function parseTableAlignments(rawLine: string): TableAlign[] | null {
+  const line = stripCr(rawLine);
   if (!line.includes("|")) return null;
   const cells = splitTableCells(line, 0);
   if (cells.length === 0) return null;
@@ -548,7 +555,7 @@ export function parseMarkdown(source: string): Block[] {
 
 /* The reveal clock ------------------------------------------------------------------------------------------------ */
 
-const isSpace = (char: string | undefined) => char === " " || char === "\n" || char === "\t";
+const isSpace = (char: string | undefined) => char === " " || char === "\n" || char === "\r" || char === "\t";
 
 function wordEnd(text: string, from: number) {
   let i = from;
@@ -557,26 +564,32 @@ function wordEnd(text: string, from: number) {
   return i;
 }
 
-function isPartialTableDelimiter(line: string): boolean {
-  const trimmed = line.trim();
-  return trimmed.length > 0 && /^\|?[\s:|-]+$/.test(trimmed) && (trimmed.includes("|") || trimmed.includes("-"));
+/** True iff an incomplete line (no `\n` yet) could still become a GFM table delimiter row. */
+function isPartialTableDelimiterPrefix(rawLine: string): boolean {
+  return /^[\s|:-]*$/.test(stripCr(rawLine));
+}
+
+function isTableBlockTerminator(line: string): boolean {
+  return !line.trim() || FENCE.test(line) || HEADING.test(line) || HR.test(line) || BLOCKQUOTE.test(line);
 }
 
 function isPreviousLineInTable(text: string, lineStart: number): boolean {
   if (lineStart <= 0) return false;
-  const prevEnd = lineStart - 1;
-  const prevStart = text.lastIndexOf("\n", prevEnd - 1) + 1;
-  const prevLine = text.slice(prevStart, prevEnd);
-  if (parseTableAlignments(prevLine)) return true;
-  if (!hasUnescapedPipe(prevLine)) return false;
-  // Walk back up to 24 table body rows to check if anchored by a delimiter row.
-  let cursor = prevStart;
-  for (let steps = 0; steps < 24 && cursor > 0; steps += 1) {
+  let cursor = lineStart;
+  while (cursor > 0) {
     const end = cursor - 1;
     const start = text.lastIndexOf("\n", end - 1) + 1;
-    const candidate = text.slice(start, end);
-    if (parseTableAlignments(candidate)) return true;
-    if (!candidate.trim() || !hasUnescapedPipe(candidate)) return false;
+    const candidate = stripCr(text.slice(start, end));
+    const aligns = parseTableAlignments(candidate);
+    if (aligns) {
+      // Confirm there is a matching header row directly above this delimiter row.
+      if (start <= 0) return false;
+      const headerEnd = start - 1;
+      const headerStart = text.lastIndexOf("\n", headerEnd - 1) + 1;
+      const headerLine = stripCr(text.slice(headerStart, headerEnd));
+      return hasUnescapedPipe(headerLine) && splitTableCells(headerLine, 0).length === aligns.length;
+    }
+    if (isTableBlockTerminator(candidate) || !hasUnescapedPipe(candidate)) return false;
     cursor = start;
   }
   return false;
@@ -598,14 +611,46 @@ export function nextCut(text: string, from: number, words: number, final: boolea
   }
   if (i <= from) return from;
   for (let guard = 0; guard < 6; guard += 1) {
-    const lineStart = text.lastIndexOf("\n", i - 1) + 1;
+    // When `i` sits right after `\n`, inspect the line that just ended rather than an empty trailing line.
+    const probe = i > from && text[i - 1] === "\n" ? i - 1 : i;
+    const lineStart = text.lastIndexOf("\n", probe - 1) + 1;
     const newline = text.indexOf("\n", lineStart);
     const lineEnd = newline === -1 ? text.length : newline;
-    const line = text.slice(lineStart, lineEnd);
+    const line = stripCr(text.slice(lineStart, lineEnd));
 
     if (FENCE.test(line)) {
       if (newline !== -1) return Math.max(i, newline + 1);
       return final ? text.length : Math.max(from, lineStart);
+    }
+
+    // GFM table streaming protection (1): continuation body row inside an active table — checked unconditionally
+    // so outerless rows (no leading `|` yet) and >25-row tables never leak into `<p>` or cut mid-cell.
+    if (isPreviousLineInTable(text, lineStart)) {
+      if (!isTableBlockTerminator(line)) {
+        if (newline === -1) {
+          return final ? text.length : Math.max(from, lineStart);
+        }
+        if (hasUnescapedPipe(line)) {
+          return Math.max(i, newline + 1);
+        }
+      }
+    }
+
+    // GFM table streaming protection (2): delimiter or partial delimiter line directly following a pipe header.
+    const prevEnd = lineStart > 0 ? lineStart - 1 : -1;
+    const prevStart = prevEnd >= 0 ? text.lastIndexOf("\n", prevEnd - 1) + 1 : -1;
+    const prevLine = prevEnd >= 0 ? stripCr(text.slice(prevStart, prevEnd)) : "";
+    const prevIsHeaderCandidate = prevEnd >= 0 && hasUnescapedPipe(prevLine);
+
+    if (prevIsHeaderCandidate) {
+      const aligns = parseTableAlignments(line);
+      if (aligns && splitTableCells(prevLine, 0).length === aligns.length) {
+        if (newline !== -1) return Math.max(i, newline + 1);
+        return final ? text.length : Math.max(from, prevStart);
+      }
+      if (newline === -1 && !final && isPartialTableDelimiterPrefix(line)) {
+        return Math.max(from, prevStart);
+      }
     }
 
     // Horizontal rule: wait while partial (e.g. `--` before `\n`), reveal whole line once complete.
@@ -617,62 +662,30 @@ export function nextCut(text: string, from: number, words: number, final: boolea
       return final ? text.length : Math.max(from, lineStart);
     }
 
-    // GFM table streaming protection: never flash raw pipes from partial headers, delimiters, or rows.
-    const startsWithPipe = line.trimStart().startsWith("|");
-    const hasPipe = startsWithPipe || hasUnescapedPipe(line);
-    if (hasPipe || isPartialTableDelimiter(line)) {
-      // 1. Continuation body row inside an active table: reveal one complete row at a time.
-      if (isPreviousLineInTable(text, lineStart)) {
-        if (newline !== -1) return Math.max(i, newline + 1);
+    // GFM table streaming protection (3): potential table header row — hold until delimiter row confirms or refutes.
+    if (hasUnescapedPipe(line)) {
+      if (newline === -1) {
         return final ? text.length : Math.max(from, lineStart);
       }
+      const nextLineStart = newline + 1;
+      const nextNewline = text.indexOf("\n", nextLineStart);
+      const nextLineEnd = nextNewline === -1 ? text.length : nextNewline;
+      const nextLine = stripCr(text.slice(nextLineStart, nextLineEnd));
 
-      // 2. Delimiter or partial delimiter line: hold before the header row if incomplete, or snap past delimiter if complete.
-      if (parseTableAlignments(line) || isPartialTableDelimiter(line)) {
-        const prevEnd = lineStart > 0 ? lineStart - 1 : -1;
-        const prevStart = prevEnd >= 0 ? text.lastIndexOf("\n", prevEnd - 1) + 1 : -1;
-        const prevLine = prevEnd >= 0 ? text.slice(prevStart, prevEnd) : "";
-        const prevIsHeaderCandidate = prevEnd >= 0 && hasUnescapedPipe(prevLine);
-        if (parseTableAlignments(line)) {
-          if (newline !== -1) return Math.max(i, newline + 1);
-          return final ? text.length : Math.max(from, prevIsHeaderCandidate ? prevStart : lineStart);
-        }
-        if (newline === -1 && !final && prevIsHeaderCandidate) {
-          return Math.max(from, prevStart);
-        }
+      const aligns = parseTableAlignments(nextLine);
+      if (aligns && splitTableCells(line, 0).length === aligns.length) {
+        if (nextNewline !== -1) return Math.max(i, nextNewline + 1);
+        return final ? text.length : Math.max(from, lineStart);
       }
-
-      // 3. Potential table header row: wait until delimiter row confirms or refutes a table.
-      if (hasPipe) {
-        if (newline === -1) {
-          if (final) return text.length;
-          if (startsWithPipe) return Math.max(from, lineStart);
-          // Even without leading pipe, hold a partial pipe line until newline arrives so `A | B\n--- | ---` never flashes.
-          return Math.max(from, lineStart);
-        }
-        const nextLineStart = newline + 1;
-        const nextNewline = text.indexOf("\n", nextLineStart);
-        const nextLineEnd = nextNewline === -1 ? text.length : nextNewline;
-        const nextLine = text.slice(nextLineStart, nextLineEnd);
-
-        if (nextLine.length === 0 && !final) {
-          return Math.max(from, lineStart);
-        }
-        const aligns = parseTableAlignments(nextLine);
-        if (aligns) {
-          const headerCells = splitTableCells(line, 0);
-          if (headerCells.length === aligns.length) {
-            if (nextNewline !== -1) return Math.max(i, nextNewline + 1);
-            return final ? text.length : Math.max(from, lineStart);
-          }
-        }
-        if (nextNewline === -1 && !final && isPartialTableDelimiter(nextLine)) {
-          return Math.max(from, lineStart);
-        }
+      // Only wait when the next line is STILL incomplete (`nextNewline === -1`) AND could still become a delimiter.
+      // A completed blank line (`\n\n`, where `nextNewline !== -1`) immediately refutes a table with zero stall.
+      if (nextNewline === -1 && !final && isPartialTableDelimiterPrefix(nextLine)) {
+        return Math.max(from, lineStart);
       }
     }
 
-    if (/^\s*(\d+\.|[-*+]|#{1,6}|>)\s*$/.test(text.slice(lineStart, i))) {
+    const prefixSlice = stripCr(text.slice(lineStart, i));
+    if (/^\s*(\d+\.|[-*+]|#{1,6}|>)\s*$/.test(prefixSlice)) {
       const end = wordEnd(text, i);
       if (end >= text.length && !final) return Math.max(from, lineStart);
       i = end;
