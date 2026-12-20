@@ -34,6 +34,9 @@ import type {
   TwoLayerAuthzSnapshot,
 } from '@local-bi/contracts';
 import {
+  loadPersistedChatState,
+} from '@local-bi/ui-kit/arc/blocks/ai-chat/chat-state.ts';
+import {
   DEFAULT_DATE_RANGE_PRESETS,
   computeDateRangePreset,
   inferMatchingPreset,
@@ -2514,17 +2517,29 @@ export function WorkbenchProvider({
       prevUser && nextUser && prevUser === nextUser && prevHash && nextHash && prevHash !== nextHash,
     );
     const userSwitched = Boolean(prevUser && nextUser && prevUser !== nextUser);
-    if (nextUser) {
+    if (userSwitched) {
       prevAiPermUserRef.current = nextUser;
-    }
-    if (nextHash) {
       prevAiPermHashRef.current = nextHash;
+    } else {
+      if (nextUser) {
+        prevAiPermUserRef.current = nextUser;
+      }
+      if (nextHash) {
+        prevAiPermHashRef.current = nextHash;
+      }
     }
-    const loginDenied = effectivePermissionsReady && effectivePermissions.loginAllowed === false;
+    const loginDenied =
+      (effectivePermissionsReady && effectivePermissions.loginAllowed === false) ||
+      (analytics.status === 'error' && effectivePermissions.loginAllowed === false);
     if (sameUserHashRevoked || userSwitched || loginDenied) {
       setAiChartSessions([]);
       setActiveAiChartSessionId(null);
       setPendingAiPrompt(null);
+    }
+    if (loginDenied) {
+      setAiOpenState(false);
+      prevAiPermUserRef.current = '';
+      prevAiPermHashRef.current = '';
     }
     if (sameUserHashRevoked || loginDenied) {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -2543,14 +2558,24 @@ export function WorkbenchProvider({
           // ignore storage errors
         }
       }
+    } else if (effectivePermissionsReady && nextUser && nextHash) {
+      // Proactively validate/evict stale-scopeTag persisted chat history even when AiAssistantPanel is closed.
+      loadPersistedChatState(`novapulse_ai_chats_v1:${nextUser}`, undefined, nextHash);
     }
-  }, [effectivePermissions.permHash, effectivePermissions.userId, effectivePermissions.loginAllowed, effectivePermissionsReady]);
+  }, [
+    analytics.status,
+    effectivePermissions.permHash,
+    effectivePermissions.userId,
+    effectivePermissions.loginAllowed,
+    effectivePermissionsReady,
+  ]);
 
   useEffect(() => {
     const onPurgeOrReset = () => {
       setAiChartSessions([]);
       setActiveAiChartSessionId(null);
       setPendingAiPrompt(null);
+      setAiOpenState(false);
     };
     window.addEventListener('bi:cache-purge', onPurgeOrReset);
     return () => window.removeEventListener('bi:cache-purge', onPurgeOrReset);

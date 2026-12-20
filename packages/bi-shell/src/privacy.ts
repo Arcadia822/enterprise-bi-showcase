@@ -1,11 +1,20 @@
 import {
   PII_SENTINEL,
+  PII_SENTINEL_END,
   obfuscateDigits,
   obfuscateMoney,
   obfuscateNumber,
+  stripPiiSentinel,
 } from '@local-bi/ui-kit/privacy';
 
-export { PII_SENTINEL, obfuscateDigits, obfuscateMoney, obfuscateNumber };
+export {
+  PII_SENTINEL,
+  PII_SENTINEL_END,
+  obfuscateDigits,
+  obfuscateMoney,
+  obfuscateNumber,
+  stripPiiSentinel,
+};
 
 export type PrivacyDisplayKind = 'name' | 'text' | 'email' | 'money';
 

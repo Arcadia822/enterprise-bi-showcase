@@ -8,6 +8,7 @@ import {
   obfuscateNumber,
   resetPrivacySessionSalt,
   setPrivacySessionSalt,
+  stripPiiSentinel,
 } from '@local-bi/ui-kit/privacy';
 import type { BiDataset } from '../data/types.ts';
 
@@ -21,6 +22,7 @@ export {
   obfuscateNumber,
   resetPrivacySessionSalt,
   setPrivacySessionSalt,
+  stripPiiSentinel,
 };
 
 const UNASSIGNED = new Set([
@@ -201,6 +203,13 @@ export function setPrivacyTokensFromDataset(ds: BiDataset): void {
   CONTRACT_RE = contractList.length ? new RegExp(contractList.map(escapeRe).join('|'), 'g') : null;
 }
 
+function isSingleFramedSpan(value: string): boolean {
+  if (value.length < 2) return false;
+  if (!value.startsWith(PII_SENTINEL) || !value.endsWith(PII_SENTINEL_END)) return false;
+  const inner = value.slice(1, -1);
+  return !inner.includes(PII_SENTINEL) && !inner.includes(PII_SENTINEL_END);
+}
+
 export function maskEmail(
   email: string | null | undefined,
   masked: boolean,
@@ -209,10 +218,10 @@ export function maskEmail(
 ): string {
   if (!email) return email ?? '';
   if (!masked) return email;
-  if (email.startsWith(PII_SENTINEL) && email.endsWith(PII_SENTINEL_END)) {
-    return includeSentinel ? email : stripSentinel(email);
+  if (isSingleFramedSpan(email)) {
+    return includeSentinel ? email : stripPiiSentinel(email);
   }
-  const trimmed = stripSentinel(email).trim();
+  const trimmed = stripPiiSentinel(email).trim();
   if (!trimmed || NON_PII_LABELS.has(trimmed)) return email;
   if (trimmed.includes('@')) {
     const [local, domain = 'demo.local'] = trimmed.split('@');
@@ -233,10 +242,10 @@ export function obfuscatePersonName(
   salt?: number,
 ): string {
   if (!name) return name ?? '';
-  if (masked && name.startsWith(PII_SENTINEL) && name.endsWith(PII_SENTINEL_END)) {
-    return includeSentinel ? name : stripSentinel(name);
+  if (masked && isSingleFramedSpan(name)) {
+    return includeSentinel ? name : stripPiiSentinel(name);
   }
-  const clean = stripSentinel(name);
+  const clean = stripPiiSentinel(name);
   const trimmed = clean.trim();
   if (!masked || NON_PII_LABELS.has(trimmed)) return name;
 
@@ -255,10 +264,10 @@ export function obfuscateProjectName(
   salt?: number,
 ): string {
   if (!name) return name ?? '';
-  if (masked && name.startsWith(PII_SENTINEL) && name.endsWith(PII_SENTINEL_END)) {
-    return includeSentinel ? name : stripSentinel(name);
+  if (masked && isSingleFramedSpan(name)) {
+    return includeSentinel ? name : stripPiiSentinel(name);
   }
-  const clean = stripSentinel(name);
+  const clean = stripPiiSentinel(name);
   const trimmed = clean.trim();
   if (!masked || NON_PII_LABELS.has(trimmed)) return name;
 
@@ -273,10 +282,10 @@ export function obfuscateContractNo(
   salt?: number,
 ): string {
   if (!code) return code ?? '';
-  if (masked && code.startsWith(PII_SENTINEL) && code.endsWith(PII_SENTINEL_END)) {
-    return includeSentinel ? code : stripSentinel(code);
+  if (masked && isSingleFramedSpan(code)) {
+    return includeSentinel ? code : stripPiiSentinel(code);
   }
-  const clean = stripSentinel(code);
+  const clean = stripPiiSentinel(code);
   const trimmed = clean.trim();
   if (!masked || UNASSIGNED.has(trimmed)) return code;
   const out = obfuscateDigits(clean, salt);

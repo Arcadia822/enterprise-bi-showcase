@@ -60,7 +60,7 @@ import {
   type TableColumnSchema,
   type TableDataset,
 } from '@local-bi/ui-kit/table-schema';
-import { PII_SENTINEL } from '@local-bi/ui-kit/privacy';
+import { stripPiiSentinel } from '@local-bi/ui-kit/privacy';
 import { FilterBar } from '../components/workbench/FilterBar.tsx';
 import { GlobalDateRangePicker } from '../components/workbench/GlobalDateRangePicker.tsx';
 import {
@@ -191,7 +191,7 @@ function isUnassignedContractPlaceholder(raw: string): boolean {
 }
 
 function parseObfuscatedCompactMoney(masked: string): number {
-  const clean = masked.replace(/\u2060/g, '').replace(/[¥,\s]/g, '');
+  const clean = stripPiiSentinel(masked).replace(/[¥,\s]/g, '');
   const mult = clean.endsWith('亿')
     ? 1e8
     : clean.endsWith('万')
@@ -2102,7 +2102,7 @@ export function FunnelPage({
         entityRelation: resolveColumnEntityRelation(col),
         entitySourceContext: 'funnel',
         getSearchValue: (row) =>
-          formatRawCellForSearchAndSort(row, col).replaceAll(PII_SENTINEL, ''),
+          stripPiiSentinel(formatRawCellForSearchAndSort(row, col)),
         sortCompare: (a, b) => {
           if (col.type === 'number' || isCurrencyColumn(col)) {
             if (privacyMask && isCurrencyColumn(col)) {
@@ -2154,7 +2154,7 @@ export function FunnelPage({
             .map((vc) => {
               const schemaCol = colById.get(vc.key);
               const text = schemaCol
-                ? formatRawCellForSearchAndSort(row, schemaCol).replaceAll(PII_SENTINEL, '')
+                ? stripPiiSentinel(formatRawCellForSearchAndSort(row, schemaCol))
                 : String(row[vc.key] ?? '');
               return escapeCell(text);
             })

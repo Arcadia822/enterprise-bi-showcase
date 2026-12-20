@@ -51,14 +51,14 @@ export function hashSeed(input: string, salt?: number): number {
   return h >>> 0;
 }
 
-function stripSentinel(value: string): string {
+export function stripPiiSentinel(value: string): string {
   return value.includes(PII_SENTINEL) || value.includes(PII_SENTINEL_END)
     ? value.replace(/[\u2060\u2061]/g, '')
     : value;
 }
 
 export function obfuscateDigits(text: string, salt?: number): string {
-  const clean = stripSentinel(text);
+  const clean = stripPiiSentinel(text);
   let h = hashSeed(clean, salt) ^ 0x9e3779b9;
   let digitIdx = 0;
   return clean.replace(/\d/g, (d) => {
@@ -85,7 +85,7 @@ export function obfuscateNumber(value: number, decimals = 0, salt?: number): num
 }
 
 export function obfuscateMoney(formatted: string, includeSentinel = true, salt?: number): string {
-  const clean = stripSentinel(formatted);
+  const clean = stripPiiSentinel(formatted);
   const masked = obfuscateDigits(clean, salt);
   return includeSentinel ? `${PII_SENTINEL}${masked}${PII_SENTINEL_END}` : masked;
 }

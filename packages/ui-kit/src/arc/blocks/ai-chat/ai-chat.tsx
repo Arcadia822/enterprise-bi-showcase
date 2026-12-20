@@ -17,6 +17,7 @@ import { appendTurn, emptyThread, loadPersistedChatState, messagesUpTo, newReply
 import type { Chat, Reply, Thread } from "./chat-state";
 import styles from "./chat.module.css";
 import { motionTokens } from "../../lib/motion-tokens";
+import { stripPiiSentinel } from "../../../lib/privacy-obfuscation";
 
 export type { AiChatAttachment, AiChatHistoryItem, AiChatMessage, ChatMark, ChatModel, ChatRespond, ChatRespondOptions, ChatSource, ChatStreamEvent, ChatSuggestion, ChatTool } from "./chat-data";
 export { createSampleResponder, sampleHistory, sampleModels, sampleSuggestions } from "./chat-data";
@@ -330,7 +331,7 @@ export function AiChat(props: AiChatProps) {
   function stickToBottom() { stuck.current = true; setShowJump(false); follow.current(); }
 
   function send(text: string, files: AiChatAttachment[] = attachments, fromDemo = false) {
-    const prompt = text.trim();
+    const prompt = stripPiiSentinel(text).trim();
     if (!prompt && !files.length) return;
     if (!fromDemo) cancelDemo();
     if (runRef.current) stop();
@@ -350,10 +351,11 @@ export function AiChat(props: AiChatProps) {
     const turn = chatsRef.current.find(item => item.id === chatId)?.thread.turns[turnId];
     if (!turn) return;
     const base = turn.versions[turn.active];
+    const cleanPrompt = prompt !== undefined ? stripPiiSentinel(prompt).trim() : base.prompt;
     const versionId = makeId("version");
     updateThread(chatId, thread => patchTurn(thread, turnId, current => ({
       ...current, active: current.versions.length,
-      versions: [...current.versions, { id: versionId, prompt: prompt ?? base.prompt, attachments: base.attachments, reply: newReply(makeId("reply"), modelId), next: null }],
+      versions: [...current.versions, { id: versionId, prompt: cleanPrompt, attachments: base.attachments, reply: newReply(makeId("reply"), modelId), next: null }],
     })));
     stickToBottom();
     void run(chatId, turnId, versionId);

@@ -21,9 +21,11 @@ import {
 import {
   PII_SENTINEL,
   PII_SENTINEL_END,
+  maskEmail,
   maskFreeformText,
   obfuscateMoney,
   setPrivacyTokensFromDataset,
+  stripPiiSentinel,
 } from '../domains/novapulse/web/lib/privacy-mask.ts';
 import { purgeLocalAuthAndDataCaches } from '../packages/bi-shell/src/auth/auth-client.ts';
 import {
@@ -1267,5 +1269,304 @@ describe('SHOWCASE-AI-SSE: localStorage Chat Persistence & Cross-Persona V3 Isol
     expect(parsedIndexless.length).toBe(2);
     expect(parsedIndexless[0]).toEqual({ index: 0, name: 'bi_query_projects', arguments: '{"limit":2}' });
     expect(parsedIndexless[1]).toEqual({ index: 1, name: 'bi_query_collections', arguments: '{"limit":3}' });
+  });
+
+  test('Round 4 regressions: canonical stripPiiSentinel, end-to-end reasoning_content:"", threadFrom thinkingActive=false, ingress sentinel strip, 13th-tool-call isolation & payload budget guards', async () => {
+    const { directoryUsers, eff, dataset } = loadAgenticFixtures();
+    setPrivacyTokensFromDataset(dataset);
+
+    // P1 #1: stripPiiSentinel removes both U+2060 and U+2061 cleanly so masked compact money parses to non-zero numbers
+    const maskedCompact = obfuscateMoney('¥18.6万', true);
+    expect(maskedCompact.startsWith(PII_SENTINEL)).toBe(true);
+    expect(maskedCompact.endsWith(PII_SENTINEL_END)).toBe(true);
+    const strippedCompact = stripPiiSentinel(maskedCompact);
+    expect(strippedCompact).not.toContain(PII_SENTINEL);
+    expect(strippedCompact).not.toContain(PII_SENTINEL_END);
+    expect(strippedCompact.endsWith('万')).toBe(true);
+    expect(Number(strippedCompact.replace(/[¥万,\s]/g, ''))).toBeGreaterThan(0);
+
+    // Source-invariant: FunnelPage.tsx and DrilldownModal.tsx MUST use canonical stripPiiSentinel (no ad-hoc \u2060-only stripping)
+    const funnelSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'domains/novapulse/web/pages/FunnelPage.tsx'),
+      'utf8',
+    );
+    const drilldownSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'domains/novapulse/web/components/workbench/DrilldownModal.tsx'),
+      'utf8',
+    );
+    expect(funnelSrc).toContain('stripPiiSentinel');
+    expect(funnelSrc).not.toMatch(/\.replace\(\/\\u2060\/g\s*,/);
+    expect(funnelSrc).not.toMatch(/\.replaceAll\(\s*PII_SENTINEL\s*,/);
+    expect(drilldownSrc).toContain('stripPiiSentinel');
+    expect(drilldownSrc).not.toMatch(/\.replaceAll\(\s*PII_SENTINEL\s*,/);
+
+    // P1 #2A: End-to-end trimConversationToPayloadBudget Stage 4 -> createAiChatHandler preserves `reasoning_content: ""` key
+    const forwardedPayloads: Array<{ messages?: Array<Record<string, unknown>> }> = [];
+    const handler = createAiChatHandler({
+      env: {
+        MAAS_API_KEY: 'test-secret-key',
+        MAAS_BASE_URL: 'https://maas.example.test/v1',
+        MAAS_MODEL: 'deepseek-reasoner-test',
+      },
+      rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
+      fetchImpl: async (_url, init) => {
+        forwardedPayloads.push(JSON.parse(String(init?.body ?? '{}')));
+        return new Response(
+          JSON.stringify({
+            id: 'chatcmpl-r4',
+            model: 'deepseek-reasoner-test',
+            choices: [{ message: { role: 'assistant', content: '核对完成。' }, finish_reason: 'stop' }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      },
+    });
+    const compactedForProxy = trimConversationToPayloadBudget(
+      [
+        { role: 'system', content: 'System' },
+        { role: 'user', content: '查项目' },
+        {
+          role: 'assistant',
+          content: null,
+          reasoning_content: 'R'.repeat(6000),
+          tool_calls: [{ id: 'c1', type: 'function', function: { name: 'bi_query_projects', arguments: '{"limit":2}' } }],
+        },
+        { role: 'tool', tool_call_id: 'c1', name: 'bi_query_projects', content: 'X'.repeat(6000) },
+      ],
+      [],
+      900,
+      96,
+    );
+    const res = await handler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.54' },
+      body: { messages: compactedForProxy, stream: false },
+    });
+    expect(res.status).toBe(200);
+    const forwardedAssistant = forwardedPayloads[0]?.messages?.find(
+      (m) => m.role === 'assistant' && Array.isArray(m.tool_calls),
+    );
+    expect(forwardedAssistant).toBeDefined();
+    expect('reasoning_content' in forwardedAssistant!).toBe(true);
+    expect(forwardedAssistant!.reasoning_content).toBe('');
+
+    // P1 #2B: executeAgenticChatTurn preserves `reasoning_content: ""` on empty-reasoning Round 2 tool call in a thinking turn
+    const turnBodies: Array<{ messages?: Array<Record<string, unknown>> }> = [];
+    let emptyReasonRound = 0;
+    for await (const _ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '两轮工具查询' }],
+      getSnapshot: () => ({
+        route: 'overview',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => s,
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'r4-empty-reasoning-round2',
+      fetchImpl: async (_url, init) => {
+        emptyReasonRound += 1;
+        turnBodies.push(JSON.parse(String(init?.body ?? '{}')));
+        if (emptyReasonRound === 1) {
+          return new Response(
+            makeChunkedStream([
+              'data: {"choices":[{"delta":{"reasoning_content":"第一轮先查项目。"},"finish_reason":null}]}\n\n',
+              'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c_r1","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"limit\\":1}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+              'data: [DONE]\n\n',
+            ]),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        if (emptyReasonRound === 2) {
+          return new Response(
+            makeChunkedStream([
+              'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c_r2","type":"function","function":{"name":"bi_query_collections","arguments":"{\\"limit\\":1}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+              'data: [DONE]\n\n',
+            ]),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        return new Response(
+          makeChunkedStream([
+            'data: {"choices":[{"delta":{"content":"两轮已完成。"},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      },
+      streamChunkDelayMs: 0,
+    })) {
+      // drain
+    }
+    expect(emptyReasonRound).toBe(3);
+    const round3Assistants = (turnBodies[2]?.messages ?? []).filter(
+      (m) => m.role === 'assistant' && Array.isArray(m.tool_calls),
+    );
+    expect(round3Assistants.length).toBe(2);
+    expect(round3Assistants[1] && 'reasoning_content' in round3Assistants[1]).toBe(true);
+    expect(round3Assistants[1]?.reasoning_content).toBe('');
+
+    // P1 #3: threadFrom settled assistant replies have thinkingActive: false & thinkingStartedAt: undefined
+    const settledThread = threadFrom(
+      [
+        { role: 'user', content: '分析图表异常' },
+        { role: 'assistant', content: '图表异常原因为 Q3 季节性回款集中。', thoughtFor: 3 },
+      ],
+      'novapulse-maas-agent',
+      'chart-continue',
+    );
+    const settledReply = walk(settledThread)[0]!.version.reply;
+    expect(settledReply.status).toBe('done');
+    expect(settledReply.streamDone).toBe(true);
+    expect(settledReply.thinkingActive).toBe(false);
+    expect(settledReply.thinkingStartedAt).toBeUndefined();
+
+    // P2 #5: Incoming LLM `\u2060<raw PII>\u2061` is stripped at ingress and masked by privacyMask; multi-span maskEmail is not bypassed
+    const injectedEmail = 'alice@novapulse.io';
+    let streamedText = '';
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '测试脱敏' }],
+      getSnapshot: () => ({
+        route: 'overview',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => s,
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'r4-ingress-strip',
+      fetchImpl: async () =>
+        new Response(
+          makeChunkedStream([
+            `data: {"choices":[{"delta":{"content":"联系人 ${PII_SENTINEL}${injectedEmail}${PII_SENTINEL_END} 金额 ${PII_SENTINEL}¥18.6M${PII_SENTINEL_END}"},"finish_reason":"stop"}]}\n\n`,
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+      streamChunkDelayMs: 0,
+    })) {
+      if (ev.type === 'text') streamedText += ev.delta;
+    }
+    expect(streamedText).not.toContain(PII_SENTINEL);
+    expect(streamedText).not.toContain(PII_SENTINEL_END);
+    const maskedRendered = maskFreeformText(streamedText, true, false);
+    expect(maskedRendered).not.toContain(injectedEmail);
+    expect(maskedRendered).not.toContain('18.6M');
+    const multiSpanEmail = maskEmail(`${PII_SENTINEL}a***@b.io${PII_SENTINEL_END} ${injectedEmail} ${PII_SENTINEL}c***@d.io${PII_SENTINEL_END}`, true, false);
+    expect(multiSpanEmail).not.toContain(injectedEmail);
+
+    // P2 #6: 13th parallel indexless SSE tool call & continuation NEVER corrupt Slot 11's valid JSON; sparse index >= 12 maps cleanly
+    const thirteenChunks: string[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      thirteenChunks.push(
+        `data: {"choices":[{"delta":{"tool_calls":[{"id":"call_${i}","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"limit\\":${i + 1}}"}}]},"finish_reason":null}]}\n\n`,
+      );
+    }
+    // 13th call overflows the 12-slot cap, followed by an id-less continuation chunk
+    thirteenChunks.push(
+      'data: {"choices":[{"delta":{"tool_calls":[{"id":"call_12","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"limit\\":"}}]},"finish_reason":null}]}\n\n',
+      'data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"13}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+      'data: [DONE]\n\n',
+    );
+    const thirteenNorm = createNormalizedSseStream(makeChunkedStream(thirteenChunks), { fallbackModel: 'maas-v1' });
+    let thirteenRound = 0;
+    const thirteenExecuted: string[] = [];
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '13 个并发工具' }],
+      getSnapshot: () => ({
+        route: 'overview',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => s,
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'r4-13-tools',
+      fetchImpl: async () => {
+        thirteenRound += 1;
+        if (thirteenRound === 1) {
+          return new Response(thirteenNorm, {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          });
+        }
+        return new Response(
+          makeChunkedStream([
+            'data: {"choices":[{"delta":{"content":"全部 12 个工具完整执行。"},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      },
+      streamChunkDelayMs: 0,
+    })) {
+      if (ev.type === 'tool' && ev.tool.status === 'done') {
+        thirteenExecuted.push(ev.tool.input?.[0] ?? '');
+      }
+    }
+    expect(thirteenExecuted.length).toBe(12);
+    expect(thirteenExecuted[11]).toBe('bi_query_projects({"limit":12})');
+
+    // Sparse explicit index >= 12 maps cleanly into free slot 0
+    const sparseStream = createNormalizedSseStream(
+      makeChunkedStream([
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":15,"id":"call_sparse","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"lim"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":15,"function":{"arguments":"it\\":4}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+      { fallbackModel: 'maas-v1' },
+    );
+    const sparseDeltas: Array<{ index: number; arguments?: string }> = [];
+    for await (const ev of parseOpenAiSseStream(sparseStream)) {
+      for (const tc of ev.toolCallDeltas ?? []) {
+        sparseDeltas.push({ index: tc.index, arguments: tc.arguments });
+      }
+    }
+    expect(sparseDeltas.length).toBe(2);
+    expect(sparseDeltas[0]?.index).toBe(0);
+    expect(sparseDeltas[1]?.index).toBe(0);
+
+    // P2 #7: trimConversationToPayloadBudget clamps >30K single message even under 220KB and handles systemless/userless arrays cleanly
+    const overSingleChar = trimConversationToPayloadBudget(
+      [
+        { role: 'system', content: 'S' },
+        { role: 'user', content: 'U'.repeat(40_000) },
+      ],
+      [],
+      220 * 1024,
+      96,
+    );
+    expect((overSingleChar[1]?.content ?? '').length).toBeLessThanOrEqual(30_000);
+
+    const systemless = trimConversationToPayloadBudget(
+      [
+        { role: 'user', content: 'Q1' },
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [{ id: 'tc1', type: 'function', function: { name: 'bi_query_projects', arguments: '{}' } }],
+        },
+        { role: 'tool', tool_call_id: 'tc1', name: 'bi_query_projects', content: 'T'.repeat(2000) },
+      ],
+      [],
+      500,
+      96,
+    );
+    expect(systemless[0]?.role).toBe('user');
+    expect(systemless.filter((m) => m.role === 'tool').length).toBe(
+      systemless.some((m) => m.role === 'assistant' && m.tool_calls?.length) ? 1 : 0,
+    );
   });
 });

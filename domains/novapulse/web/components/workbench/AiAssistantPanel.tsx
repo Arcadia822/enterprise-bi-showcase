@@ -17,7 +17,7 @@ import {
 import type { Locale } from '@local-bi/contracts';
 import { useWorkbench } from '../../context/workbench-context.tsx';
 import { useI18n } from '../../i18n/context.tsx';
-import { maskFreeformText } from '../../lib/privacy-mask.ts';
+import { maskFreeformText, stripPiiSentinel } from '../../lib/privacy-mask.ts';
 import {
   SHOWCASE_MCP_TOOLS,
   executeShowcaseMcpTool,
@@ -182,14 +182,13 @@ export async function* parseOpenAiSseStream(
 
     const rawToolCalls = delta && Array.isArray(delta.tool_calls) ? delta.tool_calls : [];
     const toolCallDeltas: ParsedSseToolCallDelta[] = [];
-    for (let i = 0; i < Math.min(rawToolCalls.length, MAX_TOOL_CALLS_PER_TURN); i += 1) {
+    for (let i = 0; i < Math.min(rawToolCalls.length, 64); i += 1) {
       const entry = rawToolCalls[i];
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
       const tc = entry as Record<string, unknown>;
       const hasExplicitIndex =
         typeof tc.index === 'number' && Number.isInteger(tc.index) && tc.index >= 0;
       const index = hasExplicitIndex ? (tc.index as number) : i;
-      if (index >= MAX_TOOL_CALLS_PER_TURN) continue;
       const id = typeof tc.id === 'string' && tc.id.trim() ? tc.id.trim() : undefined;
       const fn =
         tc.function && typeof tc.function === 'object' && !Array.isArray(tc.function)
@@ -437,26 +436,38 @@ export function trimConversationToPayloadBudget(
     );
 
   if (conversation.length === 0) return [];
-  const cloned = conversation.map((m) => ({ ...m }));
+  const cloned: ProxyChatMessage[] = conversation.map((m) => ({
+    ...m,
+    ...(typeof m.content === 'string' && m.content.length > MAX_OUTGOING_MESSAGE_CHARS
+      ? { content: clipOutgoingMessage(m.content, MAX_OUTGOING_MESSAGE_CHARS) }
+      : {}),
+    ...(typeof m.reasoning_content === 'string' && m.reasoning_content.length > MAX_OUTGOING_MESSAGE_CHARS
+      ? { reasoning_content: clipOutgoingMessage(m.reasoning_content, MAX_OUTGOING_MESSAGE_CHARS) }
+      : {}),
+  }));
   if (cloned.length <= maxMessages && estimate(cloned) <= maxBytes) {
     return cloned;
   }
 
-  // Structural model: [system, ...historyPairs, activeUser, ...toolRoundGroups]
+  // Structural model: [system?, ...historyPairs, activeUser?, ...toolRoundGroups]
   // where each toolRoundGroup is atomic: [assistant(tool_calls), ...matching tool results].
-  const systemMsg = cloned[0]!;
-  let activeTurnStart = 1;
-  for (let i = cloned.length - 1; i >= 1; i -= 1) {
+  const hasSystem = cloned[0]?.role === 'system';
+  const systemMsg: ProxyChatMessage | null = hasSystem ? cloned[0]! : null;
+  const startIdx = hasSystem ? 1 : 0;
+  let activeTurnStart = -1;
+  for (let i = cloned.length - 1; i >= startIdx; i -= 1) {
     if (cloned[i]?.role === 'user') {
       activeTurnStart = i;
       break;
     }
   }
 
-  const history: ProxyChatMessage[] = cloned.slice(1, activeTurnStart);
-  let activeUserMsg: ProxyChatMessage | null = cloned[activeTurnStart] ?? null;
+  const history: ProxyChatMessage[] =
+    activeTurnStart >= 0 ? cloned.slice(startIdx, activeTurnStart) : [];
+  let activeUserMsg: ProxyChatMessage | null =
+    activeTurnStart >= 0 ? (cloned[activeTurnStart] ?? null) : null;
   const toolRoundGroups: ProxyChatMessage[][] = [];
-  let cursor = activeTurnStart + 1;
+  let cursor = activeTurnStart >= 0 ? activeTurnStart + 1 : startIdx;
   while (cursor < cloned.length) {
     const msg = cloned[cursor]!;
     if (msg.role === 'assistant') {
@@ -475,7 +486,9 @@ export function trimConversationToPayloadBudget(
   }
 
   const assemble = (): ProxyChatMessage[] => {
-    const out: ProxyChatMessage[] = [systemMsg, ...history];
+    const out: ProxyChatMessage[] = [];
+    if (systemMsg) out.push(systemMsg);
+    out.push(...history);
     if (activeUserMsg) out.push(activeUserMsg);
     for (const group of toolRoundGroups) {
       out.push(...group);
@@ -491,7 +504,7 @@ export function trimConversationToPayloadBudget(
     const dropCount =
       history.length >= 2 && history[0]?.role === 'user' && history[1]?.role === 'assistant' ? 2 : 1;
     history.splice(0, dropCount);
-    while (history.length > 0 && history[0]?.role === 'assistant') {
+    while (history.length > 0 && history[0]?.role !== 'user') {
       history.shift();
     }
   }
@@ -885,7 +898,7 @@ export async function* executeAgenticChatTurn(params: {
       const toolIdToSlot = new Map<string, number>();
       const upstreamIndexToSlot = new Map<number, number>();
       let roundReasoningPrefixInserted = false;
-      let lastActiveSlot = 0;
+      let lastActiveSlot: number | null = null;
 
       const allocFreeSlot = (): number | null => {
         for (let s = 0; s < MAX_TOOL_CALLS_PER_TURN; s += 1) {
@@ -910,7 +923,10 @@ export async function* executeAgenticChatTurn(params: {
           );
         }
 
-        if (sseEvent.reasoningDelta) {
+        const cleanReasoningDelta = sseEvent.reasoningDelta
+          ? stripPiiSentinel(sseEvent.reasoningDelta)
+          : '';
+        if (cleanReasoningDelta) {
           // Anchor the first reasoning delta of this round to roundRequestStartMs so TTFT is included
           // and settled `thoughtFor` never rewinds backwards relative to the live UI timer.
           beginThinkingPhase(roundReasoning.length === 0 ? roundRequestStartMs : undefined);
@@ -919,10 +935,10 @@ export async function* executeAgenticChatTurn(params: {
             yield { type: 'reasoning', delta: '\n\n' };
           }
           sawAnyReasoning = true;
-          roundReasoning += sseEvent.reasoningDelta;
+          roundReasoning += cleanReasoningDelta;
           yield {
             type: 'reasoning',
-            delta: sseEvent.reasoningDelta,
+            delta: cleanReasoningDelta,
           };
         }
 
@@ -933,43 +949,81 @@ export async function* executeAgenticChatTurn(params: {
             if (tcDelta.id) {
               const mappedById = toolIdToSlot.get(tcDelta.id);
               if (mappedById !== undefined) {
-                slotIndex = mappedById;
-              } else if (tcDelta.hasExplicitIndex) {
-                const candidate = upstreamIndexToSlot.get(tcDelta.index) ?? tcDelta.index;
-                const currentSlot = toolCallAcc.get(candidate);
-                if (currentSlot && currentSlot.id && currentSlot.id !== tcDelta.id) {
-                  slotIndex = allocFreeSlot();
-                  if (slotIndex !== null) {
-                    upstreamIndexToSlot.set(tcDelta.index, slotIndex);
-                  }
-                } else {
-                  slotIndex = candidate;
-                  upstreamIndexToSlot.set(tcDelta.index, slotIndex);
+                if (mappedById < 0) {
+                  lastActiveSlot = null;
+                  continue;
                 }
-              } else {
-                slotIndex = allocFreeSlot();
-              }
-              if (slotIndex !== null) {
-                toolIdToSlot.set(tcDelta.id, slotIndex);
+                slotIndex = mappedById;
                 lastActiveSlot = slotIndex;
+              } else {
+                if (tcDelta.hasExplicitIndex) {
+                  const mappedByIdx = upstreamIndexToSlot.get(tcDelta.index);
+                  if (mappedByIdx !== undefined && mappedByIdx >= 0) {
+                    const currentSlot = toolCallAcc.get(mappedByIdx);
+                    if (currentSlot && currentSlot.id && currentSlot.id !== tcDelta.id) {
+                      slotIndex = allocFreeSlot();
+                    } else {
+                      slotIndex = mappedByIdx;
+                    }
+                  } else if (
+                    tcDelta.index >= 0 &&
+                    tcDelta.index < MAX_TOOL_CALLS_PER_TURN &&
+                    !toolCallAcc.has(tcDelta.index)
+                  ) {
+                    slotIndex = tcDelta.index;
+                  } else {
+                    slotIndex = allocFreeSlot();
+                  }
+                  upstreamIndexToSlot.set(tcDelta.index, slotIndex ?? -1);
+                } else {
+                  slotIndex = allocFreeSlot();
+                }
+                if (slotIndex !== null) {
+                  toolIdToSlot.set(tcDelta.id, slotIndex);
+                  lastActiveSlot = slotIndex;
+                } else {
+                  toolIdToSlot.set(tcDelta.id, -1);
+                  lastActiveSlot = null;
+                }
               }
             } else if (tcDelta.hasExplicitIndex) {
-              slotIndex = upstreamIndexToSlot.get(tcDelta.index) ?? tcDelta.index;
+              const mappedByIdx = upstreamIndexToSlot.get(tcDelta.index);
+              if (mappedByIdx !== undefined) {
+                slotIndex = mappedByIdx >= 0 ? mappedByIdx : null;
+              } else {
+                if (
+                  tcDelta.index >= 0 &&
+                  tcDelta.index < MAX_TOOL_CALLS_PER_TURN &&
+                  !toolCallAcc.has(tcDelta.index)
+                ) {
+                  slotIndex = tcDelta.index;
+                } else {
+                  slotIndex = allocFreeSlot();
+                }
+                upstreamIndexToSlot.set(tcDelta.index, slotIndex ?? -1);
+              }
               lastActiveSlot = slotIndex;
             } else {
-              const existing = toolCallAcc.get(lastActiveSlot);
-              if (
-                existing &&
-                existing.name &&
-                tcDelta.name &&
-                (existing.arguments.trim() === '' || isCompleteArgs(existing.arguments))
-              ) {
-                slotIndex = allocFreeSlot();
-                if (slotIndex !== null) {
+              if (lastActiveSlot === null) {
+                if (toolCallAcc.size === 0 || tcDelta.name) {
+                  slotIndex = allocFreeSlot();
                   lastActiveSlot = slotIndex;
+                } else {
+                  slotIndex = null;
                 }
               } else {
-                slotIndex = lastActiveSlot;
+                const existing = toolCallAcc.get(lastActiveSlot);
+                if (
+                  existing &&
+                  existing.name &&
+                  tcDelta.name &&
+                  (existing.arguments.trim() === '' || isCompleteArgs(existing.arguments))
+                ) {
+                  slotIndex = allocFreeSlot();
+                  lastActiveSlot = slotIndex;
+                } else {
+                  slotIndex = lastActiveSlot;
+                }
               }
             }
 
@@ -986,7 +1040,10 @@ export async function* executeAgenticChatTurn(params: {
           }
         }
 
-        if (sseEvent.contentDelta) {
+        const cleanContentDelta = sseEvent.contentDelta
+          ? stripPiiSentinel(sseEvent.contentDelta)
+          : '';
+        if (cleanContentDelta) {
           const endEv = endThinkingPhaseEvent();
           if (endEv) yield endEv;
           notifyWritingOnce();
@@ -996,9 +1053,9 @@ export async function* executeAgenticChatTurn(params: {
           }
           streamedContentThisRound = true;
           lastRoundProducedText = true;
-          roundContent += sseEvent.contentDelta;
-          totalStreamedText += sseEvent.contentDelta;
-          yield { type: 'text', delta: sseEvent.contentDelta };
+          roundContent += cleanContentDelta;
+          totalStreamedText += cleanContentDelta;
+          yield { type: 'text', delta: cleanContentDelta };
         }
 
         if (sseEvent.finishReason) {
@@ -1037,8 +1094,8 @@ export async function* executeAgenticChatTurn(params: {
       const msg = json.message;
       roundFinishReason = typeof json.finishReason === 'string' ? json.finishReason : '';
       const reasoning =
-        typeof msg.reasoning_content === 'string' && msg.reasoning_content.trim()
-          ? msg.reasoning_content.trim()
+        typeof msg.reasoning_content === 'string'
+          ? stripPiiSentinel(msg.reasoning_content).trim()
           : '';
       if (reasoning) {
         beginThinkingPhase(roundRequestStartMs);
@@ -1066,7 +1123,7 @@ export async function* executeAgenticChatTurn(params: {
             },
           }))
         : [];
-      roundContent = typeof msg.content === 'string' ? msg.content.trim() : '';
+      roundContent = typeof msg.content === 'string' ? stripPiiSentinel(msg.content).trim() : '';
     }
 
     // Never execute tool calls from a truncated `finish_reason === 'length'` round or with invalid/non-bi_* names/JSON.
@@ -1102,14 +1159,16 @@ export async function* executeAgenticChatTurn(params: {
       const clippedContent = roundContent ? clipOutgoingMessage(roundContent) : null;
       const clippedReasoning = roundReasoning.trim()
         ? clipOutgoingMessage(roundReasoning.trim())
-        : undefined;
+        : sawAnyReasoning
+          ? ''
+          : undefined;
 
       // Preserve reasoning_content alongside tool_calls for thinking MaaS models (DeepSeek/Kimi/Qwen3).
       conversation.push({
         role: 'assistant',
         content: clippedContent,
         tool_calls: normalizedToolCalls,
-        ...(clippedReasoning ? { reasoning_content: clippedReasoning } : {}),
+        ...(clippedReasoning !== undefined ? { reasoning_content: clippedReasoning } : {}),
       });
 
       for (const { call: tc, parsedArgs } of validExecutableCalls) {

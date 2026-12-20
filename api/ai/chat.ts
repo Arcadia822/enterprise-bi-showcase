@@ -433,7 +433,7 @@ function validateChatBody(raw: unknown): {
       if (typeof m.reasoning_content !== 'string') {
         return { ok: false, error: 'reasoning_content must be a string' };
       }
-      if (m.role === 'assistant' && m.reasoning_content.length > 0) {
+      if (m.role === 'assistant') {
         reasoningContent = m.reasoning_content.slice(0, MAX_MESSAGE_CONTENT_CHARS);
       }
     }
@@ -447,7 +447,7 @@ function validateChatBody(raw: unknown): {
         ? { name: m.name.trim().slice(0, 64) }
         : {}),
       ...(normalizedToolCalls ? { tool_calls: normalizedToolCalls } : {}),
-      ...(reasoningContent ? { reasoning_content: reasoningContent } : {}),
+      ...(reasoningContent !== undefined ? { reasoning_content: reasoningContent } : {}),
     });
   }
 
@@ -727,13 +727,12 @@ function extractDeltaToolCalls(rawDelta: Record<string, unknown>): readonly Norm
   const out: NormalizedSseToolCallDelta[] = [];
   const rawList = Array.isArray(rawDelta.tool_calls) ? rawDelta.tool_calls : [];
 
-  for (let i = 0; i < Math.min(rawList.length, MAX_TOOL_CALLS_PER_MESSAGE); i += 1) {
+  for (let i = 0; i < Math.min(rawList.length, 64); i += 1) {
     const entry = rawList[i];
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const obj = entry as Record<string, unknown>;
     const hasExplicitIndex =
       typeof obj.index === 'number' && Number.isInteger(obj.index) && obj.index >= 0;
-    if (hasExplicitIndex && (obj.index as number) >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
     const index = hasExplicitIndex ? (obj.index as number) : undefined;
     const id =
       typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 128) : undefined;
@@ -902,7 +901,7 @@ export function createNormalizedSseStream(
   const toolSlotState = new Map<number, { id: string; name: string; arguments: string }>();
   const toolIdToSlot = new Map<string, number>();
   const upstreamIndexToSlot = new Map<number, number>();
-  let lastActiveToolSlot = 0;
+  let lastActiveToolSlot: number | null = null;
 
   const allocFreeToolSlot = (): number | null => {
     for (let s = 0; s < MAX_TOOL_CALLS_PER_MESSAGE; s += 1) {
@@ -934,43 +933,81 @@ export function createNormalizedSseStream(
       if (tc.id) {
         const mappedById = toolIdToSlot.get(tc.id);
         if (mappedById !== undefined) {
-          slot = mappedById;
-        } else if (tc.index !== undefined) {
-          const candidate = upstreamIndexToSlot.get(tc.index) ?? tc.index;
-          const existing = toolSlotState.get(candidate);
-          if (existing && existing.id && existing.id !== tc.id) {
-            slot = allocFreeToolSlot();
-            if (slot !== null) {
-              upstreamIndexToSlot.set(tc.index, slot);
-            }
-          } else {
-            slot = candidate;
-            upstreamIndexToSlot.set(tc.index, slot);
+          if (mappedById < 0) {
+            lastActiveToolSlot = null;
+            continue;
           }
-        } else {
-          slot = allocFreeToolSlot();
-        }
-        if (slot !== null) {
-          toolIdToSlot.set(tc.id, slot);
+          slot = mappedById;
           lastActiveToolSlot = slot;
+        } else {
+          if (tc.index !== undefined) {
+            const mappedByIdx = upstreamIndexToSlot.get(tc.index);
+            if (mappedByIdx !== undefined && mappedByIdx >= 0) {
+              const existing = toolSlotState.get(mappedByIdx);
+              if (existing && existing.id && existing.id !== tc.id) {
+                slot = allocFreeToolSlot();
+              } else {
+                slot = mappedByIdx;
+              }
+            } else if (
+              tc.index >= 0 &&
+              tc.index < MAX_TOOL_CALLS_PER_MESSAGE &&
+              !toolSlotState.has(tc.index)
+            ) {
+              slot = tc.index;
+            } else {
+              slot = allocFreeToolSlot();
+            }
+            upstreamIndexToSlot.set(tc.index, slot ?? -1);
+          } else {
+            slot = allocFreeToolSlot();
+          }
+          if (slot !== null) {
+            toolIdToSlot.set(tc.id, slot);
+            lastActiveToolSlot = slot;
+          } else {
+            toolIdToSlot.set(tc.id, -1);
+            lastActiveToolSlot = null;
+          }
         }
       } else if (tc.index !== undefined) {
-        slot = upstreamIndexToSlot.get(tc.index) ?? tc.index;
+        const mappedByIdx = upstreamIndexToSlot.get(tc.index);
+        if (mappedByIdx !== undefined) {
+          slot = mappedByIdx >= 0 ? mappedByIdx : null;
+        } else {
+          if (
+            tc.index >= 0 &&
+            tc.index < MAX_TOOL_CALLS_PER_MESSAGE &&
+            !toolSlotState.has(tc.index)
+          ) {
+            slot = tc.index;
+          } else {
+            slot = allocFreeToolSlot();
+          }
+          upstreamIndexToSlot.set(tc.index, slot ?? -1);
+        }
         lastActiveToolSlot = slot;
       } else {
-        const existing = toolSlotState.get(lastActiveToolSlot);
-        if (
-          existing &&
-          existing.name &&
-          incomingName &&
-          (existing.arguments.trim() === '' || isCompleteJsonArgs(existing.arguments))
-        ) {
-          slot = allocFreeToolSlot();
-          if (slot !== null) {
+        if (lastActiveToolSlot === null) {
+          if (toolSlotState.size === 0 || incomingName) {
+            slot = allocFreeToolSlot();
             lastActiveToolSlot = slot;
+          } else {
+            slot = null;
           }
         } else {
-          slot = lastActiveToolSlot;
+          const existing = toolSlotState.get(lastActiveToolSlot);
+          if (
+            existing &&
+            existing.name &&
+            incomingName &&
+            (existing.arguments.trim() === '' || isCompleteJsonArgs(existing.arguments))
+          ) {
+            slot = allocFreeToolSlot();
+            lastActiveToolSlot = slot;
+          } else {
+            slot = lastActiveToolSlot;
+          }
         }
       }
 

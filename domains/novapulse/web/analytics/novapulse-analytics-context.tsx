@@ -1998,6 +1998,23 @@ export function NovaPulseAnalyticsProvider({
             );
           }
           if (checkedEffective.loginAllowed === false) {
+            if (typeof window !== 'undefined') {
+              try {
+                if (window.localStorage) {
+                  const aiKeys: string[] = [];
+                  for (let i = 0; i < window.localStorage.length; i += 1) {
+                    const k = window.localStorage.key(i);
+                    if (k && k.startsWith('novapulse_ai_chats_v1:')) aiKeys.push(k);
+                  }
+                  for (const k of aiKeys) window.localStorage.removeItem(k);
+                }
+              } catch {
+                // ignore storage errors
+              }
+              if (typeof window.dispatchEvent === 'function') {
+                window.dispatchEvent(new Event('bi:cache-purge'));
+              }
+            }
             throw new AnalyticsEngineError(
               'SLICE_FETCH_FAILED',
               'Account is not permitted to access this workspace',
@@ -2955,6 +2972,23 @@ export function NovaPulseAnalyticsProvider({
         cachedAuthzBootRef.current = null;
         cerbosLayer2Ref.current = createDeniedLayer2Map();
         sliceWhereRef.current = {};
+        if (typeof window !== 'undefined') {
+          try {
+            if (window.localStorage) {
+              const aiKeys: string[] = [];
+              for (let i = 0; i < window.localStorage.length; i += 1) {
+                const k = window.localStorage.key(i);
+                if (k && k.startsWith('novapulse_ai_chats_v1:')) aiKeys.push(k);
+              }
+              for (const k of aiKeys) window.localStorage.removeItem(k);
+            }
+          } catch {
+            // ignore storage errors
+          }
+          if (typeof window.dispatchEvent === 'function') {
+            window.dispatchEvent(new Event('bi:cache-purge'));
+          }
+        }
         updateState((s) => ({
           ...INITIAL_STATE,
           status: 'error',

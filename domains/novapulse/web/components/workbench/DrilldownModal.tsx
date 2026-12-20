@@ -37,7 +37,7 @@ import {
   parseVariableScope,
   resolveDetailParentRoute,
 } from '../../lib/permissions-scope.ts';
-import { PII_SENTINEL, obfuscateMoney } from '../../lib/privacy-mask.ts';
+import { obfuscateMoney, stripPiiSentinel } from '../../lib/privacy-mask.ts';
 import {
   Money,
   PersonField,
@@ -59,10 +59,6 @@ function escapeCsvCell(value: unknown): string {
 
 function liveRowToCashflowRecord(row: NovaPulseLiveLedgerRow): CashflowRecord {
   return liveLedgerRowToCashflowRecord(row);
-}
-
-function stripPiiSentinel(value: string): string {
-  return value.replaceAll(PII_SENTINEL, '');
 }
 
 export function DrilldownModal() {

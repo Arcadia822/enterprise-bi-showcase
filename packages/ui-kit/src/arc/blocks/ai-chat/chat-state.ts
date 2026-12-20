@@ -102,7 +102,7 @@ export function threadFrom(messages: AiChatMessage[], model: string, prefix: str
     } else if (last) {
       last.reply = {
         ...last.reply, id: message.id ?? last.reply.id, model: message.model ?? model, status: message.status ?? "done", text: message.content, shown: message.content.length,
-        streamDone: true, reasoning: message.reasoning ?? "", thoughtFor: message.thoughtFor, tools: message.tools ?? [], sources: message.sources ?? [], error: message.error,
+        streamDone: true, thinkingActive: false, thinkingStartedAt: undefined, reasoning: message.reasoning ?? "", thoughtFor: message.thoughtFor, tools: message.tools ?? [], sources: message.sources ?? [], error: message.error,
       };
     }
   }
