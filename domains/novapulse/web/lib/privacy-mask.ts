@@ -1,5 +1,6 @@
 import {
   PII_SENTINEL,
+  PII_SENTINEL_END,
   getPrivacySessionSalt,
   hashSeed,
   obfuscateDigits,
@@ -12,6 +13,7 @@ import type { BiDataset } from '../data/types.ts';
 
 export {
   PII_SENTINEL,
+  PII_SENTINEL_END,
   getPrivacySessionSalt,
   hashSeed,
   obfuscateDigits,
@@ -207,7 +209,9 @@ export function maskEmail(
 ): string {
   if (!email) return email ?? '';
   if (!masked) return email;
-  if (email.startsWith(PII_SENTINEL)) return email;
+  if (email.startsWith(PII_SENTINEL) && email.endsWith(PII_SENTINEL_END)) {
+    return includeSentinel ? email : stripSentinel(email);
+  }
   const trimmed = stripSentinel(email).trim();
   if (!trimmed || NON_PII_LABELS.has(trimmed)) return email;
   if (trimmed.includes('@')) {
@@ -216,10 +220,10 @@ export function maskEmail(
     const domainParts = domain.split('.');
     const tld = domainParts.length > 1 ? domainParts[domainParts.length - 1]! : 'local';
     const maskedEmail = `${obfuscateLatinToken(local || 'user', h)}@${obfuscateLatinToken(domainParts[0] || 'workspace', h + 7)}.${tld}`;
-    return includeSentinel ? `${PII_SENTINEL}${maskedEmail}` : maskedEmail;
+    return includeSentinel ? `${PII_SENTINEL}${maskedEmail}${PII_SENTINEL_END}` : maskedEmail;
   }
   const out = obfuscateAnySegment(trimmed, salt);
-  return includeSentinel ? `${PII_SENTINEL}${out}` : out;
+  return includeSentinel ? `${PII_SENTINEL}${out}${PII_SENTINEL_END}` : out;
 }
 
 export function obfuscatePersonName(
@@ -229,7 +233,9 @@ export function obfuscatePersonName(
   salt?: number,
 ): string {
   if (!name) return name ?? '';
-  if (masked && name.startsWith(PII_SENTINEL)) return name;
+  if (masked && name.startsWith(PII_SENTINEL) && name.endsWith(PII_SENTINEL_END)) {
+    return includeSentinel ? name : stripSentinel(name);
+  }
   const clean = stripSentinel(name);
   const trimmed = clean.trim();
   if (!masked || NON_PII_LABELS.has(trimmed)) return name;
@@ -239,7 +245,7 @@ export function obfuscatePersonName(
   }
 
   const out = obfuscateAnySegment(clean, salt);
-  return includeSentinel ? `${PII_SENTINEL}${out}` : out;
+  return includeSentinel ? `${PII_SENTINEL}${out}${PII_SENTINEL_END}` : out;
 }
 
 export function obfuscateProjectName(
@@ -249,13 +255,15 @@ export function obfuscateProjectName(
   salt?: number,
 ): string {
   if (!name) return name ?? '';
-  if (masked && name.startsWith(PII_SENTINEL)) return name;
+  if (masked && name.startsWith(PII_SENTINEL) && name.endsWith(PII_SENTINEL_END)) {
+    return includeSentinel ? name : stripSentinel(name);
+  }
   const clean = stripSentinel(name);
   const trimmed = clean.trim();
   if (!masked || NON_PII_LABELS.has(trimmed)) return name;
 
   const out = obfuscateAnySegment(clean, salt);
-  return includeSentinel ? `${PII_SENTINEL}${out}` : out;
+  return includeSentinel ? `${PII_SENTINEL}${out}${PII_SENTINEL_END}` : out;
 }
 
 export function obfuscateContractNo(
@@ -265,12 +273,14 @@ export function obfuscateContractNo(
   salt?: number,
 ): string {
   if (!code) return code ?? '';
-  if (masked && code.startsWith(PII_SENTINEL)) return code;
+  if (masked && code.startsWith(PII_SENTINEL) && code.endsWith(PII_SENTINEL_END)) {
+    return includeSentinel ? code : stripSentinel(code);
+  }
   const clean = stripSentinel(code);
   const trimmed = clean.trim();
   if (!masked || UNASSIGNED.has(trimmed)) return code;
   const out = obfuscateDigits(clean, salt);
-  return includeSentinel ? `${PII_SENTINEL}${out}` : out;
+  return includeSentinel ? `${PII_SENTINEL}${out}${PII_SENTINEL_END}` : out;
 }
 
 function isWordBoundedMatch(source: string, match: RegExpMatchArray): boolean {
@@ -302,6 +312,19 @@ function replaceWithBounds(
   return last === 0 ? input : out + input.slice(last);
 }
 
+function maskPlainFreeformSegment(segment: string, salt?: number): string {
+  if (!segment) return segment;
+  let out = stripSentinel(segment);
+  out = replaceWithBounds(out, PROJECT_RE, (m) => obfuscateProjectName(m, true, false, salt));
+  out = replaceWithBounds(out, CONTRACT_RE, (m) => obfuscateContractNo(m, true, false, salt));
+  out = out.replace(EMAIL_RE, (m) => obfuscatePersonName(m, true, false, salt));
+  out = replaceWithBounds(out, PERSON_RE, (m) => obfuscatePersonName(m, true, false, salt));
+  out = out.replace(MONEY_LITERAL_RE, (m) => obfuscateMoney(m, false, salt));
+  return out;
+}
+
+const FRAMED_SENTINEL_SPAN_RE = /\u2060([^\u2060\u2061]*)\u2061/g;
+
 export function maskFreeformText(
   text: string,
   masked: boolean,
@@ -309,37 +332,39 @@ export function maskFreeformText(
   salt?: number,
 ): string {
   if (!masked || !text) return text;
-  if (text.startsWith(PII_SENTINEL)) {
-    return includeSentinel ? text : stripSentinel(text);
-  }
-  if (text.includes(PII_SENTINEL)) {
-    const parts = text.split(PII_SENTINEL);
-    const outParts: string[] = [];
-    for (let idx = 0; idx < parts.length; idx += 1) {
-      const part = parts[idx] ?? '';
-      if (idx === 0) {
-        outParts.push(maskFreeformText(part, true, false, salt));
-      } else {
-        const tokenEnd = part.search(/[\s,，。；;：:()（）\[\]【】|]/);
-        if (tokenEnd === -1) {
-          outParts.push(part);
-        } else {
-          outParts.push(
-            part.slice(0, tokenEnd) + maskFreeformText(part.slice(tokenEnd), true, false, salt),
-          );
-        }
-      }
+
+  // Explicitly framed `\u2060...\u2061` spans are already atomically obfuscated; preserve them untouched
+  // while masking 100% of text outside framed spans (and stripping any stray unclosed sentinels).
+  if (text.includes(PII_SENTINEL) && text.includes(PII_SENTINEL_END)) {
+    let out = '';
+    let last = 0;
+    let changed = false;
+    FRAMED_SENTINEL_SPAN_RE.lastIndex = 0;
+    for (const match of text.matchAll(FRAMED_SENTINEL_SPAN_RE)) {
+      const idx = match.index ?? 0;
+      const before = text.slice(last, idx);
+      const maskedBefore = maskPlainFreeformSegment(before, salt);
+      if (maskedBefore !== before) changed = true;
+      out += maskedBefore;
+      const inner = match[1] ?? '';
+      out += includeSentinel ? `${PII_SENTINEL}${inner}${PII_SENTINEL_END}` : inner;
+      changed = true;
+      last = idx + match[0].length;
     }
-    const joined = outParts.join('');
-    return includeSentinel && joined !== text ? `${PII_SENTINEL}${joined}` : joined;
+    const tail = text.slice(last);
+    const maskedTail = maskPlainFreeformSegment(tail, salt);
+    if (maskedTail !== tail) changed = true;
+    out += maskedTail;
+    if (!includeSentinel) return stripSentinel(out);
+    if (changed && !out.includes(PII_SENTINEL)) {
+      return `${PII_SENTINEL}${out}${PII_SENTINEL_END}`;
+    }
+    return out;
   }
-  let out = stripSentinel(text);
-  out = replaceWithBounds(out, PROJECT_RE, (m) => obfuscateProjectName(m, true, false, salt));
-  out = replaceWithBounds(out, CONTRACT_RE, (m) => obfuscateContractNo(m, true, false, salt));
-  out = out.replace(EMAIL_RE, (m) => obfuscatePersonName(m, true, false, salt));
-  out = replaceWithBounds(out, PERSON_RE, (m) => obfuscatePersonName(m, true, false, salt));
-  out = out.replace(MONEY_LITERAL_RE, (m) => obfuscateMoney(m, false, salt));
-  return includeSentinel && out !== text ? `${PII_SENTINEL}${out}` : out;
+
+  const out = maskPlainFreeformSegment(text, salt);
+  if (!includeSentinel) return out;
+  return out !== text ? `${PII_SENTINEL}${out}${PII_SENTINEL_END}` : out;
 }
 
 /** Native tooltips (`title` / `aria-label`) cannot be CSS-blurred, so mask them with bullet characters. */

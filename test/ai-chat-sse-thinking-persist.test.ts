@@ -18,7 +18,13 @@ import {
   purgeAllPersistedAiChats,
   trimConversationToPayloadBudget,
 } from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
-import { PII_SENTINEL, maskFreeformText } from '../domains/novapulse/web/lib/privacy-mask.ts';
+import {
+  PII_SENTINEL,
+  PII_SENTINEL_END,
+  maskFreeformText,
+  obfuscateMoney,
+  setPrivacyTokensFromDataset,
+} from '../domains/novapulse/web/lib/privacy-mask.ts';
 import { purgeLocalAuthAndDataCaches } from '../packages/bi-shell/src/auth/auth-client.ts';
 import {
   buildAuthorizedBootstrapDataset,
@@ -980,8 +986,9 @@ describe('SHOWCASE-AI-SSE: localStorage Chat Persistence & Cross-Persona V3 Isol
     // Idempotent masking: already-sentineled token is NOT double-obfuscated
     const onceMasked = maskFreeformText('¥18.6M', true, true);
     expect(onceMasked.startsWith(PII_SENTINEL)).toBe(true);
+    expect(onceMasked.endsWith(PII_SENTINEL_END)).toBe(true);
     const secondPass = maskFreeformText(`总金额 ${onceMasked} 备注`, true, false);
-    expect(secondPass).toContain(onceMasked.slice(1));
+    expect(secondPass).toContain(onceMasked.slice(1, -1));
 
     // P1 #2: Cold-boot purgeLocalAuthAndDataCaches('novapulse_bi') clears novapulse_ai_chats_v1:*
     const bootStorage = createMemoryStorage();
@@ -1102,5 +1109,163 @@ describe('SHOWCASE-AI-SSE: localStorage Chat Persistence & Cross-Persona V3 Isol
     ).toBe(true);
     const restoredMvBig = loadPersistedChatState('novapulse_ai_chats_v1:np_mvbig', mvStorage);
     expect(walk(restoredMvBig!.chats[0]!.thread)[0]?.version.prompt).toBe('Retry-7');
+  });
+
+  test('Round 3 adversarial regressions: framed sentinel masking, atomic tool-round UTF-8 budgeting, colliding explicit index:0 & indexless/idless parallel SSE tool calls', async () => {
+    const { directoryUsers, eff, dataset } = loadAgenticFixtures();
+    setPrivacyTokensFromDataset(dataset);
+    const sampleProject = dataset.projects[0]!;
+    const realPerson = sampleProject.pm || '林致远';
+    const realContract = sampleProject.contractNo || 'NP-2026-0101';
+
+    // P1 #1A: Leading framed sentinel MUST NOT bypass masking of subsequent PII
+    const maskedLeading = maskFreeformText(
+      `${obfuscateMoney('¥18.6M', true)}（负责人：${realPerson}，合同 ${realContract}，未收 ¥6.2M，邮箱 alice@novapulse.io）`,
+      true,
+      false,
+    );
+    expect(maskedLeading).not.toContain(realPerson);
+    expect(maskedLeading).not.toContain(realContract);
+    expect(maskedLeading).not.toContain('¥6.2M');
+    expect(maskedLeading).not.toContain('alice@novapulse.io');
+    expect(maskedLeading).not.toContain(PII_SENTINEL);
+    expect(maskedLeading).not.toContain(PII_SENTINEL_END);
+
+    // P1 #1B: Mid-string Chinese/quoted prose around framed sentinel MUST mask subsequent PII
+    const maskedChinese = maskFreeformText(
+      `项目「${obfuscateMoney('¥18.6M', true)}」负责人${realPerson}、未收¥6.2M`,
+      true,
+      false,
+    );
+    expect(maskedChinese).not.toContain(realPerson);
+    expect(maskedChinese).not.toContain('¥6.2M');
+
+    // P1 #1C: Spaced signed money framed sentinel is 100% idempotent (zero double-obfuscation)
+    const signedMasked = obfuscateMoney('+ ¥18.6M', true);
+    const signedInner = signedMasked.replace(/[\u2060\u2061]/g, '');
+    const signedSecond = maskFreeformText(`净增 ${signedMasked} 环比上升`, true, false);
+    expect(signedSecond).toContain(signedInner);
+
+    // P1 #2: 4-round x 11-tool CJK turn (>300KB raw) converges <= 220KB UTF-8, preserves reasoning_content key, and never orphans role:"tool"
+    const cjkToolPayload = '项目经营回款明细宽表记录数据'.repeat(160); // ~2240 chars (~6.7KB UTF-8 each)
+    const toolTurnConversation: Array<{
+      role: 'system' | 'user' | 'assistant' | 'tool';
+      content: string | null;
+      reasoning_content?: string;
+      tool_call_id?: string;
+      name?: string;
+      tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
+    }> = [
+      { role: 'system', content: 'System prompt' },
+      { role: 'user', content: '汇总全部 4 个区域 44 个项目明细' },
+    ];
+    for (let r = 0; r < 4; r += 1) {
+      const tcs = Array.from({ length: 11 }, (_, idx) => ({
+        id: `call_r${r}_${idx}`,
+        type: 'function' as const,
+        function: { name: 'bi_query_projects', arguments: `{"limit":${idx + 1}}` },
+      }));
+      toolTurnConversation.push({
+        role: 'assistant',
+        content: null,
+        reasoning_content: `第 ${r + 1} 轮思考：` + '核对口径'.repeat(400),
+        tool_calls: tcs,
+      });
+      for (const tc of tcs) {
+        toolTurnConversation.push({
+          role: 'tool',
+          tool_call_id: tc.id,
+          name: 'bi_query_projects',
+          content: cjkToolPayload,
+        });
+      }
+    }
+    const trimmedTools = trimConversationToPayloadBudget(toolTurnConversation, [], 220 * 1024, 30);
+    const trimmedBytes = new TextEncoder().encode(JSON.stringify({ messages: trimmedTools })).byteLength;
+    expect(trimmedBytes).toBeLessThanOrEqual(220 * 1024);
+    expect(trimmedTools.length).toBeLessThanOrEqual(30);
+    expect(trimmedTools[0]?.role).toBe('system');
+    expect(trimmedTools[1]?.role).toBe('user');
+    // Every surviving assistant(tool_calls) retains the reasoning_content key, and zero orphaned role:"tool" messages exist
+    let seenAssistantToolCall = false;
+    for (let i = 2; i < trimmedTools.length; i += 1) {
+      const msg = trimmedTools[i]!;
+      if (msg.role === 'assistant' && msg.tool_calls?.length) {
+        expect('reasoning_content' in msg).toBe(true);
+        seenAssistantToolCall = true;
+      } else if (msg.role === 'tool') {
+        expect(seenAssistantToolCall).toBe(true);
+      }
+    }
+
+    // P1 #3A: Colliding explicit index:0 with id-less continuation chunk routes cleanly to remapped slot 1
+    const collidingStream = createNormalizedSseStream(
+      makeChunkedStream([
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"bi_query_projects","arguments":"{\\"limit\\":2}"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_b","type":"function","function":{"name":"bi_query_collections","arguments":"{\\"lim"}}]},"finish_reason":null}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"it\\":3}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+      { fallbackModel: 'maas-v1' },
+    );
+    let collideRound = 0;
+    const collideTools: string[] = [];
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '并行查询' }],
+      getSnapshot: () => ({
+        route: 'overview',
+        role: 'ops_admin',
+        departmentScope: 'all',
+        dataset,
+        directoryUsers,
+        effectivePermissions: eff,
+        locale: 'zh',
+        maskText: (s) => s,
+        getDepartmentLabel: (k) => k,
+      }),
+      signal: new AbortController().signal,
+      sessionId: 'sse-collide-idx0',
+      fetchImpl: async () => {
+        collideRound += 1;
+        if (collideRound === 1) {
+          return new Response(collidingStream, {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          });
+        }
+        return new Response(
+          makeChunkedStream([
+            'data: {"choices":[{"delta":{"content":"并行查询已完成。"},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      },
+      streamChunkDelayMs: 0,
+    })) {
+      if (ev.type === 'tool' && ev.tool.status === 'done') {
+        collideTools.push(ev.tool.input?.[0] ?? '');
+      }
+    }
+    expect(collideRound).toBe(2);
+    expect(collideTools).toEqual(['bi_query_projects({"limit":2})', 'bi_query_collections({"limit":3})']);
+
+    // P1 #3B: Parallel tool calls omitting BOTH index and id get distinct slots 0 and 1
+    const indexlessIdlessStream = createNormalizedSseStream(
+      makeChunkedStream([
+        'data: {"choices":[{"delta":{"tool_calls":[{"function":{"name":"bi_query_projects","arguments":"{\\"limit\\":2}"}},{"function":{"name":"bi_query_collections","arguments":"{\\"limit\\":3}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+      { fallbackModel: 'maas-v1' },
+    );
+    const parsedIndexless: Array<{ index: number; name?: string; arguments?: string }> = [];
+    for await (const ev of parseOpenAiSseStream(indexlessIdlessStream)) {
+      for (const tc of ev.toolCallDeltas ?? []) {
+        parsedIndexless.push({ index: tc.index, name: tc.name, arguments: tc.arguments });
+      }
+    }
+    expect(parsedIndexless.length).toBe(2);
+    expect(parsedIndexless[0]).toEqual({ index: 0, name: 'bi_query_projects', arguments: '{"limit":2}' });
+    expect(parsedIndexless[1]).toEqual({ index: 1, name: 'bi_query_collections', arguments: '{"limit":3}' });
   });
 });

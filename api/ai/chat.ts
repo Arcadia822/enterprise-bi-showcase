@@ -899,40 +899,87 @@ export function createNormalizedSseStream(
   let lastModel = fallbackModel;
   let doneSent = false;
   let streamClosed = false;
-  const implicitToolIdToSlot = new Map<string, number>();
-  const usedToolSlots = new Set<number>();
-  let lastImplicitToolSlot = 0;
-  let nextImplicitToolSlot = 0;
+  const toolSlotState = new Map<number, { id: string; name: string; arguments: string }>();
+  const toolIdToSlot = new Map<string, number>();
+  const upstreamIndexToSlot = new Map<number, number>();
+  let lastActiveToolSlot = 0;
+
+  const allocFreeToolSlot = (): number | null => {
+    for (let s = 0; s < MAX_TOOL_CALLS_PER_MESSAGE; s += 1) {
+      if (!toolSlotState.has(s)) return s;
+    }
+    return null;
+  };
+
+  const isCompleteJsonArgs = (raw: string): boolean => {
+    const t = raw.trim();
+    if (!t.startsWith('{') || !t.endsWith('}')) return false;
+    try {
+      const parsed = JSON.parse(t);
+      return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed));
+    } catch {
+      return false;
+    }
+  };
 
   const assignStableToolSlots = (
     toolCalls: readonly NormalizedSseToolCallDelta[],
   ): readonly NormalizedSseToolCallDelta[] => {
     const out: NormalizedSseToolCallDelta[] = [];
     for (const tc of toolCalls) {
-      let slot: number;
-      if (tc.index !== undefined) {
-        slot = tc.index;
-        usedToolSlots.add(slot);
-        if (tc.id) implicitToolIdToSlot.set(tc.id, slot);
-      } else if (tc.id) {
-        const mapped = implicitToolIdToSlot.get(tc.id);
-        if (mapped !== undefined) {
-          slot = mapped;
-        } else {
-          while (usedToolSlots.has(nextImplicitToolSlot) && nextImplicitToolSlot < MAX_TOOL_CALLS_PER_MESSAGE) {
-            nextImplicitToolSlot += 1;
+      let slot: number | null = null;
+      const incomingName = tc.function?.name;
+      const incomingArgs = tc.function?.arguments;
+
+      if (tc.id) {
+        const mappedById = toolIdToSlot.get(tc.id);
+        if (mappedById !== undefined) {
+          slot = mappedById;
+        } else if (tc.index !== undefined) {
+          const candidate = upstreamIndexToSlot.get(tc.index) ?? tc.index;
+          const existing = toolSlotState.get(candidate);
+          if (existing && existing.id && existing.id !== tc.id) {
+            slot = allocFreeToolSlot();
+            if (slot !== null) {
+              upstreamIndexToSlot.set(tc.index, slot);
+            }
+          } else {
+            slot = candidate;
+            upstreamIndexToSlot.set(tc.index, slot);
           }
-          if (nextImplicitToolSlot >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
-          slot = nextImplicitToolSlot;
-          usedToolSlots.add(slot);
-          implicitToolIdToSlot.set(tc.id, slot);
+        } else {
+          slot = allocFreeToolSlot();
         }
-        lastImplicitToolSlot = slot;
+        if (slot !== null) {
+          toolIdToSlot.set(tc.id, slot);
+          lastActiveToolSlot = slot;
+        }
+      } else if (tc.index !== undefined) {
+        slot = upstreamIndexToSlot.get(tc.index) ?? tc.index;
+        lastActiveToolSlot = slot;
       } else {
-        slot = lastImplicitToolSlot;
-        usedToolSlots.add(slot);
+        const existing = toolSlotState.get(lastActiveToolSlot);
+        if (
+          existing &&
+          existing.name &&
+          incomingName &&
+          (existing.arguments.trim() === '' || isCompleteJsonArgs(existing.arguments))
+        ) {
+          slot = allocFreeToolSlot();
+          if (slot !== null) {
+            lastActiveToolSlot = slot;
+          }
+        } else {
+          slot = lastActiveToolSlot;
+        }
       }
-      if (slot >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
+
+      if (slot === null || slot < 0 || slot >= MAX_TOOL_CALLS_PER_MESSAGE) continue;
+      const state = toolSlotState.get(slot) ?? { id: '', name: '', arguments: '' };
+      if (tc.id) state.id = tc.id;
+      if (incomingName) state.name += incomingName;
+      if (incomingArgs) state.arguments += incomingArgs;
+      toolSlotState.set(slot, state);
       out.push({ ...tc, index: slot });
     }
     return out;

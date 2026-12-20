@@ -585,6 +585,11 @@ export function AiChat(props: AiChatProps) {
         window.clearTimeout(persistTimerRef.current);
         persistTimerRef.current = null;
       }
+      if (runRef.current) {
+        runRef.current.controller.abort();
+        runRef.current = null;
+        setRunning(null);
+      }
       const key = storageKeyRef.current;
       if (key) {
         try {
@@ -593,6 +598,12 @@ export function AiChat(props: AiChatProps) {
           // ignore storage access errors
         }
       }
+      const blankChat: Chat = { id: "chat-new", title: "", group: todayLabel, thread: emptyThread };
+      externalHistoryIdsRef.current = new Set();
+      chatsRef.current = [blankChat];
+      currentRef.current = blankChat.id;
+      setChats([blankChat]);
+      setCurrentId(blankChat.id);
     };
     window.addEventListener("beforeunload", flushLatest);
     if (purgeEventName) {

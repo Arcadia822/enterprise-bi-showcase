@@ -436,68 +436,117 @@ export function trimConversationToPayloadBudget(
       }),
     );
 
-  // Clone mutably so we never mutate caller references.
-  let msgs: ProxyChatMessage[] = conversation.map((m) => ({ ...m }));
-  if (msgs.length <= maxMessages && estimate(msgs) <= maxBytes) {
-    return msgs;
+  if (conversation.length === 0) return [];
+  const cloned = conversation.map((m) => ({ ...m }));
+  if (cloned.length <= maxMessages && estimate(cloned) <= maxBytes) {
+    return cloned;
   }
 
-  // Find index of the latest user turn (start of the active turn + its tool-calling trace).
+  // Structural model: [system, ...historyPairs, activeUser, ...toolRoundGroups]
+  // where each toolRoundGroup is atomic: [assistant(tool_calls), ...matching tool results].
+  const systemMsg = cloned[0]!;
   let activeTurnStart = 1;
-  for (let i = msgs.length - 1; i >= 1; i -= 1) {
-    if (msgs[i]?.role === 'user') {
+  for (let i = cloned.length - 1; i >= 1; i -= 1) {
+    if (cloned[i]?.role === 'user') {
       activeTurnStart = i;
       break;
     }
   }
 
-  // Stage 1: Drop oldest prior history pairs (between system[0] and activeTurnStart) while maintaining user-first alternation.
+  const history: ProxyChatMessage[] = cloned.slice(1, activeTurnStart);
+  let activeUserMsg: ProxyChatMessage | null = cloned[activeTurnStart] ?? null;
+  const toolRoundGroups: ProxyChatMessage[][] = [];
+  let cursor = activeTurnStart + 1;
+  while (cursor < cloned.length) {
+    const msg = cloned[cursor]!;
+    if (msg.role === 'assistant') {
+      const group: ProxyChatMessage[] = [msg];
+      cursor += 1;
+      while (cursor < cloned.length && cloned[cursor]?.role === 'tool') {
+        group.push(cloned[cursor]!);
+        cursor += 1;
+      }
+      toolRoundGroups.push(group);
+    } else {
+      // Unexpected standalone non-assistant trailing message
+      toolRoundGroups.push([msg]);
+      cursor += 1;
+    }
+  }
+
+  const assemble = (): ProxyChatMessage[] => {
+    const out: ProxyChatMessage[] = [systemMsg, ...history];
+    if (activeUserMsg) out.push(activeUserMsg);
+    for (const group of toolRoundGroups) {
+      out.push(...group);
+    }
+    return out;
+  };
+
+  // Stage 1: Drop oldest prior history turns (keeping user-first alternation after system).
   while (
-    activeTurnStart > 1 &&
-    (msgs.length > maxMessages || estimate(msgs) > maxBytes)
+    history.length > 0 &&
+    (assemble().length > maxMessages || estimate(assemble()) > maxBytes)
   ) {
     const dropCount =
-      msgs[1]?.role === 'user' && msgs[2]?.role === 'assistant' && activeTurnStart >= 3 ? 2 : 1;
-    msgs = [msgs[0]!, ...msgs.slice(1 + dropCount)];
-    activeTurnStart -= dropCount;
-    while (activeTurnStart > 1 && msgs[1]?.role === 'assistant') {
-      msgs = [msgs[0]!, ...msgs.slice(2)];
-      activeTurnStart -= 1;
+      history.length >= 2 && history[0]?.role === 'user' && history[1]?.role === 'assistant' ? 2 : 1;
+    history.splice(0, dropCount);
+    while (history.length > 0 && history[0]?.role === 'assistant') {
+      history.shift();
     }
   }
 
-  // Stage 2: Compact older-round reasoning_content (preserving the latest assistant message's reasoning if possible).
-  if (estimate(msgs) > maxBytes) {
-    for (let i = 1; i < msgs.length - 1 && estimate(msgs) > maxBytes; i += 1) {
-      const m = msgs[i];
-      if (m?.reasoning_content) {
-        const { reasoning_content: _dropped, ...rest } = m;
-        msgs[i] = rest;
+  // Stage 2: Enforce maxMessages atomically by dropping oldest whole tool-round groups (never splitting assistant/tool pairs).
+  while (toolRoundGroups.length > 0 && assemble().length > maxMessages) {
+    toolRoundGroups.shift();
+  }
+
+  // Stage 3: Progressively compact reasoning_content (ALWAYS keeping the `reasoning_content` key on active-turn
+  // assistant tool_calls messages for DeepSeek/Kimi thinking models!) and tool/content payloads down to 256 chars.
+  for (const capChars of [8000, 4000, 2000, 1000, 512, 256]) {
+    if (estimate(assemble()) <= maxBytes) break;
+    for (const group of toolRoundGroups) {
+      for (let i = 0; i < group.length && estimate(assemble()) > maxBytes; i += 1) {
+        const m = group[i]!;
+        if (typeof m.reasoning_content === 'string' && m.reasoning_content.length > capChars) {
+          group[i] = { ...m, reasoning_content: clipOutgoingMessage(m.reasoning_content, capChars) };
+        }
+        if (typeof group[i]!.content === 'string' && group[i]!.content!.length > capChars) {
+          group[i] = { ...group[i]!, content: clipOutgoingMessage(group[i]!.content!, capChars) };
+        }
       }
+    }
+    if (activeUserMsg && typeof activeUserMsg.content === 'string' && activeUserMsg.content.length > capChars && estimate(assemble()) > maxBytes) {
+      activeUserMsg = { ...activeUserMsg, content: clipOutgoingMessage(activeUserMsg.content, capChars) };
     }
   }
 
-  // Stage 3: Compact large historical or earlier-round tool/assistant payloads until under UTF-8 budget.
-  for (const capChars of [8000, 4000, 2000]) {
-    if (estimate(msgs) <= maxBytes) break;
-    for (let i = 1; i < msgs.length && estimate(msgs) > maxBytes; i += 1) {
-      const m = msgs[i];
-      if (!m) continue;
-      if (typeof m.content === 'string' && m.content.length > capChars) {
-        msgs[i] = { ...m, content: clipOutgoingMessage(m.content, capChars) };
-      }
-      if (typeof m.reasoning_content === 'string' && m.reasoning_content.length > capChars) {
-        msgs[i] = { ...msgs[i]!, reasoning_content: clipOutgoingMessage(m.reasoning_content, capChars) };
+  // Stage 4: If still over UTF-8 budget, compact active-turn reasoning_content to "" (preserving key) and drop oldest whole tool groups atomically.
+  if (estimate(assemble()) > maxBytes) {
+    for (const group of toolRoundGroups) {
+      for (let i = 0; i < group.length && estimate(assemble()) > maxBytes; i += 1) {
+        const m = group[i]!;
+        if (typeof m.reasoning_content === 'string' && m.reasoning_content.length > 0) {
+          group[i] = { ...m, reasoning_content: '' };
+        }
       }
     }
   }
-
-  // Stage 4: Hard message count guard (keep system + newest messages if somehow still > maxMessages).
-  if (msgs.length > maxMessages) {
-    msgs = [msgs[0]!, ...msgs.slice(-(maxMessages - 1))];
+  while (toolRoundGroups.length > 0 && estimate(assemble()) > maxBytes) {
+    toolRoundGroups.shift();
   }
 
-  return msgs;
+  // Final guard on single huge user prompt if still > maxBytes
+  if (activeUserMsg && typeof activeUserMsg.content === 'string' && estimate(assemble()) > maxBytes) {
+    let promptText = activeUserMsg.content;
+    for (const capChars of [128, 64, 32]) {
+      if (estimate(assemble()) <= maxBytes) break;
+      promptText = clipOutgoingMessage(promptText, capChars);
+      activeUserMsg = { ...activeUserMsg, content: promptText };
+    }
+  }
+
+  return assemble();
 }
 
 export function serializeToolResultForLlm(
@@ -544,7 +593,10 @@ export function buildCleanConversationHistory(
   const normalized: Array<{ role: 'user' | 'assistant'; content: string }> = [];
   for (const m of messages) {
     const role: 'user' | 'assistant' = m.role === 'assistant' ? 'assistant' : 'user';
-    const rawContent = typeof m.content === 'string' ? m.content.trim() : '';
+    const rawContent =
+      typeof m.content === 'string'
+        ? m.content.replace(/[\u2060\u2061]/g, '').trim()
+        : '';
     if (!rawContent) continue;
     const content = clipOutgoingMessage(rawContent);
     const prev = normalized[normalized.length - 1];
@@ -812,6 +864,12 @@ export async function* executeAgenticChatTurn(params: {
   for (let round = 0; round <= MAX_AI_TOOL_ROUNDS; round += 1) {
     const allowTools = round < MAX_AI_TOOL_ROUNDS;
     const roundRequestStartMs = Date.now();
+    // On Round >= 1 of a reasoning turn, resume the live UI timer immediately during TTFT wait
+    // so live ticking and settled thoughtFor stay 1:1 across multi-round tool turns.
+    if (round > 0 && sawAnyReasoning) {
+      beginThinkingPhase(roundRequestStartMs);
+      yield { type: 'reasoning', delta: '' };
+    }
     const res = await fetchProxyResponse(conversation, allowTools ? 'auto' : 'none');
     const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
 
@@ -824,9 +882,23 @@ export async function* executeAgenticChatTurn(params: {
 
     if (contentType.includes('text/event-stream') && res.body) {
       const toolCallAcc = new Map<number, { id: string; name: string; arguments: string }>();
+      const toolIdToSlot = new Map<string, number>();
+      const upstreamIndexToSlot = new Map<number, number>();
       let roundReasoningPrefixInserted = false;
-      let nextImplicitSlot = 0;
-      let lastImplicitSlot = 0;
+      let lastActiveSlot = 0;
+
+      const allocFreeSlot = (): number | null => {
+        for (let s = 0; s < MAX_TOOL_CALLS_PER_TURN; s += 1) {
+          if (!toolCallAcc.has(s)) return s;
+        }
+        return null;
+      };
+
+      const isCompleteArgs = (raw: string): boolean => {
+        const t = raw.trim();
+        if (!t.startsWith('{') || !t.endsWith('}')) return false;
+        return parseToolCallArgumentsStrict(t).ok;
+      };
 
       for await (const sseEvent of parseOpenAiSseStream(res.body, signal)) {
         if (sseEvent.error) {
@@ -857,36 +929,51 @@ export async function* executeAgenticChatTurn(params: {
         if (sseEvent.toolCallDeltas && sseEvent.toolCallDeltas.length > 0) {
           pauseThinkingPhase();
           for (const tcDelta of sseEvent.toolCallDeltas) {
-            let slotIndex = tcDelta.hasExplicitIndex
-              ? tcDelta.index
-              : tcDelta.id
-                ? tcDelta.index
-                : lastImplicitSlot;
-
-            const currentSlot = toolCallAcc.get(slotIndex);
-            // If a new distinct tool call id collides with an occupied slot (regardless of explicit/implicit index),
-            // allocate a fresh slot and keep subsequent implicit continuation chunks routed to it.
-            if (currentSlot && tcDelta.id && currentSlot.id && currentSlot.id !== tcDelta.id) {
-              let existingForId: number | undefined;
-              for (const [k, v] of toolCallAcc.entries()) {
-                if (v.id === tcDelta.id) {
-                  existingForId = k;
-                  break;
+            let slotIndex: number | null = null;
+            if (tcDelta.id) {
+              const mappedById = toolIdToSlot.get(tcDelta.id);
+              if (mappedById !== undefined) {
+                slotIndex = mappedById;
+              } else if (tcDelta.hasExplicitIndex) {
+                const candidate = upstreamIndexToSlot.get(tcDelta.index) ?? tcDelta.index;
+                const currentSlot = toolCallAcc.get(candidate);
+                if (currentSlot && currentSlot.id && currentSlot.id !== tcDelta.id) {
+                  slotIndex = allocFreeSlot();
+                  if (slotIndex !== null) {
+                    upstreamIndexToSlot.set(tcDelta.index, slotIndex);
+                  }
+                } else {
+                  slotIndex = candidate;
+                  upstreamIndexToSlot.set(tcDelta.index, slotIndex);
                 }
-              }
-              if (existingForId !== undefined) {
-                slotIndex = existingForId;
               } else {
-                while (toolCallAcc.has(nextImplicitSlot) && nextImplicitSlot < MAX_TOOL_CALLS_PER_TURN) {
-                  nextImplicitSlot += 1;
+                slotIndex = allocFreeSlot();
+              }
+              if (slotIndex !== null) {
+                toolIdToSlot.set(tcDelta.id, slotIndex);
+                lastActiveSlot = slotIndex;
+              }
+            } else if (tcDelta.hasExplicitIndex) {
+              slotIndex = upstreamIndexToSlot.get(tcDelta.index) ?? tcDelta.index;
+              lastActiveSlot = slotIndex;
+            } else {
+              const existing = toolCallAcc.get(lastActiveSlot);
+              if (
+                existing &&
+                existing.name &&
+                tcDelta.name &&
+                (existing.arguments.trim() === '' || isCompleteArgs(existing.arguments))
+              ) {
+                slotIndex = allocFreeSlot();
+                if (slotIndex !== null) {
+                  lastActiveSlot = slotIndex;
                 }
-                slotIndex = nextImplicitSlot;
+              } else {
+                slotIndex = lastActiveSlot;
               }
             }
-            if (slotIndex >= MAX_TOOL_CALLS_PER_TURN) continue;
-            if (!tcDelta.hasExplicitIndex || tcDelta.id) {
-              lastImplicitSlot = slotIndex;
-            }
+
+            if (slotIndex === null || slotIndex < 0 || slotIndex >= MAX_TOOL_CALLS_PER_TURN) continue;
             const existing = toolCallAcc.get(slotIndex) ?? {
               id: '',
               name: '',
@@ -1220,16 +1307,17 @@ export function AiAssistantPanel() {
     setChatSessionKey((k) => k + 1);
   }, [activeUserId, activePermHash, clearIdleTimer, setAiStatus, clearActiveChartAiChat]);
 
-  // Purge persisted AI chats on sandbox "Reset Demo Data" event.
+  // Abort active turns on any persona switch event, and purge persisted AI chats on "Reset Demo Data".
   useEffect(() => {
     const onPersonaEvent = (event: Event) => {
       const detail = (event as CustomEvent<{ reset?: boolean }>).detail;
-      if (!detail?.reset) return;
       activeRunSeqRef.current += 1;
       clearIdleTimer();
       setAiStatus('idle');
       setOwnedSeed(null);
-      purgeAllPersistedAiChats();
+      if (detail?.reset) {
+        purgeAllPersistedAiChats();
+      }
       setChatSessionKey((k) => k + 1);
     };
     window.addEventListener(SHOWCASE_PERSONA_EVENT, onPersonaEvent);

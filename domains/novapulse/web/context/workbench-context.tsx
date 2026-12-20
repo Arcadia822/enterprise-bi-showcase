@@ -2501,19 +2501,50 @@ export function WorkbenchProvider({
   const prevAuthPhaseRef = useRef<BiShellAuthPhase>(authPhase);
   const prevResolvedScopeRef = useRef<string | null>(storageScopeKey);
   const prevAiPermHashRef = useRef<string>(effectivePermissions.permHash || '');
+  const prevAiPermUserRef = useRef<string>(effectivePermissions.userId || '');
 
-  // Clear in-memory chart AI sessions & pending prompts on same-user V3 permHash revocation,
-  // cache purge, or sandbox demo reset so stale privileged chart histories never reappear.
+  // Clear in-memory chart AI sessions & persisted chats on same-user V3 permHash revocation
+  // or loginAllowed === false, even when AiAssistantPanel is currently closed/unmounted.
   useEffect(() => {
+    const nextUser = effectivePermissions.userId || '';
     const nextHash = effectivePermissions.permHash || '';
+    const prevUser = prevAiPermUserRef.current;
     const prevHash = prevAiPermHashRef.current;
-    prevAiPermHashRef.current = nextHash;
-    if (prevHash && nextHash && prevHash !== nextHash) {
+    const sameUserHashRevoked = Boolean(
+      prevUser && nextUser && prevUser === nextUser && prevHash && nextHash && prevHash !== nextHash,
+    );
+    const userSwitched = Boolean(prevUser && nextUser && prevUser !== nextUser);
+    if (nextUser) {
+      prevAiPermUserRef.current = nextUser;
+    }
+    if (nextHash) {
+      prevAiPermHashRef.current = nextHash;
+    }
+    const loginDenied = effectivePermissionsReady && effectivePermissions.loginAllowed === false;
+    if (sameUserHashRevoked || userSwitched || loginDenied) {
       setAiChartSessions([]);
       setActiveAiChartSessionId(null);
       setPendingAiPrompt(null);
     }
-  }, [effectivePermissions.permHash]);
+    if (sameUserHashRevoked || loginDenied) {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          if (loginDenied) {
+            const aiKeys: string[] = [];
+            for (let i = 0; i < window.localStorage.length; i += 1) {
+              const k = window.localStorage.key(i);
+              if (k && k.startsWith('novapulse_ai_chats_v1:')) aiKeys.push(k);
+            }
+            for (const k of aiKeys) window.localStorage.removeItem(k);
+          } else if (nextUser) {
+            window.localStorage.removeItem(`novapulse_ai_chats_v1:${nextUser}`);
+          }
+        } catch {
+          // ignore storage errors
+        }
+      }
+    }
+  }, [effectivePermissions.permHash, effectivePermissions.userId, effectivePermissions.loginAllowed, effectivePermissionsReady]);
 
   useEffect(() => {
     const onPurgeOrReset = () => {

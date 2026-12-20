@@ -651,15 +651,8 @@ export function savePersistedChatState(
     serialized = JSON.stringify(state);
   }
 
-  // If the single active chat still exceeds MAX_PERSISTED_STORAGE_BYTES, drop its oldest turns so persistence never stalls.
-  while (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES && state.chats.length === 1) {
-    const trimmed = dropOldestTurnFromChat(state.chats[0]);
-    if (!trimmed) break;
-    state = { ...state, chats: [trimmed] };
-    serialized = JSON.stringify(state);
-  }
-
-  // If a single 1-turn chat still exceeds MAX_PERSISTED_STORAGE_BYTES (e.g. many retry versions), prune non-active versions.
+  // If the single active chat still exceeds MAX_PERSISTED_STORAGE_BYTES, prune non-active retry versions FIRST
+  // before dropping active conversation turns so prior turns survive when a turn has many large retries.
   if (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES && state.chats.length === 1) {
     const only = state.chats[0];
     const prunedTurns: Record<string, Turn> = {};
@@ -677,6 +670,14 @@ export function savePersistedChatState(
       state = { ...state, chats: [{ ...only, thread: sanitizeThread({ root: only.thread.root, turns: prunedTurns }) }] };
       serialized = JSON.stringify(state);
     }
+  }
+
+  // If still over budget after pruning inactive versions, drop oldest turns one by one so persistence never stalls.
+  while (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES && state.chats.length === 1) {
+    const trimmed = dropOldestTurnFromChat(state.chats[0]);
+    if (!trimmed) break;
+    state = { ...state, chats: [trimmed] };
+    serialized = JSON.stringify(state);
   }
 
   if (utf8ByteLength(serialized) > MAX_PERSISTED_STORAGE_BYTES) {

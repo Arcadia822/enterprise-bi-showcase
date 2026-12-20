@@ -1,5 +1,6 @@
-/** Zero-width Word Joiner sentinel prepended to already-obfuscated text so PrivacyBlurGuard spots it in portals/SVG. */
+/** Zero-width Word Joiner sentinel framing already-obfuscated spans so PrivacyBlurGuard spots them and freeform masking stays idempotent. */
 export const PII_SENTINEL = '\u2060';
+export const PII_SENTINEL_END = '\u2061';
 
 function generateRandomSalt(): number {
   const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
@@ -51,7 +52,9 @@ export function hashSeed(input: string, salt?: number): number {
 }
 
 function stripSentinel(value: string): string {
-  return value.startsWith(PII_SENTINEL) ? value.slice(1) : value;
+  return value.includes(PII_SENTINEL) || value.includes(PII_SENTINEL_END)
+    ? value.replace(/[\u2060\u2061]/g, '')
+    : value;
 }
 
 export function obfuscateDigits(text: string, salt?: number): string {
@@ -84,5 +87,5 @@ export function obfuscateNumber(value: number, decimals = 0, salt?: number): num
 export function obfuscateMoney(formatted: string, includeSentinel = true, salt?: number): string {
   const clean = stripSentinel(formatted);
   const masked = obfuscateDigits(clean, salt);
-  return includeSentinel ? `${PII_SENTINEL}${masked}` : masked;
+  return includeSentinel ? `${PII_SENTINEL}${masked}${PII_SENTINEL_END}` : masked;
 }
