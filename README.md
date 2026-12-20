@@ -6,7 +6,7 @@ All company identities, departments, personnel, clients, contracts, and financia
 
 ## Highlights
 
-- **Zero-Backend Pure Static SPA**: Runs entirely in the browser with no server, database, or serverless functions. Ready for static hosting (Vercel, Cloudflare Pages, Netlify, or any static file server).
+- **Browser-First SPA + Minimal AI Proxy**: All BI analytics, DuckDB-WASM queries, and V3 RBAC/RLS permissions run entirely in the browser with static Parquet assets. The AI Assistant connects to a real OpenAI-compatible MaaS model via a single server-side Vercel Function (`api/ai/chat.ts`) configured strictly through server environment variables (`*_MAAS_BASE_URL` / `MAAS_BASE_URL` / `FACTORY_API_BASE_URL`, `*_MAAS_API_KEY` / `MAAS_API_KEY` / `FACTORY_API_KEY`, and `*_MAAS_MODEL` / `MAAS_MODEL` / `AI_MODEL`) — never exposed to the browser bundle and with zero client-side key overrides.
 - **In-Browser Lakehouse Analytics (DuckDB-WASM)**: Loads real Apache Parquet slices from `public/showcase-data/` into DuckDB-WASM for instant multi-dimensional SQL aggregation, pivot exploration, drill-down search, and sales/delivery funnel analysis.
 - **Interactive V3 Permissions & Row-Level Security Sandbox**:
   - Switch between **5 built-in personas** in one click from the sidebar or simulated login page:

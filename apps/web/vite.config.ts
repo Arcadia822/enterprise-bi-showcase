@@ -330,8 +330,47 @@ export function resolveVendorChunk(id: string): string | undefined {
   return undefined;
 }
 
+function createLocalAiChatDevPlugin(): Plugin {
+  const apiEntryPath = resolve(REPO_ROOT, 'api', 'ai', 'chat.ts');
+  return {
+    name: 'local-bi-ai-chat-dev-proxy',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const pathname = (req.url ?? '').split('?')[0];
+        if (pathname !== '/api/ai/chat') {
+          next();
+          return;
+        }
+        try {
+          const mod = (await server.ssrLoadModule(apiEntryPath)) as {
+            default?: (request: typeof req, response: typeof res) => Promise<void>;
+          };
+          if (typeof mod.default === 'function') {
+            await mod.default(req, res);
+            return;
+          }
+        } catch {
+          if (!res.headersSent) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(
+              JSON.stringify({
+                ok: false,
+                code: 'DEV_PROXY_ERROR',
+                message: 'Local AI proxy failed to load.',
+              }),
+            );
+          }
+          return;
+        }
+        next();
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [createActiveDomainPlugin(), react()],
+  plugins: [createActiveDomainPlugin(), createLocalAiChatDevPlugin(), react()],
   optimizeDeps: {
     include: ['@duckdb/duckdb-wasm > apache-arrow'],
     exclude: ['@duckdb/duckdb-wasm'],

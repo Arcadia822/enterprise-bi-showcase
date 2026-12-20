@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import {
+import aiChatDefaultHandler, {
   createAiChatHandler,
   createSlidingWindowRateLimiter,
-  isSafeByokBaseUrl,
+  normalizeServerBaseUrl,
+  normalizeUpstreamChatPayload,
+  resolveServerAiConfig,
   sanitizeUpstreamError,
 } from '../api/ai/chat.ts';
 import {
@@ -58,7 +60,13 @@ import {
 } from '../domains/novapulse/web/pages/activities-descriptors.ts';
 import { resolveAiFeaturesEnabled } from '../domains/novapulse/web/config/feature-flags.ts';
 import { NOVAPULSE_ANALYTICS_VIEWS, NOVAPULSE_VIEW_SCHEMAS } from '../domains/novapulse/web/analytics/novapulse-schemas.ts';
-import { buildAiGroundedAnswer } from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
+import {
+  MAX_AI_TOOL_ROUNDS,
+  buildCleanConversationHistory,
+  executeAgenticChatTurn,
+  formatAiProxyError,
+  serializeToolResultForLlm,
+} from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
 import type { DirectoryUserItem, RoleId } from '../domains/novapulse/web/data/types.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dir, '..');
@@ -491,30 +499,24 @@ describe('CBI-139: In-Browser MCP Tool Runner V3 Permission Enforcement', () => 
     expect(viewerYearOffices.result.authorized).toBe(false);
     expect(viewerYearOffices.result.deniedReason).toBe('PAGE_DENIED:overview');
 
-    // Local MCP fallback formats expenses / budget_reviews / collections without discarding authorized results
-    const answerCtx = {
-      locale: 'zh' as const,
-      role: adminCheck.role,
-      departmentScope: 'all' as const,
-      dataset: adminCheck.dataset,
-      effectivePermissions: adminCheck.eff,
-      allowPeriodExpenseDetail: true,
-      directoryUsers: adminCheck.directoryUsers,
-      getDepartmentLabel: (k: string) => k,
-      getCategoryLabel: (k: string) => k,
-      formatCompactCurrency: (n: number) => `¥${Math.round(n)}`,
-      formatCurrency: (n: number) => `¥${Math.round(n)}`,
-      maskText: (s: string) => s,
-      maskName: (s: string) => s,
-      maskProject: (s: string) => s,
-      maskContract: (s: string) => s,
-    };
-    const expAnswer = buildAiGroundedAnswer('查看支出明细', answerCtx);
-    expect(expAnswer.mcpToolKey).toBe('bi_query_expenses');
-    const budgetAnswer = buildAiGroundedAnswer('查看预算评审', answerCtx);
-    expect(budgetAnswer.mcpToolKey).toBe('bi_query_budget_reviews');
-    const collAnswer = buildAiGroundedAnswer('查询在途回款', answerCtx);
-    expect(collAnswer.mcpToolKey).toBe('bi_query_collections');
+    // V3-enforced MCP tools return structured authorized results for expenses, budget_reviews & collections
+    const adminExpenses = runToolForPersona(engine, 'np_u01', 'bi_query_expenses', { limit: 10 });
+    expect(adminExpenses.result.ok).toBe(true);
+    expect(adminExpenses.result.authorized).toBe(true);
+    expect(adminExpenses.result.rowCount).toBeGreaterThan(0);
+
+    const adminBudgets = runToolForPersona(engine, 'np_u01', 'bi_query_budget_reviews', { limit: 10 });
+    expect(adminBudgets.result.ok).toBe(true);
+    expect(adminBudgets.result.authorized).toBe(true);
+    expect(adminBudgets.result.rowCount).toBeGreaterThan(0);
+
+    const adminCollections = runToolForPersona(engine, 'np_u01', 'bi_query_collections', {
+      direction: 'in_transit',
+      limit: 10,
+    });
+    expect(adminCollections.result.ok).toBe(true);
+    expect(adminCollections.result.authorized).toBe(true);
+    expect(adminCollections.result.rowCount).toBeGreaterThan(0);
   });
 
   test('live V3 rule mutation immediately unlocks/restricts MCP tool execution for target persona', () => {
@@ -549,49 +551,210 @@ describe('CBI-139: In-Browser MCP Tool Runner V3 Permission Enforcement', () => 
   });
 });
 
-describe('CBI-139: api/ai/chat.ts Serverless Proxy Security, Rate Limit, No Key Leak & BYOK', () => {
-  test('hardens BYOK URLs against FQDN dot, RFC 6598/2544, query/hash, bare IPs, and redacts secrets', () => {
-    expect(isSafeByokBaseUrl('https://api.deepseek.com/v1')).toBe(true);
-    expect(isSafeByokBaseUrl('https://api.openai.com/v1')).toBe(true);
-    expect(isSafeByokBaseUrl('http://api.openai.com/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://localhost/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://localhost./v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://metadata.google.internal./v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://127.0.0.1/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://169.254.169.254/latest/meta-data')).toBe(false);
-    expect(isSafeByokBaseUrl('https://100.64.0.1/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://198.18.0.1/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://10.0.0.5/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://192.168.1.10/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://8.8.8.8/v1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://api.openai.com/v1?x=1')).toBe(false);
-    expect(isSafeByokBaseUrl('https://api.openai.com/v1#frag')).toBe(false);
-    expect(isSafeByokBaseUrl('https://user:pass@api.openai.com/v1')).toBe(false);
+describe('SHOWCASE-MAAS: api/ai/chat.ts Real MaaS Proxy, Zero BYOK, Rate Limit & Normalization', () => {
+  test('resolves server-only MaaS & Factory env vars, rejects public VITE_ vars, and redacts secrets', () => {
+    // 1. Vendor-prefixed *_MAAS_* env vars take priority over FACTORY_API_*
+    const prefixed = resolveServerAiConfig({
+      ACME_MAAS_API_KEY: 'sk-maas-prefixed-123',
+      ACME_MAAS_BASE_URL: 'https://maas.example.com/v1/',
+      ACME_MAAS_MODEL: 'qwen-max',
+      FACTORY_API_KEY: 'sk-factory-fallback',
+      FACTORY_API_BASE_URL: 'https://factory.example.com/v1',
+      AI_MODEL: 'fallback-model',
+    });
+    expect(prefixed).toEqual({
+      apiKey: 'sk-maas-prefixed-123',
+      baseUrl: 'https://maas.example.com/v1',
+      model: 'qwen-max',
+    });
 
-    const leaked = 'Upstream failed for Bearer sk-secret999999999 and raw my_top_secret_token';
-    const sanitized = sanitizeUpstreamError(leaked, ['my_top_secret_token']);
-    expect(sanitized).not.toContain('sk-secret999999999');
-    expect(sanitized).not.toContain('my_top_secret_token');
+    // 2. Generic MAAS_* env vars work
+    const generic = resolveServerAiConfig({
+      MAAS_API_KEY: 'sk-maas-generic-456',
+      MAAS_BASE_URL: 'https://gateway.example.com/openai/v1',
+      MAAS_MODEL: 'deepseek-v3',
+    });
+    expect(generic).toEqual({
+      apiKey: 'sk-maas-generic-456',
+      baseUrl: 'https://gateway.example.com/openai/v1',
+      model: 'deepseek-v3',
+    });
+
+    // 3. FACTORY_API_* / AI_MODEL fallback works
+    const factory = resolveServerAiConfig({
+      FACTORY_API_KEY: 'sk-factory-789',
+      FACTORY_API_BASE_URL: 'https://api.example.com/v1',
+      AI_MODEL: 'glm-4.5',
+    });
+    expect(factory).toEqual({
+      apiKey: 'sk-factory-789',
+      baseUrl: 'https://api.example.com/v1',
+      model: 'glm-4.5',
+    });
+
+    // 4. Fail-closed per provider family: NEVER mix credentials across providers or let partial prefix shadow complete config
+    expect(resolveServerAiConfig({})).toBeNull();
+    expect(
+      resolveServerAiConfig({
+        FACTORY_API_KEY: 'sk-only-key',
+      }),
+    ).toBeNull();
+    // Incomplete ALPHA_MAAS_* must NOT borrow FACTORY_API_BASE_URL and must NOT shadow complete ZETA_MAAS_*
+    expect(
+      resolveServerAiConfig({
+        ALPHA_MAAS_API_KEY: 'sk-alpha-incomplete',
+        ZETA_MAAS_API_KEY: 'sk-zeta-complete',
+        ZETA_MAAS_BASE_URL: 'https://zeta.example.com/v1',
+        ZETA_MAAS_MODEL: 'zeta-model',
+      }),
+    ).toEqual({
+      apiKey: 'sk-zeta-complete',
+      baseUrl: 'https://zeta.example.com/v1',
+      model: 'zeta-model',
+    });
+    // Partial prefix with only API key + Factory base/model falls through to complete Factory family (never mixes Alpha key with Factory URL!)
+    expect(
+      resolveServerAiConfig({
+        ALPHA_MAAS_API_KEY: 'sk-alpha-only',
+        FACTORY_API_KEY: 'sk-factory-own',
+        FACTORY_API_BASE_URL: 'https://factory.example.com/v1',
+        AI_MODEL: 'factory-model',
+      }),
+    ).toEqual({
+      apiKey: 'sk-factory-own',
+      baseUrl: 'https://factory.example.com/v1',
+      model: 'factory-model',
+    });
+    // Partial prefix + Factory URL without Factory key fails closed (null)
+    expect(
+      resolveServerAiConfig({
+        ALPHA_MAAS_API_KEY: 'sk-alpha-only',
+        FACTORY_API_BASE_URL: 'https://factory.example.com/v1',
+        AI_MODEL: 'factory-model',
+      }),
+    ).toBeNull();
+    expect(
+      resolveServerAiConfig({
+        VITE_MAAS_API_KEY: 'sk-public-should-ignore',
+        VITE_MAAS_BASE_URL: 'https://maas.example.com/v1',
+        VITE_MAAS_MODEL: 'qwen-max',
+      }),
+    ).toBeNull();
+    expect(normalizeServerBaseUrl('https://user:pass@maas.example.com/v1')).toBeNull();
+    expect(normalizeServerBaseUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeServerBaseUrl('https://maas.example.com/v1?x=1')).toBeNull();
+    expect(normalizeServerBaseUrl('https://maas.example.com/v1?')).toBeNull();
+    expect(normalizeServerBaseUrl('https://maas.example.com/v1#')).toBeNull();
+
+    // 5. Secret redaction covers JSON-quoted keys, multi-word auth schemes, special-char tokens, URL-encoded & JSON-escaped secrets
+    const rawSecret = 'sec/ret+token=123';
+    const leaked = `{"api_key":"json_secret_999","Authorization":"Basic dXNlcjpwYXNz"} Bearer sk-a+b/c=d:e ${encodeURIComponent(rawSecret)} ${rawSecret.replace(/\//g, '\\/')}`;
+    const sanitized = sanitizeUpstreamError(leaked, [rawSecret]);
+    expect(sanitized).not.toContain('json_secret_999');
+    expect(sanitized).not.toContain('dXNlcjpwYXNz');
+    expect(sanitized).not.toContain('sk-a+b/c=d:e');
+    expect(sanitized).not.toContain(encodeURIComponent(rawSecret));
+    expect(sanitized).not.toContain(rawSecret.replace(/\//g, '\\/'));
     expect(sanitized).toContain('[REDACTED]');
   });
 
-  test('server env key works without ever leaking to client, enforces redirect: error, and passes tool_calls', async () => {
+  test('normalizes OpenAI & MaaS variants (multipart content, legacy function_call, object args, reasoning_content, empty)', () => {
+    const multiPart = normalizeUpstreamChatPayload(
+      {
+        model: 'qwen-plus',
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: {
+              role: 'assistant',
+              content: [
+                { type: 'thinking', text: 'Internal chain of thought.' },
+                { type: 'text', text: 'Part 1. ' },
+                { type: 'output_text', text: 'Part 2.' },
+              ],
+            },
+          },
+        ],
+      },
+      'fallback',
+    );
+    expect(multiPart.ok).toBe(true);
+    if (multiPart.ok) {
+      expect(multiPart.message.content).toBe('Part 1. Part 2.');
+      expect(multiPart.message.reasoning_content).toBe('Internal chain of thought.');
+    }
+
+    const refusalRes = normalizeUpstreamChatPayload(
+      {
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: {
+              role: 'assistant',
+              content: null,
+              refusal: 'I cannot fulfill that request.',
+            },
+          },
+        ],
+      },
+      'maas-model',
+    );
+    expect(refusalRes.ok).toBe(true);
+    if (refusalRes.ok) {
+      expect(refusalRes.message.content).toBe('I cannot fulfill that request.');
+    }
+
+    const legacyFn = normalizeUpstreamChatPayload(
+      {
+        choices: [
+          {
+            message: {
+              role: 'assistant',
+              content: null,
+              function_call: { name: 'bi_query_projects', arguments: { riskOnly: true } },
+            },
+          },
+        ],
+      },
+      'maas-model',
+    );
+    expect(legacyFn.ok).toBe(true);
+    if (legacyFn.ok) {
+      expect(legacyFn.message.tool_calls?.length).toBe(1);
+      expect(legacyFn.message.tool_calls?.[0]?.function.name).toBe('bi_query_projects');
+      expect(legacyFn.message.tool_calls?.[0]?.function.arguments).toBe('{"riskOnly":true}');
+    }
+
+    const emptyRes = normalizeUpstreamChatPayload(
+      { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: '   ' } }] },
+      'maas-model',
+    );
+    expect(emptyRes.ok).toBe(false);
+    if (!emptyRes.ok) {
+      expect(emptyRes.code).toBe('UPSTREAM_EMPTY');
+    }
+  });
+
+  test('server env key works without leaking to client, enforces redirect: error, ignores body overrides, and passes tool_calls', async () => {
     const serverSecret = 'sk-server-env-only-never-leak-12345';
     let capturedAuth = '';
     let capturedRedirect: RequestRedirect | undefined;
+    let capturedModel = '';
     const handler = createAiChatHandler({
       env: {
         FACTORY_API_KEY: serverSecret,
-        FACTORY_API_BASE_URL: 'https://api.deepseek.com/v1',
-        AI_MODEL: 'deepseek-chat',
+        FACTORY_API_BASE_URL: 'https://maas.example.com/v1',
+        AI_MODEL: 'maas-prod-v1',
       },
       rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 5, windowMs: 60_000 }),
       fetchImpl: async (_url, init) => {
         capturedAuth = (init?.headers as Record<string, string>)?.Authorization ?? '';
         capturedRedirect = init?.redirect;
+        const sentBody = JSON.parse(String(init?.body ?? '{}')) as { model?: string };
+        capturedModel = sentBody.model ?? '';
         return new Response(
           JSON.stringify({
-            model: 'deepseek-chat',
+            model: 'maas-prod-v1',
             choices: [
               {
                 finish_reason: 'tool_calls',
@@ -614,63 +777,139 @@ describe('CBI-139: api/ai/chat.ts Serverless Proxy Security, Rate Limit, No Key 
       },
     });
 
-    // GET status reports configured without leaking secret
+    // GET status reports configured without leaking secret or BYOK flags
     const statusRes = await handler({ method: 'GET', headers: {} });
     expect(statusRes.status).toBe(200);
     expect(JSON.stringify(statusRes.body)).not.toContain(serverSecret);
     expect(statusRes.body.configured).toBe(true);
+    expect(statusRes.body.model).toBe('maas-prod-v1');
+    expect('supportsByok' in statusRes.body).toBe(false);
 
-    // POST uses server key, disables redirects, and returns tool_calls cleanly
-    const postRes = await handler({
+    // POST uses server key, disables redirects, ignores any client model/base_url override, preserves reasoning_content & tool_choice, and passes tool_calls
+    let capturedPayload: Record<string, unknown> = {};
+    const handlerWithCapture = createAiChatHandler({
+      env: {
+        FACTORY_API_KEY: serverSecret,
+        FACTORY_API_BASE_URL: 'https://maas.example.com/v1',
+        AI_MODEL: 'maas-prod-v1',
+      },
+      rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 5, windowMs: 60_000 }),
+      fetchImpl: async (_url, init) => {
+        capturedAuth = (init?.headers as Record<string, string>)?.Authorization ?? '';
+        capturedRedirect = init?.redirect;
+        capturedPayload = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        capturedModel = String(capturedPayload.model ?? '');
+        return new Response(
+          JSON.stringify({
+            model: 'maas-prod-v1',
+            choices: [
+              {
+                finish_reason: 'tool_calls',
+                message: {
+                  role: 'assistant',
+                  content: null,
+                  reasoning_content: 'Step 1 thought',
+                  tool_calls: [
+                    {
+                      id: 'call_1',
+                      type: 'function',
+                      function: { name: 'bi_get_dashboard_summary', arguments: '{"period":"today"}' },
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      },
+    });
+
+    const postRes = await handlerWithCapture({
       method: 'POST',
-      headers: { 'x-forwarded-for': '203.0.113.10' },
+      headers: {
+        'x-forwarded-for': '203.0.113.10',
+        'x-byok-api-key': 'sk-attacker-override',
+        'x-byok-base-url': 'https://evil.example.com/v1',
+        'x-byok-model': 'evil-model',
+      },
       body: {
-        messages: [{ role: 'user', content: 'Today summary' }],
+        model: 'client-override-attempt',
+        base_url: 'https://evil.example.com/v1',
+        tool_choice: 'none',
+        messages: [
+          { role: 'user', content: 'Today summary' },
+          {
+            role: 'assistant',
+            content: null,
+            reasoning_content: 'Prior thought preserved for thinking models',
+            tool_calls: [
+              { id: 'c0', type: 'function', function: { name: 'bi_get_dashboard_summary', arguments: '{}' } },
+            ],
+          },
+          { role: 'tool', tool_call_id: 'c0', name: 'bi_get_dashboard_summary', content: '{"ok":true}' },
+        ],
         tools: [{ type: 'function', function: { name: 'bi_get_dashboard_summary' } }],
       },
     });
     expect(postRes.status).toBe(200);
     expect(capturedAuth).toBe(`Bearer ${serverSecret}`);
+    expect(capturedModel).toBe('maas-prod-v1');
     expect(capturedRedirect).toBe('error');
+    expect(capturedPayload.tool_choice).toBe('none');
+    expect(Number(capturedPayload.max_tokens)).toBeGreaterThanOrEqual(4096);
+    const forwardedMsgs = capturedPayload.messages as Array<{ reasoning_content?: string }>;
+    expect(forwardedMsgs[1]?.reasoning_content).toBe('Prior thought preserved for thinking models');
     expect(postRes.body.source).toBe('server');
     expect(JSON.stringify(postRes.body)).not.toContain(serverSecret);
-    const msg = postRes.body.message as { tool_calls?: unknown[] };
+    const msg = postRes.body.message as { tool_calls?: unknown[]; reasoning_content?: string };
     expect(msg.tool_calls?.length).toBe(1);
+    expect(msg.reasoning_content).toBe('Step 1 thought');
+
+    // Reject provider built-in tools (web_search, builtin_function, code_interpreter) & non-bi_* tool names
+    for (const badTools of [
+      [{ type: 'web_search' }],
+      [{ type: 'builtin_function', function: { name: '$web_search' } }],
+      [{ type: 'function', function: { name: 'exec_shell' } }],
+      [null],
+    ]) {
+      const badRes = await handler({
+        method: 'POST',
+        headers: { 'x-forwarded-for': '203.0.113.11' },
+        body: {
+          messages: [{ role: 'user', content: 'hi' }],
+          tools: badTools,
+        },
+      });
+      expect(badRes.status).toBe(400);
+      expect(badRes.body.code).toBe('INVALID_REQUEST');
+    }
   });
 
-  test('supports BYOK fallback, blocks error body reflection, prevents session-rotation rate limit bypass, and enforces 413/400', async () => {
-    let seenEndpoint = '';
-    let returnErrorBody = false;
+  test('strictly rejects client BYOK headers when server env is unset, prevents session-rotation rate limit bypass, and maps upstream errors honestly', async () => {
+    let fetchCalls = 0;
     const limiter = createSlidingWindowRateLimiter({ maxRequests: 2, windowMs: 60_000 });
-    const handler = createAiChatHandler({
+    const unconfiguredHandler = createAiChatHandler({
       env: {},
       rateLimiter: limiter,
-      fetchImpl: async (url) => {
-        seenEndpoint = String(url);
-        if (returnErrorBody) {
-          return new Response('SENSITIVE_INTERNAL_METADATA_PAYLOAD', { status: 500 });
-        }
-        return new Response(
-          JSON.stringify({
-            model: 'gpt-4o-mini',
-            choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'ok' } }],
-          }),
-          { status: 200 },
-        );
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        return new Response('should never be called', { status: 200 });
       },
     });
 
-    // Missing both server key and BYOK -> 503 AI_NOT_CONFIGURED (consumes 1st IP slot)
-    const noKeyRes = await handler({
+    // Missing server env -> 503 AI_NOT_CONFIGURED (consumes 1st IP slot)
+    const noKeyRes = await unconfiguredHandler({
       method: 'POST',
       headers: { 'x-vercel-forwarded-for': '198.51.100.1', 'x-showcase-session': 'sess-a' },
       body: { messages: [{ role: 'user', content: 'hi' }] },
     });
     expect(noKeyRes.status).toBe(503);
     expect(noKeyRes.body.code).toBe('AI_NOT_CONFIGURED');
+    expect('needsByok' in noKeyRes.body).toBe(false);
 
-    // Valid BYOK succeeds with rotated session header (consumes 2nd IP slot)
-    const byokRes = await handler({
+    // Client-supplied x-byok-* headers MUST be completely ignored -> still 503, 0 upstream calls (consumes 2nd IP slot)
+    const byokIgnoredRes = await unconfiguredHandler({
       method: 'POST',
       headers: {
         'x-vercel-forwarded-for': '198.51.100.1',
@@ -681,13 +920,12 @@ describe('CBI-139: api/ai/chat.ts Serverless Proxy Security, Rate Limit, No Key 
       },
       body: { messages: [{ role: 'user', content: 'hi' }] },
     });
-    expect(byokRes.status).toBe(200);
-    expect(byokRes.body.source).toBe('byok');
-    expect(seenEndpoint).toBe('https://api.openai.com/v1/chat/completions');
-    expect(JSON.stringify(byokRes.body)).not.toContain('sk-byok-demo-987654321');
+    expect(byokIgnoredRes.status).toBe(503);
+    expect(byokIgnoredRes.body.code).toBe('AI_NOT_CONFIGURED');
+    expect(fetchCalls).toBe(0);
 
     // 3rd request from SAME IP with a NEW rotated session header -> MUST still be 429 RATE_LIMITED!
-    const rateLimited = await handler({
+    const rateLimited = await unconfiguredHandler({
       method: 'POST',
       headers: { 'x-vercel-forwarded-for': '198.51.100.1', 'x-showcase-session': 'sess-c-rotated' },
       body: { messages: [{ role: 'user', content: 'hi again' }] },
@@ -696,46 +934,381 @@ describe('CBI-139: api/ai/chat.ts Serverless Proxy Security, Rate Limit, No Key 
     expect(rateLimited.body.code).toBe('RATE_LIMITED');
     expect(Number(rateLimited.headers['Retry-After'])).toBeGreaterThanOrEqual(1);
 
-    // BYOK upstream error MUST NOT reflect raw body excerpts
-    returnErrorBody = true;
-    const byokErr = await handler({
-      method: 'POST',
-      headers: {
-        'x-vercel-forwarded-for': '198.51.100.9',
-        'x-byok-api-key': 'sk-byok-demo-987654321',
-        'x-byok-base-url': 'https://api.openai.com/v1',
+    // Upstream 401 -> 502 UPSTREAM_AUTH_ERROR without reflecting sensitive body
+    const authErrHandler = createAiChatHandler({
+      env: {
+        MAAS_API_KEY: 'sk-server-secret-999',
+        MAAS_BASE_URL: 'https://maas.example.com/v1',
+        MAAS_MODEL: 'qwen-plus',
       },
-      body: { messages: [{ role: 'user', content: 'trigger error' }] },
+      rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
+      fetchImpl: async () => new Response('Invalid token sk-server-secret-999', { status: 401 }),
     });
-    expect(byokErr.status).toBe(500);
-    expect(String(byokErr.body.message)).not.toContain('SENSITIVE_INTERNAL_METADATA_PAYLOAD');
-    returnErrorBody = false;
-
-    // Unsafe BYOK URL rejected with 400 (from fresh IP)
-    const ssrfRes = await handler({
+    const authErr = await authErrHandler({
       method: 'POST',
-      headers: {
-        'x-forwarded-for': '198.51.100.2',
-        'x-byok-api-key': 'sk-byok-demo-987654321',
-        'x-byok-base-url': 'https://localhost./v1',
-      },
+      headers: { 'x-forwarded-for': '198.51.100.9' },
       body: { messages: [{ role: 'user', content: 'hi' }] },
     });
-    expect(ssrfRes.status).toBe(400);
-    expect(ssrfRes.body.code).toBe('INVALID_BYOK_BASE_URL');
+    expect(authErr.status).toBe(502);
+    expect(authErr.body.code).toBe('UPSTREAM_AUTH_ERROR');
+    expect(JSON.stringify(authErr.body)).not.toContain('sk-server-secret-999');
+
+    // Upstream 429 -> 429 UPSTREAM_RATE_LIMITED with Retry-After
+    const upstream429Handler = createAiChatHandler({
+      env: {
+        MAAS_API_KEY: 'sk-server-secret-999',
+        MAAS_BASE_URL: 'https://maas.example.com/v1',
+        MAAS_MODEL: 'qwen-plus',
+      },
+      rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
+      fetchImpl: async () => new Response('Rate limit exceeded', { status: 429, headers: { 'Retry-After': '12' } }),
+    });
+    const upstream429 = await upstream429Handler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '198.51.100.10' },
+      body: { messages: [{ role: 'user', content: 'hi' }] },
+    });
+    expect(upstream429.status).toBe(429);
+    expect(upstream429.body.code).toBe('UPSTREAM_RATE_LIMITED');
+    expect(upstream429.body.retryAfterSeconds).toBe(12);
 
     // Oversized payload rejected with 413
-    const tooLarge = await handler({
+    const tooLarge = await unconfiguredHandler({
       method: 'POST',
       headers: { 'x-forwarded-for': '198.51.100.3' },
-      rawBodyBytes: 128 * 1024,
+      rawBodyBytes: 300 * 1024,
       body: { messages: [{ role: 'user', content: 'hi' }] },
     });
     expect(tooLarge.status).toBe(413);
     expect(tooLarge.body.code).toBe('PAYLOAD_TOO_LARGE');
+
+    // Upstream DNS/network error MUST NEVER leak internal hostname to clients
+    const dnsErrHandler = createAiChatHandler({
+      env: {
+        MAAS_API_KEY: 'sk-server-secret-999',
+        MAAS_BASE_URL: 'https://secret-internal-host.corp.example/v1',
+        MAAS_MODEL: 'qwen-plus',
+      },
+      rateLimiter: createSlidingWindowRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
+      fetchImpl: async () => {
+        throw new Error('getaddrinfo ENOTFOUND secret-internal-host.corp.example');
+      },
+    });
+    const dnsErr = await dnsErrHandler({
+      method: 'POST',
+      headers: { 'x-forwarded-for': '198.51.100.11' },
+      body: { messages: [{ role: 'user', content: 'hi' }] },
+    });
+    expect(dnsErr.status).toBe(502);
+    expect(JSON.stringify(dnsErr.body)).not.toContain('secret-internal-host.corp.example');
+
+    // Vercel lazy req.body getter throwing Invalid JSON -> 400 INVALID_JSON (never 500)
+    // and oversized Content-Length -> 413 before reading req.body
+    const runDefaultHandler = async (fakeReq: Record<string, unknown>) => {
+      let status = 200;
+      let rawOut = '';
+      const fakeRes = {
+        setHeader() {},
+        set statusCode(code: number) {
+          status = code;
+        },
+        get statusCode() {
+          return status;
+        },
+        end(chunk?: string) {
+          rawOut = chunk ?? '';
+        },
+      };
+      await aiChatDefaultHandler(fakeReq as never, fakeRes as never);
+      return { status, body: JSON.parse(rawOut) as Record<string, unknown> };
+    };
+
+    const throwingReq: Record<string, unknown> = { method: 'POST', headers: {} };
+    Object.defineProperty(throwingReq, 'body', {
+      get() {
+        throw new Error('Invalid JSON');
+      },
+    });
+    const invalidJsonRes = await runDefaultHandler(throwingReq);
+    expect(invalidJsonRes.status).toBe(400);
+    expect(invalidJsonRes.body.code).toBe('INVALID_JSON');
+
+    let getterTouched = false;
+    const oversizedHeaderReq: Record<string, unknown> = {
+      method: 'POST',
+      headers: { 'content-length': String(512 * 1024) },
+    };
+    Object.defineProperty(oversizedHeaderReq, 'body', {
+      get() {
+        getterTouched = true;
+        return {};
+      },
+    });
+    const oversizedHeaderRes = await runDefaultHandler(oversizedHeaderReq);
+    expect(oversizedHeaderRes.status).toBe(413);
+    expect(getterTouched).toBe(false);
+
+    // Rate limiter enforces hard maxBuckets cap without unbounded Map growth
+    const boundedLimiter = createSlidingWindowRateLimiter({
+      maxRequests: 2,
+      windowMs: 60_000,
+      maxBuckets: 20,
+    });
+    const now = Date.now();
+    for (let i = 0; i < 60; i += 1) {
+      expect(boundedLimiter.check(`ip:198.51.100.${i}`, now).allowed).toBe(true);
+    }
   });
 
-  test('enables AI assistant by default, uses sessionStorage-only BYOK, removes compact PersonaSwitcher, and excludes avatars/ from SPA rewrite', () => {
+  test('executeAgenticChatTurn executes real multi-turn tool_calls under V3 permissions, enforces round cap, and never falls back to fake replies on errors', async () => {
+    const engine = createSeededEngine();
+    const { bootstrap, directoryUsers } = loadFixtures();
+    engine.switchPersona('np_u05'); // Restricted viewer (expenses denied)
+    const eff = engine.resolveEffectiveForIdentity(engine.getActiveIdentity());
+    const { dataset } = buildAuthorizedBootstrapDataset({
+      bootstrap,
+      effectivePermissions: eff,
+      taxonomy: engine.buildTaxonomyManifest(),
+    });
+
+    const getSnapshot = () => ({
+      route: 'overview-today',
+      role: 'dept_head' as const,
+      departmentScope: 'all',
+      dataset,
+      directoryUsers,
+      effectivePermissions: eff,
+      allowPeriodExpenseDetail: false,
+      locale: 'zh' as const,
+      maskText: (s: string) => s,
+      getDepartmentLabel: (k: string) => k,
+    });
+
+    // 1. Multi-turn tool calling: LLM calls bi_query_expenses -> V3 denies -> LLM explains denial in real answer
+    let turnCount = 0;
+    let sawToolDenialInLlmInput = false;
+    const mockFetch: typeof fetch = async (_url, init) => {
+      turnCount += 1;
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        messages: Array<{ role: string; content: string | null }>;
+      };
+      if (turnCount === 1) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            source: 'server',
+            model: 'maas-test',
+            message: {
+              role: 'assistant',
+              content: null,
+              tool_calls: [
+                {
+                  id: 'call_exp_1',
+                  type: 'function',
+                  function: { name: 'bi_query_expenses', arguments: '{"limit":5}' },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      const toolMsg = body.messages.find((m) => m.role === 'tool');
+      if (toolMsg?.content?.includes('"authorized":false')) {
+        sawToolDenialInLlmInput = true;
+      }
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          source: 'server',
+          model: 'maas-test',
+          message: {
+            role: 'assistant',
+            content: '根据实时 V3 权限校验，当前受限访客身份无权查看支出明细（DATA_SOURCE_DENIED:expenses）。',
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+
+    const events: Array<{ type: string; delta?: string; status?: string }> = [];
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: '查看全公司支出明细' }],
+      getSnapshot,
+      signal: new AbortController().signal,
+      sessionId: 'test-sess-1',
+      fetchImpl: mockFetch,
+      streamChunkDelayMs: 0,
+    })) {
+      events.push({
+        type: ev.type,
+        delta: ev.type === 'text' ? ev.delta : undefined,
+        status: ev.type === 'tool' ? ev.tool.status : undefined,
+      });
+    }
+    expect(turnCount).toBe(2);
+    expect(sawToolDenialInLlmInput).toBe(true);
+    expect(events.some((e) => e.type === 'tool' && e.status === 'error')).toBe(true);
+    const finalText = events
+      .filter((e) => e.type === 'text')
+      .map((e) => e.delta ?? '')
+      .join('');
+    expect(finalText).toContain('DATA_SOURCE_DENIED:expenses');
+
+    // 2. Multi-turn termination protection: after MAX_AI_TOOL_ROUNDS tool turns, final call keeps tools with tool_choice: 'none', and preserves reasoning_content
+    let loopCalls = 0;
+    let finalCallHadTools = false;
+    let finalCallToolChoice = '';
+    let round2PreservedReasoning = false;
+    const loopingFetch: typeof fetch = async (_url, init) => {
+      loopCalls += 1;
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        tools?: unknown[];
+        tool_choice?: string;
+        messages?: Array<{ role: string; reasoning_content?: string }>;
+      };
+      if (loopCalls === 2) {
+        round2PreservedReasoning = Boolean(
+          body.messages?.some((m) => m.role === 'assistant' && m.reasoning_content === 'Thinking step 1'),
+        );
+      }
+      if (loopCalls <= MAX_AI_TOOL_ROUNDS) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            message: {
+              role: 'assistant',
+              content: null,
+              reasoning_content: `Thinking step ${loopCalls}`,
+              tool_calls: [
+                {
+                  id: `call_loop_${loopCalls}`,
+                  type: 'function',
+                  function: { name: 'bi_get_active_permissions', arguments: '{}' },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      finalCallHadTools = Array.isArray(body.tools) && body.tools.length > 0;
+      finalCallToolChoice = body.tool_choice ?? '';
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          message: { role: 'assistant', content: 'Final synthesized summary after max rounds.' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+    let loopText = '';
+    for await (const ev of executeAgenticChatTurn({
+      messages: [{ role: 'user', content: 'Check permissions' }],
+      getSnapshot,
+      signal: new AbortController().signal,
+      sessionId: 'test-sess-loop',
+      fetchImpl: loopingFetch,
+      streamChunkDelayMs: 0,
+    })) {
+      if (ev.type === 'text') loopText += ev.delta;
+    }
+    expect(loopCalls).toBe(MAX_AI_TOOL_ROUNDS + 1);
+    expect(round2PreservedReasoning).toBe(true);
+    expect(finalCallHadTools).toBe(true);
+    expect(finalCallToolChoice).toBe('none');
+    expect(loopText).toBe('Final synthesized summary after max rounds.');
+
+    // 2b. Clean history slicing: Turn >= 6 NEVER starts with assistant and drops empty/errored assistant turns
+    const longHistory = [
+      ...Array.from({ length: 7 }, (_, i) => [
+        { role: 'user' as const, content: `Q${i + 1}` },
+        { role: 'assistant' as const, content: i === 4 ? '' : `A${i + 1}` },
+      ]).flat(),
+      { role: 'user' as const, content: 'Q8' },
+    ];
+    const cleaned = buildCleanConversationHistory(longHistory, 10);
+    expect(cleaned[0]?.role).toBe('user');
+    expect(cleaned[cleaned.length - 1]?.role).toBe('user');
+    expect(cleaned.every((m) => (m.content ?? '').length > 0)).toBe(true);
+    for (let i = 1; i < cleaned.length; i += 1) {
+      expect(cleaned[i]?.role).not.toBe(cleaned[i - 1]?.role);
+    }
+
+    // 2c. serializeToolResultForLlm stays strictly <= maxChars even with quote-dense JSON escaping
+    const quoteDense = serializeToolResultForLlm(
+      {
+        ok: true,
+        tool: 'bi_query_projects',
+        authorized: true,
+        scopeNote: 'test',
+        rowCount: 100,
+        data: { items: Array.from({ length: 300 }, (_, i) => ({ k: `"quoted_${i}"` })) },
+      },
+      2000,
+    );
+    expect(quoteDense.length).toBeLessThanOrEqual(2000);
+
+    // 2d. Static host 200 text/html SPA fallback maps cleanly to PROXY_UNAVAILABLE
+    let htmlErr: Error | null = null;
+    try {
+      for await (const _ev of executeAgenticChatTurn({
+        messages: [{ role: 'user', content: 'hi' }],
+        getSnapshot,
+        signal: new AbortController().signal,
+        sessionId: 'test-sess-html',
+        fetchImpl: async () =>
+          new Response('<!doctype html><html><body>SPA</body></html>', {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          }),
+        streamChunkDelayMs: 0,
+      })) {
+        // should throw
+      }
+    } catch (e) {
+      htmlErr = e as Error;
+    }
+    expect(htmlErr?.message).toContain('/api/ai/chat');
+
+    // 3. Honest error states (503, 429, 502) MUST throw clear localized error and NEVER return fake text
+    for (const errCase of [
+      { status: 503, code: 'AI_NOT_CONFIGURED', expectZh: '环境变量尚未配置', expectEn: 'not configured' },
+      { status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 20, expectZh: '20 秒', expectEn: '20s' },
+      { status: 502, code: 'UPSTREAM_ERROR', expectZh: '暂时不可用', expectEn: 'temporarily unavailable' },
+    ]) {
+      expect(formatAiProxyError(errCase, 'zh')).toContain(errCase.expectZh);
+      expect(formatAiProxyError(errCase, 'en')).toContain(errCase.expectEn);
+
+      let caught: Error | null = null;
+      try {
+        for await (const _ev of executeAgenticChatTurn({
+          messages: [{ role: 'user', content: 'hello' }],
+          getSnapshot,
+          signal: new AbortController().signal,
+          sessionId: 'test-sess-err',
+          fetchImpl: async () =>
+            new Response(
+              JSON.stringify({
+                ok: false,
+                code: errCase.code,
+                retryAfterSeconds: errCase.retryAfterSeconds,
+              }),
+              { status: errCase.status, headers: { 'Content-Type': 'application/json' } },
+            ),
+          streamChunkDelayMs: 0,
+        })) {
+          // should throw before emitting text
+        }
+      } catch (e) {
+        caught = e as Error;
+      }
+      expect(caught).not.toBeNull();
+      expect(caught?.message).toContain(errCase.expectZh);
+    }
+  });
+
+  test('removes all BYOK UI/storage/headers and fake fallback code, removes compact PersonaSwitcher, and excludes avatars/ from SPA rewrite', () => {
     expect(resolveAiFeaturesEnabled(undefined)).toBe(true);
     expect(resolveAiFeaturesEnabled('true')).toBe(true);
     expect(resolveAiFeaturesEnabled('false')).toBe(false);
@@ -744,8 +1317,21 @@ describe('CBI-139: api/ai/chat.ts Serverless Proxy Security, Rate Limit, No Key 
       path.join(REPO_ROOT, 'domains/novapulse/web/components/workbench/AiAssistantPanel.tsx'),
       'utf8',
     );
-    expect(aiPanelSrc).toContain('sessionStorage');
+    const aiCssSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'domains/novapulse/web/components/workbench/AiAssistantPanel.module.css'),
+      'utf8',
+    );
+    const apiChatSrc = fs.readFileSync(path.join(REPO_ROOT, 'api/ai/chat.ts'), 'utf8');
+
+    for (const src of [aiPanelSrc, aiCssSrc, apiChatSrc]) {
+      expect(src.toLowerCase()).not.toContain('byok');
+    }
+    expect(aiPanelSrc).not.toContain('sessionStorage');
+    expect(aiPanelSrc).not.toContain('novapulse_ai_byok');
+    expect(aiPanelSrc).not.toContain('buildAiGroundedAnswer');
+    expect(aiPanelSrc).not.toContain('selectLocalMcpCallForPrompt');
     expect(aiPanelSrc).not.toMatch(/\blocalStorage\s*\./);
+    expect(aiPanelSrc).toContain('key={`${activeUserId}-${chatSessionKey}`}');
 
     const shellSrc = fs.readFileSync(
       path.join(REPO_ROOT, 'domains/novapulse/web/components/workbench/WorkbenchShell.tsx'),
@@ -755,7 +1341,11 @@ describe('CBI-139: api/ai/chat.ts Serverless Proxy Security, Rate Limit, No Key 
 
     const vercelCfg = JSON.parse(
       fs.readFileSync(path.join(REPO_ROOT, 'vercel.json'), 'utf8'),
-    ) as { rewrites: Array<{ source: string; destination: string }> };
+    ) as {
+      rewrites: Array<{ source: string; destination: string }>;
+      functions?: Record<string, { maxDuration?: number }>;
+    };
     expect(vercelCfg.rewrites[0]?.source).toBe('/((?!api/|avatars/).*)');
+    expect(vercelCfg.functions?.['api/ai/chat.ts']?.maxDuration).toBeGreaterThanOrEqual(30);
   });
 });

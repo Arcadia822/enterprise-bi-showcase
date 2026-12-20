@@ -24,7 +24,7 @@ import {
   unpackShowcaseBootstrap,
   type ShowcaseBootstrapBundle,
 } from '../domains/novapulse/web/showcase/bootstrap-loader.ts';
-import { buildAiGroundedAnswer } from '../domains/novapulse/web/components/workbench/AiAssistantPanel.tsx';
+import { executeShowcaseMcpTool } from '../domains/novapulse/web/showcase/mcp-tool-runner.ts';
 import type { DirectoryUserItem, RouteId } from '../domains/novapulse/web/data/types.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dir, '..');
@@ -247,7 +247,7 @@ describe('SHOWCASE-UX6: AI Dialog Clean Header & Page-Aware ZH/EN Preset Prompts
     expect(translations.en.ai.suggestions.overview).not.toEqual(translations.en.ai.suggestions.permissions);
   });
 
-  test('routes all 3 /permissions ZH and EN preset prompts accurately to bi_get_active_permissions', () => {
+  test('provides 3 /permissions ZH and EN preset prompts and returns live V3 permissions snapshot via bi_get_active_permissions', () => {
     const directory = JSON.parse(
       fs.readFileSync(path.join(SHOWCASE_DATA_DIR, 'directory.json'), 'utf8'),
     ) as ShowcaseDirectoryFile;
@@ -275,38 +275,28 @@ describe('SHOWCASE-UX6: AI Dialog Clean Header & Page-Aware ZH/EN Preset Prompts
     });
 
     for (const locale of ['zh', 'en'] as const) {
-      const ctx = {
+      const prompts = translations[locale].ai.suggestions.permissions;
+      expect(prompts.length).toBe(3);
+
+      const permRes = executeShowcaseMcpTool('bi_get_active_permissions', {}, {
         locale,
-        role: 'ops_admin' as const,
-        departmentScope: 'all' as const,
+        role: 'ops_admin',
         dataset,
         effectivePermissions: eff,
         allowPeriodExpenseDetail: true,
         directoryUsers,
         getDepartmentLabel: (k: string) => k,
-        getCategoryLabel: (k: string) => k,
-        formatCompactCurrency: (n: number) => `¥${Math.round(n)}`,
-        formatCurrency: (n: number) => `¥${Math.round(n)}`,
-        maskText: (s: string) => s,
-        maskName: (s: string) => s,
-        maskProject: (s: string) => s,
-        maskContract: (s: string) => s,
+      });
+      expect(permRes.ok).toBe(true);
+      expect(permRes.authorized).toBe(true);
+      const data = permRes.data as {
+        userId: string;
+        isAdmin: boolean;
+        dataSources: Record<string, { allowed: boolean }>;
       };
-      const prompts = translations[locale].ai.suggestions.permissions;
-      expect(prompts.length).toBe(3);
-
-      const ans0 = buildAiGroundedAnswer(prompts[0]!, ctx);
-      expect(ans0.mcpToolKey).toBe('bi_get_active_permissions');
-
-      const ans1 = buildAiGroundedAnswer(prompts[1]!, ctx);
-      expect(ans1.mcpToolKey).toBe('bi_get_active_permissions');
-      expect(ans1.markdown).toContain(locale === 'zh' ? '亚太大区交付部' : 'APAC Delivery');
-      expect(ans1.markdown).not.toContain('全球项目区域收支分布');
-
-      const ans2 = buildAiGroundedAnswer(prompts[2]!, ctx);
-      expect(ans2.mcpToolKey).toBe('bi_get_active_permissions');
-      expect(ans2.markdown).toContain('org_self_and_descendants');
-      expect(ans2.markdown).toContain('period_expenses');
+      expect(data.userId).toBe('np_u01');
+      expect(data.isAdmin).toBe(true);
+      expect(data.dataSources.period_expenses?.allowed).toBe(true);
     }
   });
 });

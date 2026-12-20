@@ -174,9 +174,14 @@ for (const absFile of files) {
     }
   }
 
-  // Frontend secret-hygiene guard: browser code must never access server AI keys
-  if (layer !== 'api' && /\bprocess\.env\.FACTORY_API_KEY\b|\bVITE_FACTORY_API_KEY\b/.test(content)) {
-    violations.push(`${relFile}: frontend code must never read server AI secret env vars`);
+  // Frontend secret-hygiene guard: browser code must never access server AI keys or BYOK headers
+  if (
+    layer !== 'api' &&
+    /\b(?:process\.env\.(?:[A-Z0-9_]*MAAS_API_KEY|FACTORY_API_KEY)|VITE_(?:[A-Z0-9_]*MAAS_API_KEY|FACTORY_API_KEY)|x-byok-api-key)\b/i.test(
+      content,
+    )
+  ) {
+    violations.push(`${relFile}: frontend code must never read server AI secret env vars or BYOK headers`);
   }
 }
 

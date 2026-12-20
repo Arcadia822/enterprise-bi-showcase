@@ -2,35 +2,67 @@
  * Minimal Vercel Serverless Proxy for NovaPulse BI Showcase AI Assistant.
  *
  * Security & Compliance Guarantees:
- * - Reads FACTORY_API_KEY, FACTORY_API_BASE_URL, and AI_MODEL strictly from
- *   server environment variables (NEVER embedded in frontend bundle or Git).
- * - Supports optional sessionStorage BYOK fallback headers (x-byok-api-key,
- *   x-byok-base-url, x-byok-model) ONLY when server FACTORY_API_KEY is unset,
- *   with strict HTTPS + SSRF hostname/IP validation.
- * - Enforces sliding-window IP + session rate limiting (HTTP 429 + Retry-After).
- * - Fail-closed request validation & error redaction (NEVER leaks keys back).
+ * - Reads MaaS / Factory AI credentials strictly from server environment variables
+ *   (NEVER embedded in frontend bundle, NEVER overridable by client headers or body,
+ *   and NEVER mixed across distinct provider families).
+ * - Supports server-side `<PREFIX>_MAAS_*`, `MAAS_*`, and `FACTORY_API_*` / `AI_MODEL`
+ *   environment variable naming without exposing internal brand names in public source.
+ * - Enforces bounded sliding-window IP + session rate limiting (HTTP 429 + Retry-After).
+ * - Fail-closed request & tool-allowlist validation, redirect blocking, and non-reflective
+ *   error responses with strict secret redaction.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-const DEFAULT_BASE_URL = 'https://api.deepseek.com/v1';
-const DEFAULT_MODEL = 'deepseek-chat';
-const MAX_BODY_BYTES = 64 * 1024;
-const MAX_MESSAGES = 30;
-const MAX_MESSAGE_CONTENT_CHARS = 8000;
-const MAX_TOOLS = 20;
+const MAX_BODY_BYTES = 256 * 1024;
+const MAX_MESSAGES = 64;
+const MAX_MESSAGE_CONTENT_CHARS = 16_000;
+const MAX_TOOLS = 24;
+const MAX_TOOL_DESCRIPTION_CHARS = 512;
+const MAX_TOOL_PARAMS_JSON_CHARS = 4096;
+const MAX_TOOL_CALLS_PER_MESSAGE = 12;
 const UPSTREAM_TIMEOUT_MS = 25_000;
+const UPSTREAM_MAX_TOKENS = 4096;
 const DEFAULT_RATE_LIMIT_MAX = 20;
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
+const MAX_RATE_LIMIT_BUCKETS = 2000;
 
 const VALID_ROLES = new Set(['system', 'user', 'assistant', 'tool']);
+const PUBLIC_ENV_PREFIX_RE = /^(?:VITE_|NEXT_PUBLIC_|PUBLIC_)/i;
+const PREFIXED_MAAS_API_KEY_RE = /^([A-Z][A-Z0-9_]*)_MAAS_API_KEY$/;
+const ALLOWED_TOOL_NAME_RE = /^bi_[a-z0-9_]{1,60}$/;
+
+export interface NormalizedToolCall {
+  readonly id: string;
+  readonly type: 'function';
+  readonly function: {
+    readonly name: string;
+    readonly arguments: string;
+  };
+}
+
+export interface ValidatedToolDefinition {
+  readonly type: 'function';
+  readonly function: {
+    readonly name: string;
+    readonly description?: string;
+    readonly parameters?: Readonly<Record<string, unknown>>;
+  };
+}
 
 export interface ChatCompletionMessage {
   readonly role: 'system' | 'user' | 'assistant' | 'tool';
   readonly content: string | null;
   readonly tool_call_id?: string;
   readonly name?: string;
-  readonly tool_calls?: readonly unknown[];
+  readonly tool_calls?: readonly NormalizedToolCall[];
+  readonly reasoning_content?: string;
+}
+
+export interface ServerAiConfig {
+  readonly apiKey: string;
+  readonly baseUrl: string;
+  readonly model: string;
 }
 
 export interface RateLimitDecision {
@@ -47,31 +79,47 @@ export interface SlidingWindowRateLimiter {
 export function createSlidingWindowRateLimiter(options?: {
   readonly maxRequests?: number;
   readonly windowMs?: number;
+  readonly maxBuckets?: number;
 }): SlidingWindowRateLimiter {
   const maxRequests = options?.maxRequests ?? DEFAULT_RATE_LIMIT_MAX;
   const windowMs = options?.windowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS;
+  const maxBuckets = Math.max(16, options?.maxBuckets ?? MAX_RATE_LIMIT_BUCKETS);
   const buckets = new Map<string, number[]>();
+  let lastSweepAt = 0;
 
   return {
     check(key: string, now: number = Date.now()): RateLimitDecision {
       const cutoff = now - windowMs;
       const existing = buckets.get(key) ?? [];
       const active = existing.filter((ts) => ts > cutoff);
+
       if (active.length >= maxRequests) {
         const oldest = active[0] ?? now;
         const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+        // Refresh insertion order so active hot keys stay at the tail
+        buckets.delete(key);
         buckets.set(key, active);
         return { allowed: false, remaining: 0, retryAfterSeconds };
       }
+
       active.push(now);
+      buckets.delete(key);
       buckets.set(key, active);
 
-      // Periodic cleanup to keep memory bounded
-      if (buckets.size > 1000) {
-        for (const [bucketKey, timestamps] of buckets.entries()) {
-          if (timestamps.every((ts) => ts <= cutoff)) {
-            buckets.delete(bucketKey);
+      // Bounded eviction: sweep expired keys at most once per window, then evict oldest FIFO entries
+      if (buckets.size > maxBuckets) {
+        if (now - lastSweepAt >= windowMs / 2) {
+          lastSweepAt = now;
+          for (const [bucketKey, timestamps] of buckets.entries()) {
+            if (timestamps.every((ts) => ts <= cutoff)) {
+              buckets.delete(bucketKey);
+            }
           }
+        }
+        while (buckets.size > maxBuckets) {
+          const oldestKey = buckets.keys().next().value;
+          if (oldestKey === undefined) break;
+          buckets.delete(oldestKey);
         }
       }
 
@@ -83,50 +131,131 @@ export function createSlidingWindowRateLimiter(options?: {
     },
     reset() {
       buckets.clear();
+      lastSweepAt = 0;
     },
   };
 }
 
-const PRIVATE_OR_LOCAL_HOST_RE =
-  /^(?:localhost|.*\.localhost|.*\.local|.*\.internal|.*\.home\.arpa|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|198\.(?:1[89])\.\d+\.\d+|0\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|\[?::\]?|\[?::1\]?|\[?fc[0-9a-f]{2}:.*\]?|\[?fd[0-9a-f]{2}:.*\]?|\[?fe80:.*\]?|\[?::ffff:.*\]?)$/i;
+function readTrimmedEnv(
+  env: Record<string, string | undefined>,
+  key: string,
+): string {
+  const val = env[key];
+  return typeof val === 'string' ? val.trim() : '';
+}
 
-// Reject any bare IPv4/IPv6/numeric IP literal for BYOK endpoints — public AI APIs use domain names.
-const BARE_IP_LITERAL_RE =
-  /^(?:\d{1,3}(?:\.\d{1,3}){3}|0x[0-9a-f]+|\d+|\[.*:.*\]|.*:.*)$/i;
-
-export function isSafeByokBaseUrl(rawUrl: string): boolean {
+export function normalizeServerBaseUrl(rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 256) return false;
+  if (!trimmed || trimmed.length > 512) return null;
+  if (trimmed.includes('?') || trimmed.includes('#')) return null;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:') return false;
-    if (parsed.username || parsed.password) return false;
-    if (parsed.port && parsed.port !== '443') return false;
-    if (parsed.search || parsed.hash) return false;
-    const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
-    if (
-      !host ||
-      !host.includes('.') ||
-      PRIVATE_OR_LOCAL_HOST_RE.test(host) ||
-      BARE_IP_LITERAL_RE.test(host)
-    ) {
-      return false;
-    }
-    return true;
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.username || parsed.password) return null;
+    if (parsed.search || parsed.hash) return null;
+    return trimmed.replace(/\/+$/, '');
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function sanitizeUpstreamError(raw: string, secrets: readonly string[]): string {
-  let clean = raw.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
-  clean = clean.replace(/\bsk-[A-Za-z0-9_-]{8,}\b/gi, '[REDACTED]');
-  for (const secret of secrets) {
-    if (secret && secret.length >= 6) {
-      clean = clean.split(secret).join('[REDACTED]');
+function tryBuildConfig(
+  rawApiKey: string,
+  rawBaseUrl: string,
+  rawModel: string,
+): ServerAiConfig | null {
+  const apiKey = rawApiKey.trim();
+  const baseUrl = normalizeServerBaseUrl(rawBaseUrl);
+  const model = rawModel.trim();
+  if (!apiKey || !baseUrl || !model) {
+    return null;
+  }
+  return { apiKey, baseUrl, model };
+}
+
+/**
+ * Resolves server-only AI configuration strictly within cohesive provider families:
+ *   1. Prefixed `<PREFIX>_MAAS_{API_KEY,BASE_URL,MODEL}` (alphabetical, skips incomplete prefixes)
+ *   2. Generic `MAAS_{API_KEY,BASE_URL,MODEL}`
+ *   3. Factory `FACTORY_API_KEY` + `FACTORY_API_BASE_URL` + `AI_MODEL`
+ *
+ * Never reads public frontend prefixes (`VITE_*`, `NEXT_PUBLIC_*`, `PUBLIC_*`) and
+ * never mixes one provider family's API key with another provider family's base URL.
+ */
+export function resolveServerAiConfig(
+  env: Record<string, string | undefined>,
+): ServerAiConfig | null {
+  // 1. Vendor-prefixed *_MAAS_* families (all 3 vars required from the SAME prefix)
+  const prefixes = new Set<string>();
+  for (const key of Object.keys(env).sort()) {
+    if (PUBLIC_ENV_PREFIX_RE.test(key)) continue;
+    const match = PREFIXED_MAAS_API_KEY_RE.exec(key);
+    if (match?.[1]) {
+      prefixes.add(match[1]);
     }
   }
-  return clean.slice(0, 300);
+  for (const prefix of prefixes) {
+    const cfg = tryBuildConfig(
+      readTrimmedEnv(env, `${prefix}_MAAS_API_KEY`),
+      readTrimmedEnv(env, `${prefix}_MAAS_BASE_URL`),
+      readTrimmedEnv(env, `${prefix}_MAAS_MODEL`),
+    );
+    if (cfg) return cfg;
+  }
+
+  // 2. Generic MAAS_* family
+  const genericCfg = tryBuildConfig(
+    readTrimmedEnv(env, 'MAAS_API_KEY'),
+    readTrimmedEnv(env, 'MAAS_BASE_URL'),
+    readTrimmedEnv(env, 'MAAS_MODEL'),
+  );
+  if (genericCfg) return genericCfg;
+
+  // 3. Factory family
+  const factoryCfg = tryBuildConfig(
+    readTrimmedEnv(env, 'FACTORY_API_KEY'),
+    readTrimmedEnv(env, 'FACTORY_API_BASE_URL'),
+    readTrimmedEnv(env, 'AI_MODEL'),
+  );
+  if (factoryCfg) return factoryCfg;
+
+  return null;
+}
+
+export function sanitizeUpstreamError(raw: string, secrets: readonly string[]): string {
+  let clean = raw;
+  // Redact exact, URL-encoded, and JSON-slash-escaped variants of configured secrets/URLs first
+  for (const secret of secrets) {
+    if (!secret || secret.length < 4) continue;
+    const variants = new Set<string>([secret, secret.replace(/\//g, '\\/')]);
+    try {
+      variants.add(encodeURIComponent(secret));
+    } catch {
+      // ignore malformed surrogate encoding
+    }
+    for (const variant of variants) {
+      if (variant.length >= 4) {
+        clean = clean.split(variant).join('[REDACTED]');
+      }
+    }
+  }
+
+  // Redact Authorization headers with multi-word schemes (Bearer/Basic/Token/ApiKey ...)
+  clean = clean.replace(
+    /["']?authorization["']?\s*[:=]\s*["']?(?:(?:Bearer|Basic|Token|ApiKey)\s+)?[^"',;\r\n}]+["']?/gi,
+    'Authorization: [REDACTED]',
+  );
+  // Redact standalone Bearer/Basic/Token credentials
+  clean = clean.replace(/\b(Bearer|Basic)\s+[^\s"',;)}]+/gi, '$1 [REDACTED]');
+  // Redact JSON-quoted or plain api_key / access_token / secret_key assignments
+  clean = clean.replace(
+    /["']?(?:api[_-]?key|access[_-]?token|secret[_-]?key|x-api-key)["']?\s*[:=]\s*["']?[^\s"',;)}]+["']?/gi,
+    '[REDACTED]',
+  );
+  // Redact common sk- API tokens and URL basic auth credentials
+  clean = clean.replace(/\bsk-[A-Za-z0-9_+=/:-]{8,}\b/gi, '[REDACTED]');
+  clean = clean.replace(/:\/\/[^/\s@]+@/g, '://[REDACTED]@');
+  return clean.replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
 function getHeader(
@@ -142,12 +271,13 @@ function extractRateLimitKeys(
   headers: Record<string, string | string[] | undefined>,
   remoteAddress?: string,
 ): { readonly ipKey: string; readonly sessionKey: string | null } {
+  // Trust platform-injected x-vercel-forwarded-for on Vercel; otherwise prefer unspoofable remoteAddress.
   const vercelXff = getHeader(headers, 'x-vercel-forwarded-for');
+  const firstVercelIp = vercelXff ? vercelXff.split(',')[0]?.trim() ?? '' : '';
   const realIp = getHeader(headers, 'x-real-ip');
   const xff = getHeader(headers, 'x-forwarded-for');
-  const firstVercelIp = vercelXff ? vercelXff.split(',')[0]?.trim() ?? '' : '';
   const firstXffIp = xff ? xff.split(',')[0]?.trim() ?? '' : '';
-  const ip = firstVercelIp || realIp || firstXffIp || remoteAddress || 'unknown';
+  const ip = firstVercelIp || remoteAddress || realIp || firstXffIp || 'unknown';
   const session = getHeader(headers, 'x-showcase-session').slice(0, 64);
   return {
     ipKey: `ip:${ip}`,
@@ -155,11 +285,101 @@ function extractRateLimitKeys(
   };
 }
 
+function normalizeIncomingToolCalls(rawToolCalls: unknown): readonly NormalizedToolCall[] | null {
+  if (!Array.isArray(rawToolCalls)) return null;
+  const out: NormalizedToolCall[] = [];
+  for (let i = 0; i < Math.min(rawToolCalls.length, MAX_TOOL_CALLS_PER_MESSAGE); i += 1) {
+    const entry = rawToolCalls[i];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return null;
+    }
+    const obj = entry as Record<string, unknown>;
+    const fnObj =
+      obj.function && typeof obj.function === 'object' && !Array.isArray(obj.function)
+        ? (obj.function as Record<string, unknown>)
+        : null;
+    const name = typeof fnObj?.name === 'string' ? fnObj.name.trim() : '';
+    if (!name || !ALLOWED_TOOL_NAME_RE.test(name)) return null;
+    const rawArgs = fnObj?.arguments;
+    const argsStr =
+      typeof rawArgs === 'string'
+        ? rawArgs.slice(0, MAX_MESSAGE_CONTENT_CHARS)
+        : rawArgs !== undefined && rawArgs !== null
+          ? JSON.stringify(rawArgs).slice(0, MAX_MESSAGE_CONTENT_CHARS)
+          : '{}';
+    const id =
+      typeof obj.id === 'string' && obj.id.trim()
+        ? obj.id.trim().slice(0, 128)
+        : `call_in_${i}`;
+    out.push({
+      id,
+      type: 'function',
+      function: { name, arguments: argsStr },
+    });
+  }
+  return out;
+}
+
+function validateIncomingTools(rawTools: unknown): readonly ValidatedToolDefinition[] | null {
+  if (!Array.isArray(rawTools) || rawTools.length > MAX_TOOLS) {
+    return null;
+  }
+  const out: ValidatedToolDefinition[] = [];
+  for (const entry of rawTools) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return null;
+    }
+    const obj = entry as Record<string, unknown>;
+    // Strictly allow client-executed BI function declarations only; block provider built-in tools
+    // (web_search, code_interpreter, builtin_function, etc.).
+    if (obj.type !== 'function') {
+      return null;
+    }
+    const fn =
+      obj.function && typeof obj.function === 'object' && !Array.isArray(obj.function)
+        ? (obj.function as Record<string, unknown>)
+        : null;
+    if (!fn) return null;
+    const name = typeof fn.name === 'string' ? fn.name.trim() : '';
+    if (!name || !ALLOWED_TOOL_NAME_RE.test(name)) {
+      return null;
+    }
+    let description: string | undefined;
+    if (fn.description !== undefined) {
+      if (typeof fn.description !== 'string' || fn.description.length > MAX_TOOL_DESCRIPTION_CHARS) {
+        return null;
+      }
+      description = fn.description;
+    }
+    let parameters: Readonly<Record<string, unknown>> | undefined;
+    if (fn.parameters !== undefined) {
+      if (!fn.parameters || typeof fn.parameters !== 'object' || Array.isArray(fn.parameters)) {
+        return null;
+      }
+      const serialized = JSON.stringify(fn.parameters);
+      if (serialized.length > MAX_TOOL_PARAMS_JSON_CHARS) {
+        return null;
+      }
+      parameters = fn.parameters as Readonly<Record<string, unknown>>;
+    }
+    out.push({
+      type: 'function',
+      function: {
+        name,
+        ...(description !== undefined ? { description } : {}),
+        ...(parameters !== undefined ? { parameters } : {}),
+      },
+    });
+  }
+  return out;
+}
+
 function validateChatBody(raw: unknown): {
   readonly ok: true;
   readonly messages: readonly ChatCompletionMessage[];
-  readonly tools?: readonly unknown[];
-  readonly temperature?: number;
+  readonly tools?: readonly ValidatedToolDefinition[];
+  readonly toolChoice?: 'auto' | 'none';
+  readonly temperature: number;
 } | {
   readonly ok: false;
   readonly error: string;
@@ -183,27 +403,66 @@ function validateChatBody(raw: unknown): {
     if (typeof m.role !== 'string' || !VALID_ROLES.has(m.role)) {
       return { ok: false, error: 'Invalid message role' };
     }
-    if (m.content !== null && typeof m.content !== 'string') {
+    if (m.content !== null && m.content !== undefined && typeof m.content !== 'string') {
       return { ok: false, error: 'Message content must be a string or null' };
     }
-    if (typeof m.content === 'string' && m.content.length > MAX_MESSAGE_CONTENT_CHARS) {
+    const content = typeof m.content === 'string' ? m.content : null;
+    if (content !== null && content.length > MAX_MESSAGE_CONTENT_CHARS) {
       return { ok: false, error: 'Message content exceeds maximum length' };
+    }
+    let normalizedToolCalls: readonly NormalizedToolCall[] | undefined;
+    if (m.tool_calls !== undefined) {
+      if (m.role !== 'assistant') {
+        return { ok: false, error: 'Only assistant messages may include tool_calls' };
+      }
+      const parsed = normalizeIncomingToolCalls(m.tool_calls);
+      if (!parsed) {
+        return { ok: false, error: 'Invalid tool_calls entry' };
+      }
+      if (parsed.length > 0) {
+        normalizedToolCalls = parsed;
+      }
+    }
+    let reasoningContent: string | undefined;
+    if (m.reasoning_content !== undefined && m.reasoning_content !== null) {
+      if (typeof m.reasoning_content !== 'string') {
+        return { ok: false, error: 'reasoning_content must be a string' };
+      }
+      if (m.role === 'assistant' && m.reasoning_content.length > 0) {
+        reasoningContent = m.reasoning_content.slice(0, MAX_MESSAGE_CONTENT_CHARS);
+      }
     }
     messages.push({
       role: m.role as ChatCompletionMessage['role'],
-      content: m.content,
-      ...(typeof m.tool_call_id === 'string' ? { tool_call_id: m.tool_call_id.slice(0, 128) } : {}),
-      ...(typeof m.name === 'string' ? { name: m.name.slice(0, 64) } : {}),
-      ...(Array.isArray(m.tool_calls) ? { tool_calls: m.tool_calls.slice(0, 10) } : {}),
+      content,
+      ...(typeof m.tool_call_id === 'string' && m.tool_call_id.trim()
+        ? { tool_call_id: m.tool_call_id.trim().slice(0, 128) }
+        : {}),
+      ...(typeof m.name === 'string' && m.name.trim()
+        ? { name: m.name.trim().slice(0, 64) }
+        : {}),
+      ...(normalizedToolCalls ? { tool_calls: normalizedToolCalls } : {}),
+      ...(reasoningContent ? { reasoning_content: reasoningContent } : {}),
     });
   }
 
-  let tools: readonly unknown[] | undefined;
+  let tools: readonly ValidatedToolDefinition[] | undefined;
   if (body.tools !== undefined) {
-    if (!Array.isArray(body.tools) || body.tools.length > MAX_TOOLS) {
-      return { ok: false, error: `tools must be an array with at most ${MAX_TOOLS} entries` };
+    const validatedTools = validateIncomingTools(body.tools);
+    if (!validatedTools) {
+      return { ok: false, error: 'tools must be an array of valid bi_* function definitions' };
     }
-    tools = body.tools;
+    if (validatedTools.length > 0) {
+      tools = validatedTools;
+    }
+  }
+
+  let toolChoice: 'auto' | 'none' | undefined;
+  if (body.tool_choice !== undefined) {
+    if (body.tool_choice !== 'auto' && body.tool_choice !== 'none') {
+      return { ok: false, error: 'tool_choice must be "auto" or "none"' };
+    }
+    toolChoice = body.tool_choice;
   }
 
   const temperature =
@@ -211,7 +470,219 @@ function validateChatBody(raw: unknown): {
       ? Math.min(1, Math.max(0, body.temperature))
       : 0.2;
 
-  return { ok: true, messages, ...(tools ? { tools } : {}), temperature };
+  return {
+    ok: true,
+    messages,
+    ...(tools ? { tools } : {}),
+    ...(toolChoice ? { toolChoice } : {}),
+    temperature,
+  };
+}
+
+function extractMultipartContent(rawContent: unknown): {
+  readonly text: string;
+  readonly reasoning: string;
+} {
+  if (typeof rawContent === 'string') {
+    return { text: rawContent, reasoning: '' };
+  }
+  if (Array.isArray(rawContent)) {
+    const textParts: string[] = [];
+    const reasoningParts: string[] = [];
+    for (const part of rawContent) {
+      if (typeof part === 'string') {
+        textParts.push(part);
+      } else if (part && typeof part === 'object') {
+        const obj = part as Record<string, unknown>;
+        const blockType = typeof obj.type === 'string' ? obj.type.toLowerCase() : '';
+        const chunk =
+          typeof obj.text === 'string'
+            ? obj.text
+            : typeof obj.content === 'string'
+              ? obj.content
+              : typeof obj.thinking === 'string'
+                ? obj.thinking
+                : '';
+        if (!chunk) continue;
+        if (blockType === 'thinking' || blockType === 'reasoning' || blockType === 'thought') {
+          reasoningParts.push(chunk);
+        } else {
+          textParts.push(chunk);
+        }
+      }
+    }
+    return { text: textParts.join(''), reasoning: reasoningParts.join('') };
+  }
+  return { text: '', reasoning: '' };
+}
+
+function extractUpstreamToolCalls(message: Record<string, unknown>): readonly NormalizedToolCall[] {
+  const out: NormalizedToolCall[] = [];
+  const rawList = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+
+  for (let i = 0; i < Math.min(rawList.length, MAX_TOOL_CALLS_PER_MESSAGE); i += 1) {
+    const entry = rawList[i];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const obj = entry as Record<string, unknown>;
+    const fnObj =
+      obj.function && typeof obj.function === 'object' && !Array.isArray(obj.function)
+        ? (obj.function as Record<string, unknown>)
+        : obj;
+    const name = typeof fnObj.name === 'string' ? fnObj.name.trim() : '';
+    if (!name) continue;
+    const rawArgs = fnObj.arguments;
+    const argsStr =
+      typeof rawArgs === 'string'
+        ? rawArgs
+        : rawArgs !== undefined && rawArgs !== null
+          ? JSON.stringify(rawArgs)
+          : '{}';
+    const id =
+      typeof obj.id === 'string' && obj.id.trim()
+        ? obj.id.trim().slice(0, 128)
+        : `call_${i}_${Date.now().toString(36)}`;
+    out.push({
+      id,
+      type: 'function',
+      function: { name, arguments: argsStr },
+    });
+  }
+
+  // Compatibility with legacy OpenAI / MaaS `function_call` single-object format
+  if (
+    out.length === 0 &&
+    message.function_call &&
+    typeof message.function_call === 'object' &&
+    !Array.isArray(message.function_call)
+  ) {
+    const fc = message.function_call as Record<string, unknown>;
+    const name = typeof fc.name === 'string' ? fc.name.trim() : '';
+    if (name) {
+      const rawArgs = fc.arguments;
+      const argsStr =
+        typeof rawArgs === 'string'
+          ? rawArgs
+          : rawArgs !== undefined && rawArgs !== null
+            ? JSON.stringify(rawArgs)
+            : '{}';
+      out.push({
+        id: `call_fn_0_${Date.now().toString(36)}`,
+        type: 'function',
+        function: { name, arguments: argsStr },
+      });
+    }
+  }
+
+  return out;
+}
+
+export function normalizeUpstreamChatPayload(
+  rawData: unknown,
+  fallbackModel: string,
+): {
+  readonly ok: true;
+  readonly model: string;
+  readonly finishReason: string;
+  readonly message: {
+    readonly role: 'assistant';
+    readonly content: string | null;
+    readonly tool_calls?: readonly NormalizedToolCall[];
+    readonly reasoning_content?: string;
+  };
+  readonly usage?: Record<string, unknown>;
+} | {
+  readonly ok: false;
+  readonly code: 'UPSTREAM_ERROR' | 'UPSTREAM_EMPTY';
+  readonly rawMessage: string;
+} {
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    return {
+      ok: false,
+      code: 'UPSTREAM_EMPTY',
+      rawMessage: 'Upstream AI provider returned an invalid payload',
+    };
+  }
+  const data = rawData as Record<string, unknown>;
+
+  if (data.error) {
+    const errObj =
+      typeof data.error === 'object' && data.error !== null
+        ? (data.error as Record<string, unknown>)
+        : null;
+    const msg =
+      (typeof errObj?.message === 'string' && errObj.message) ||
+      (typeof data.error === 'string' && data.error) ||
+      'Upstream AI provider returned an error';
+    return { ok: false, code: 'UPSTREAM_ERROR', rawMessage: msg };
+  }
+
+  const choices = Array.isArray(data.choices) ? data.choices : [];
+  const choice =
+    choices[0] && typeof choices[0] === 'object' && !Array.isArray(choices[0])
+      ? (choices[0] as Record<string, unknown>)
+      : null;
+
+  if (!choice) {
+    return {
+      ok: false,
+      code: 'UPSTREAM_EMPTY',
+      rawMessage: 'Upstream AI provider returned no choices',
+    };
+  }
+
+  const rawMsg =
+    choice.message && typeof choice.message === 'object' && !Array.isArray(choice.message)
+      ? (choice.message as Record<string, unknown>)
+      : null;
+
+  const extracted = rawMsg ? extractMultipartContent(rawMsg.content) : { text: '', reasoning: '' };
+  const textFallback = typeof choice.text === 'string' ? choice.text : '';
+  const refusalFallback =
+    rawMsg && typeof rawMsg.refusal === 'string' && rawMsg.refusal.trim() ? rawMsg.refusal.trim() : '';
+  const textContent = extracted.text || textFallback || refusalFallback;
+  const trimmedText = textContent.trim();
+
+  const directReasoning =
+    rawMsg && typeof rawMsg.reasoning_content === 'string' && rawMsg.reasoning_content.trim()
+      ? rawMsg.reasoning_content.trim()
+      : '';
+  const reasoningContent = directReasoning || extracted.reasoning.trim() || undefined;
+
+  const toolCalls = rawMsg ? extractUpstreamToolCalls(rawMsg) : [];
+
+  if (!trimmedText && toolCalls.length === 0) {
+    return {
+      ok: false,
+      code: 'UPSTREAM_EMPTY',
+      rawMessage: 'Upstream AI provider returned an empty response',
+    };
+  }
+
+  const model =
+    typeof data.model === 'string' && data.model.trim() ? data.model.trim() : fallbackModel;
+  const finishReason =
+    typeof choice.finish_reason === 'string' && choice.finish_reason.trim()
+      ? choice.finish_reason.trim()
+      : toolCalls.length > 0
+        ? 'tool_calls'
+        : 'stop';
+  const usage =
+    data.usage && typeof data.usage === 'object' && !Array.isArray(data.usage)
+      ? (data.usage as Record<string, unknown>)
+      : undefined;
+
+  return {
+    ok: true,
+    model,
+    finishReason,
+    message: {
+      role: 'assistant',
+      content: trimmedText ? textContent : null,
+      ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+      ...(reasoningContent ? { reasoning_content: reasoningContent } : {}),
+    },
+    ...(usage ? { usage } : {}),
+  };
 }
 
 export interface AiChatHandlerRequest {
@@ -248,10 +719,7 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
       'X-Content-Type-Options': 'nosniff',
     };
 
-    const serverKey = (env.FACTORY_API_KEY ?? '').trim();
-    const serverBaseUrl = (env.FACTORY_API_BASE_URL ?? DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
-    const serverModel = (env.AI_MODEL ?? DEFAULT_MODEL).trim() || DEFAULT_MODEL;
-
+    const serverConfig = resolveServerAiConfig(env);
     const method = (req.method || 'GET').toUpperCase();
 
     if (method === 'GET') {
@@ -260,9 +728,8 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
         headers: baseHeaders,
         body: {
           ok: true,
-          configured: serverKey.length > 0,
-          model: serverKey.length > 0 ? serverModel : null,
-          supportsByok: true,
+          configured: serverConfig !== null,
+          model: serverConfig ? serverConfig.model : null,
         },
       };
     }
@@ -279,7 +746,7 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
       return {
         status: 413,
         headers: baseHeaders,
-        body: { ok: false, code: 'PAYLOAD_TOO_LARGE', message: 'Request payload exceeds 64KB limit' },
+        body: { ok: false, code: 'PAYLOAD_TOO_LARGE', message: 'Request payload exceeds 256KB limit' },
       };
     }
 
@@ -330,55 +797,25 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
       };
     }
 
-    // Resolve credentials: server env takes priority; BYOK fallback only when server key is unset
-    let activeKey = serverKey;
-    let activeBaseUrl = serverBaseUrl;
-    let activeModel = serverModel;
-    let credentialSource: 'server' | 'byok' = 'server';
-
-    if (!activeKey) {
-      const byokKey = getHeader(req.headers, 'x-byok-api-key');
-      const byokBase = getHeader(req.headers, 'x-byok-base-url');
-      const byokModel = getHeader(req.headers, 'x-byok-model');
-      if (!byokKey) {
-        return {
-          status: 503,
-          headers: {
-            ...baseHeaders,
-            'X-RateLimit-Remaining': String(limitDecision.remaining),
-          },
-          body: {
-            ok: false,
-            code: 'AI_NOT_CONFIGURED',
-            needsByok: true,
-            message: 'Server AI environment is not configured. Provide a sessionStorage BYOK key or use the local MCP runner.',
-          },
-        };
-      }
-      if (byokBase) {
-        if (!isSafeByokBaseUrl(byokBase)) {
-          return {
-            status: 400,
-            headers: baseHeaders,
-            body: {
-              ok: false,
-              code: 'INVALID_BYOK_BASE_URL',
-              message: 'BYOK base URL must be a valid public HTTPS endpoint',
-            },
-          };
-        }
-        activeBaseUrl = byokBase.replace(/\/+$/, '');
-      }
-      activeKey = byokKey;
-      if (byokModel && /^[A-Za-z0-9._:/-]{2,80}$/.test(byokModel)) {
-        activeModel = byokModel;
-      }
-      credentialSource = 'byok';
+    // Strictly server-configured credentials only; client headers/body can NEVER override.
+    if (!serverConfig) {
+      return {
+        status: 503,
+        headers: {
+          ...baseHeaders,
+          'X-RateLimit-Remaining': String(limitDecision.remaining),
+        },
+        body: {
+          ok: false,
+          code: 'AI_NOT_CONFIGURED',
+          message: 'Server AI environment is not configured.',
+        },
+      };
     }
 
-    const endpoint = activeBaseUrl.endsWith('/chat/completions')
-      ? activeBaseUrl
-      : `${activeBaseUrl}/chat/completions`;
+    const endpoint = serverConfig.baseUrl.endsWith('/chat/completions')
+      ? serverConfig.baseUrl
+      : `${serverConfig.baseUrl}/chat/completions`;
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
@@ -389,30 +826,63 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
         redirect: 'error',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${activeKey}`,
+          Authorization: `Bearer ${serverConfig.apiKey}`,
         },
         body: JSON.stringify({
-          model: activeModel,
+          model: serverConfig.model,
           messages: validated.messages,
           ...(validated.tools && validated.tools.length > 0
-            ? { tools: validated.tools, tool_choice: 'auto' }
+            ? { tools: validated.tools, tool_choice: validated.toolChoice ?? 'auto' }
             : {}),
           temperature: validated.temperature,
-          max_tokens: 1200,
+          max_tokens: UPSTREAM_MAX_TOKENS,
+          stream: false,
         }),
         signal: controller.signal,
       });
 
       if (!upstreamRes.ok) {
-        const safeErr =
-          credentialSource === 'byok'
-            ? `Upstream AI provider returned HTTP ${upstreamRes.status}`
-            : sanitizeUpstreamError(
-                await upstreamRes.text().catch(() => ''),
-                [activeKey, serverKey],
-              ) || `Upstream AI provider returned HTTP ${upstreamRes.status}`;
+        // Never buffer unbounded upstream error bodies or reflect raw provider internals/hostnames.
+        void upstreamRes.body?.cancel().catch(() => {});
+
+        if (upstreamRes.status === 429) {
+          const retryRaw = upstreamRes.headers.get('retry-after');
+          const parsedRetry = retryRaw ? Number.parseInt(retryRaw, 10) : NaN;
+          const retryAfterSeconds =
+            Number.isFinite(parsedRetry) && parsedRetry > 0 ? Math.min(parsedRetry, 300) : 15;
+          return {
+            status: 429,
+            headers: {
+              ...baseHeaders,
+              'Retry-After': String(retryAfterSeconds),
+              'X-RateLimit-Remaining': String(limitDecision.remaining),
+            },
+            body: {
+              ok: false,
+              code: 'UPSTREAM_RATE_LIMITED',
+              message: 'Upstream AI provider is rate-limited. Please retry shortly.',
+              retryAfterSeconds,
+            },
+          };
+        }
+
+        if (upstreamRes.status === 401 || upstreamRes.status === 403) {
+          return {
+            status: 502,
+            headers: {
+              ...baseHeaders,
+              'X-RateLimit-Remaining': String(limitDecision.remaining),
+            },
+            body: {
+              ok: false,
+              code: 'UPSTREAM_AUTH_ERROR',
+              message: 'Upstream AI provider rejected server credentials.',
+            },
+          };
+        }
+
         return {
-          status: upstreamRes.status === 401 || upstreamRes.status === 403 ? 502 : upstreamRes.status,
+          status: 502,
           headers: {
             ...baseHeaders,
             'X-RateLimit-Remaining': String(limitDecision.remaining),
@@ -420,30 +890,45 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
           body: {
             ok: false,
             code: 'UPSTREAM_ERROR',
-            message: safeErr,
+            message: `Upstream AI provider returned HTTP ${upstreamRes.status}.`,
           },
         };
       }
 
-      const data = (await upstreamRes.json()) as {
-        choices?: Array<{
-          message?: {
-            role?: string;
-            content?: string | null;
-            tool_calls?: unknown[];
-          };
-          finish_reason?: string;
-        }>;
-        model?: string;
-        usage?: Record<string, unknown>;
-      };
-
-      const choice = data.choices?.[0];
-      if (!choice?.message) {
+      let rawJson: unknown;
+      try {
+        rawJson = await upstreamRes.json();
+      } catch {
         return {
           status: 502,
-          headers: baseHeaders,
-          body: { ok: false, code: 'UPSTREAM_EMPTY', message: 'Upstream AI provider returned no message' },
+          headers: {
+            ...baseHeaders,
+            'X-RateLimit-Remaining': String(limitDecision.remaining),
+          },
+          body: {
+            ok: false,
+            code: 'UPSTREAM_INVALID_JSON',
+            message: 'Upstream AI provider returned non-JSON response.',
+          },
+        };
+      }
+
+      const normalized = normalizeUpstreamChatPayload(rawJson, serverConfig.model);
+      if (!normalized.ok) {
+        return {
+          status: 502,
+          headers: {
+            ...baseHeaders,
+            'X-RateLimit-Remaining': String(limitDecision.remaining),
+          },
+          body: {
+            ok: false,
+            code: normalized.code,
+            message:
+              normalized.code === 'UPSTREAM_EMPTY'
+                ? 'Upstream AI provider returned an empty response.'
+                : 'Upstream AI provider returned an error.',
+          },
         };
       }
 
@@ -455,34 +940,26 @@ export function createAiChatHandler(deps?: AiChatHandlerDeps) {
         },
         body: {
           ok: true,
-          source: credentialSource,
-          model: data.model ?? activeModel,
-          finishReason: choice.finish_reason ?? 'stop',
-          message: {
-            role: 'assistant',
-            content: choice.message.content ?? null,
-            ...(Array.isArray(choice.message.tool_calls) && choice.message.tool_calls.length > 0
-              ? { tool_calls: choice.message.tool_calls }
-              : {}),
-          },
-          ...(data.usage ? { usage: data.usage } : {}),
+          source: 'server',
+          model: normalized.model,
+          finishReason: normalized.finishReason,
+          message: normalized.message,
+          ...(normalized.usage ? { usage: normalized.usage } : {}),
         },
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Upstream request failed';
+      // Never reflect raw network/DNS/TLS errors (may contain internal hostnames or IPs).
       const isTimeout = err instanceof Error && err.name === 'AbortError';
       return {
         status: isTimeout ? 504 : 502,
-        headers: baseHeaders,
+        headers: {
+          ...baseHeaders,
+          'X-RateLimit-Remaining': String(limitDecision.remaining),
+        },
         body: {
           ok: false,
           code: isTimeout ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_UNREACHABLE',
-          message:
-            credentialSource === 'byok'
-              ? isTimeout
-                ? 'Upstream AI provider timed out'
-                : 'Upstream AI request failed or redirect was rejected'
-              : sanitizeUpstreamError(msg, [activeKey, serverKey]),
+          message: isTimeout ? 'Upstream AI provider timed out.' : 'Upstream AI request failed.',
         },
       };
     } finally {
@@ -495,19 +972,58 @@ async function readNodeRequestBody(req: IncomingMessage): Promise<{ raw: string;
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
-    req.on('data', (chunk: Buffer) => {
+    let settled = false;
+
+    const cleanup = () => {
+      req.removeListener('data', onData);
+      req.removeListener('end', onEnd);
+      req.removeListener('error', onError);
+    };
+
+    const onData = (chunk: Buffer) => {
+      if (settled) return;
       total += chunk.length;
-      if (total > MAX_BODY_BYTES + 1024) {
+      if (total > MAX_BODY_BYTES) {
+        settled = true;
+        cleanup();
+        req.pause();
         reject(new Error('PAYLOAD_TOO_LARGE'));
         return;
       }
       chunks.push(chunk);
-    });
-    req.on('end', () => {
+    };
+
+    const onEnd = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve({ raw: Buffer.concat(chunks).toString('utf8'), bytes: total });
-    });
-    req.on('error', reject);
+    };
+
+    const onError = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+
+    req.on('data', onData);
+    req.on('end', onEnd);
+    req.on('error', onError);
   });
+}
+
+function sendJsonError(
+  res: ServerResponse,
+  status: number,
+  code: string,
+  message: string,
+): void {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.end(JSON.stringify({ ok: false, code, message }));
 }
 
 const defaultHandler = createAiChatHandler();
@@ -516,41 +1032,84 @@ export default async function handler(
   req: IncomingMessage & { body?: unknown },
   res: ServerResponse,
 ): Promise<void> {
-  let parsedBody: unknown = req.body;
-  let rawBytes = 0;
+  const method = (req.method || 'GET').toUpperCase();
 
-  if (parsedBody === undefined && (req.method || '').toUpperCase() === 'POST') {
-    try {
-      const { raw, bytes } = await readNodeRequestBody(req);
-      rawBytes = bytes;
-      parsedBody = raw ? JSON.parse(raw) : undefined;
-    } catch (err) {
-      const isTooLarge = err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE';
-      res.statusCode = isTooLarge ? 413 : 400;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-store');
-      res.end(
-        JSON.stringify({
-          ok: false,
-          code: isTooLarge ? 'PAYLOAD_TOO_LARGE' : 'INVALID_JSON',
-          message: isTooLarge ? 'Request payload exceeds 64KB limit' : 'Request body is not valid JSON',
-        }),
-      );
+  // Fail closed on oversized Content-Length BEFORE touching req.body or buffering stream.
+  const contentLengthHeader = getHeader(req.headers, 'content-length');
+  if (contentLengthHeader) {
+    const declaredBytes = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declaredBytes) && declaredBytes > MAX_BODY_BYTES) {
+      sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds 256KB limit');
       return;
     }
-  } else if (parsedBody !== undefined) {
-    rawBytes = Buffer.byteLength(typeof parsedBody === 'string' ? parsedBody : JSON.stringify(parsedBody), 'utf8');
-    if (typeof parsedBody === 'string') {
+  }
+
+  let parsedBody: unknown = undefined;
+  let rawBytes = 0;
+
+  if (method === 'POST') {
+    // On Vercel's Node runtime, req.body is a lazy getter that may throw synchronously on invalid JSON.
+    let preParsedBody: unknown = undefined;
+    try {
+      preParsedBody = req.body;
+    } catch {
+      sendJsonError(res, 400, 'INVALID_JSON', 'Request body is not valid JSON');
+      return;
+    }
+
+    if (preParsedBody === undefined) {
       try {
-        parsedBody = JSON.parse(parsedBody);
-      } catch {
-        parsedBody = undefined;
+        const { raw, bytes } = await readNodeRequestBody(req);
+        rawBytes = bytes;
+        parsedBody = raw ? JSON.parse(raw) : undefined;
+      } catch (err) {
+        const isTooLarge = err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE';
+        sendJsonError(
+          res,
+          isTooLarge ? 413 : 400,
+          isTooLarge ? 'PAYLOAD_TOO_LARGE' : 'INVALID_JSON',
+          isTooLarge ? 'Request payload exceeds 256KB limit' : 'Request body is not valid JSON',
+        );
+        return;
       }
+    } else if (Buffer.isBuffer(preParsedBody) || preParsedBody instanceof Uint8Array) {
+      rawBytes = preParsedBody.byteLength;
+      if (rawBytes > MAX_BODY_BYTES) {
+        sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds 256KB limit');
+        return;
+      }
+      try {
+        const text = Buffer.from(preParsedBody).toString('utf8');
+        parsedBody = text ? JSON.parse(text) : undefined;
+      } catch {
+        sendJsonError(res, 400, 'INVALID_JSON', 'Request body is not valid JSON');
+        return;
+      }
+    } else if (typeof preParsedBody === 'string') {
+      rawBytes = Buffer.byteLength(preParsedBody, 'utf8');
+      if (rawBytes > MAX_BODY_BYTES) {
+        sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds 256KB limit');
+        return;
+      }
+      try {
+        parsedBody = preParsedBody ? JSON.parse(preParsedBody) : undefined;
+      } catch {
+        sendJsonError(res, 400, 'INVALID_JSON', 'Request body is not valid JSON');
+        return;
+      }
+    } else {
+      const serialized = JSON.stringify(preParsedBody);
+      rawBytes = Buffer.byteLength(serialized ?? '', 'utf8');
+      if (rawBytes > MAX_BODY_BYTES) {
+        sendJsonError(res, 413, 'PAYLOAD_TOO_LARGE', 'Request payload exceeds 256KB limit');
+        return;
+      }
+      parsedBody = preParsedBody;
     }
   }
 
   const result = await defaultHandler({
-    method: req.method || 'GET',
+    method,
     headers: req.headers,
     remoteAddress: req.socket?.remoteAddress,
     body: parsedBody,

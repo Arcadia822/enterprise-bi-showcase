@@ -2545,6 +2545,9 @@ export function WorkbenchProvider({
         prevResolvedScopeRef.current !== null && prevResolvedScopeRef.current !== storageScopeKey;
       if (isUserScopeSwitch) {
         resetPrivacySessionSalt();
+        setAiChartSessions([]);
+        setActiveAiChartSessionId(null);
+        setPendingAiPrompt(null);
         setIsDateRangeCustomized(false);
         setDateRangePresetState('ytd');
         setDateRangeState({ startDate: '', endDate: '' });
