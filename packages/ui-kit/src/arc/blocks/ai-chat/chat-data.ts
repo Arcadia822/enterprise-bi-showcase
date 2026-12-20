@@ -11,7 +11,8 @@ export interface ChatModel {
   name: string;
   /** Short muted text in the model menu, such as the provider. */
   note?: string;
-  mark: ChatMark;
+  /** Optional brand mark icon; omit to render text-only thinking/reply headers without a brand glyph. */
+  mark?: ChatMark;
   /** Brand color for a mono mark. Color marks keep their own fills. */
   color?: string;
 }

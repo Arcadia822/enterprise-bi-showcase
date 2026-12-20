@@ -5,37 +5,288 @@ import type { ReactNode } from "react";
 import { Globe } from "lucide-react";
 import { CopyButton } from "../../copy-button/copy-button";
 import { HoverCard } from "../../hover-card/hover-card";
+import { ScrollArea } from "../../scroll-area";
 import type { ChatSource } from "./chat-data";
 import styles from "./chat.module.css";
 
 /*
- * A small markdown reader for chat answers: paragraphs, ordered and bulleted lists, short headings, fenced code, **bold**,
- * `inline code` and [1] citations. Every text run keeps its offset in the source, so streamed text can be split at the
+ * A markdown reader for chat answers: paragraphs, GFM tables, h1-h6 headings, horizontal rules, blockquotes,
+ * ordered and bulleted lists, fenced code, **bold**, *italic*, ~~strikethrough~~, `inline code`, safe [label](url)
+ * links, and [1] citations. Every text run keeps its offset in the source, so streamed text can be split at the
  * chunk boundaries the reveal clock produced. Each chunk is its own span keyed by where it starts: it mounts once and
  * fades in once, and nothing that is already on screen re-renders or reflows. Settled text renders as plain strings.
  */
 
-type Run = { text: string; start: number; strong: boolean; code: boolean };
-type Cite = { cite: number; start: number };
-type Segment = Run | Cite;
-export type Block =
-  | { kind: "p" | "h"; start: number; segments: Segment[] }
-  | { kind: "ol" | "ul"; start: number; first: number; items: { start: number; segments: Segment[] }[] }
-  | { kind: "code"; start: number; lang: string; code: string; codeStart: number; closed: boolean };
+export type TableAlign = "left" | "center" | "right" | null;
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
-function inline(line: string, offset: number, into: Segment[]) {
-  let strong = false, code = false, buffer = "", bufferStart = offset;
+export type Run = {
+  text: string;
+  start: number;
+  strong: boolean;
+  italic?: boolean;
+  del?: boolean;
+  code: boolean;
+};
+export type Cite = { cite: number; start: number };
+export type LinkSegment = {
+  link: true;
+  href: string;
+  start: number;
+  segments: Segment[];
+};
+export type Segment = Run | Cite | LinkSegment;
+
+export type TableCell = { start: number; segments: Segment[] };
+export type TableHeaderCell = TableCell & { align: TableAlign };
+export type TableRow = { start: number; cells: TableCell[] };
+
+export type Block =
+  | { kind: "p"; start: number; segments: Segment[] }
+  | { kind: "h"; level: HeadingLevel; start: number; segments: Segment[] }
+  | { kind: "hr"; start: number }
+  | { kind: "blockquote"; start: number; blocks: Block[] }
+  | { kind: "ol" | "ul"; start: number; first: number; items: { start: number; segments: Segment[] }[] }
+  | { kind: "code"; start: number; lang: string; code: string; codeStart: number; closed: boolean }
+  | { kind: "table"; start: number; headers: TableHeaderCell[]; rows: TableRow[] };
+
+/** Strictly allow only http: and https: URLs; reject javascript:, data:, vbscript:, relative/protocol-relative URLs. */
+export function safeHref(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/[\u0000-\u001f\u007f\s]/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+function stripLinkTitle(rawTarget: string): string {
+  const trimmed = rawTarget.trim();
+  const withoutTitle = trimmed.replace(/\s+(?:"[^"]*"|'[^']*')\s*$/, "");
+  if (withoutTitle.startsWith("<") && withoutTitle.endsWith(">") && withoutTitle.length > 2) {
+    return withoutTitle.slice(1, -1);
+  }
+  return withoutTitle;
+}
+
+function matchMarkdownLink(
+  line: string,
+  start: number,
+): { label: string; labelOffset: number; rawTarget: string; end: number } | null {
+  if (line[start] !== "[") return null;
+  let bracketDepth = 1;
+  let inCode = false;
+  let closeBracket = -1;
+  for (let i = start + 1; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === "\\" && i + 1 < line.length) {
+      i += 1;
+      continue;
+    }
+    if (ch === "`") {
+      inCode = !inCode;
+      continue;
+    }
+    if (!inCode) {
+      if (ch === "[") bracketDepth += 1;
+      else if (ch === "]") {
+        bracketDepth -= 1;
+        if (bracketDepth === 0) {
+          closeBracket = i;
+          break;
+        }
+      }
+    }
+  }
+  if (closeBracket <= start + 1 || line[closeBracket + 1] !== "(") return null;
+  let parenDepth = 1;
+  let closeParen = -1;
+  for (let i = closeBracket + 2; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === "\\" && i + 1 < line.length) {
+      i += 1;
+      continue;
+    }
+    if (ch === "(") parenDepth += 1;
+    else if (ch === ")") {
+      parenDepth -= 1;
+      if (parenDepth === 0) {
+        closeParen = i;
+        break;
+      }
+    }
+  }
+  if (closeParen === -1) return null;
+  const label = line.slice(start + 1, closeBracket);
+  const rawTarget = line.slice(closeBracket + 2, closeParen);
+  if (!label.trim() || !rawTarget.trim()) return null;
+  return { label, labelOffset: start + 1, rawTarget, end: closeParen + 1 };
+}
+
+function hasClosingDouble(line: string, delim: string, from: number): boolean {
+  let inCode = false;
+  for (let i = from; i < line.length; i += 1) {
+    if (line[i] === "`") {
+      inCode = !inCode;
+      continue;
+    }
+    if (!inCode && line.startsWith(delim, i)) {
+      return i > from;
+    }
+  }
+  return false;
+}
+
+function hasClosingItalic(line: string, from: number): boolean {
+  let inCode = false;
+  for (let i = from; i < line.length; i += 1) {
+    if (line[i] === "`") {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+    if (line[i] === "*") {
+      const prev = line[i - 1];
+      if (prev && prev !== " " && prev !== "\t") {
+        // Allow single `*` or `***` (closing both italic and bold), skip pure `**` unless followed by `*`
+        if (line[i + 1] !== "*" || line[i + 2] === "*") {
+          return i > from;
+        }
+        i += 1;
+      }
+    }
+  }
+  return false;
+}
+
+interface InlineOptions {
+  inLink?: boolean;
+  unescapePipe?: boolean;
+  strong?: boolean;
+  italic?: boolean;
+  del?: boolean;
+}
+
+function inline(line: string, offset: number, into: Segment[], opts: InlineOptions = {}) {
+  let strong = opts.strong ?? false;
+  let italic = opts.italic ?? false;
+  let del = opts.del ?? false;
+  let code = false;
+  let buffer = "";
+  let bufferStart = offset;
   const flush = (next: number) => {
-    if (buffer) into.push({ text: buffer, start: bufferStart, strong, code });
+    if (buffer) {
+      const run: Run = { text: buffer, start: bufferStart, strong, code };
+      if (italic) run.italic = true;
+      if (del) run.del = true;
+      into.push(run);
+    }
     buffer = "";
     bufferStart = next;
   };
   for (let i = 0; i < line.length;) {
-    if (!code && line.startsWith("**", i)) { flush(offset + i + 2); strong = !strong; i += 2; continue; }
-    if (line[i] === "`") { flush(offset + i + 1); code = !code; i += 1; continue; }
+    if (opts.unescapePipe && line[i] === "\\" && line[i + 1] === "|") {
+      if (!buffer) bufferStart = offset + i + 1;
+      buffer += "|";
+      i += 2;
+      continue;
+    }
+    if (line[i] === "`") {
+      flush(offset + i + 1);
+      code = !code;
+      i += 1;
+      continue;
+    }
+    if (!code && line.startsWith("***", i)) {
+      if (strong && italic) {
+        flush(offset + i + 3);
+        strong = false;
+        italic = false;
+        i += 3;
+        continue;
+      }
+      if (!strong && !italic && hasClosingDouble(line, "***", i + 3)) {
+        flush(offset + i + 3);
+        strong = true;
+        italic = true;
+        i += 3;
+        continue;
+      }
+    }
+    if (!code && line.startsWith("**", i)) {
+      flush(offset + i + 2);
+      strong = !strong;
+      i += 2;
+      continue;
+    }
+    if (!code && line[i] === "*" && line[i + 1] !== "*") {
+      if (italic && i > 0 && line[i - 1] !== " " && line[i - 1] !== "\t") {
+        flush(offset + i + 1);
+        italic = false;
+        i += 1;
+        continue;
+      }
+      if (
+        !italic &&
+        i + 1 < line.length &&
+        line[i + 1] !== " " &&
+        line[i + 1] !== "\t" &&
+        hasClosingItalic(line, i + 1)
+      ) {
+        flush(offset + i + 1);
+        italic = true;
+        i += 1;
+        continue;
+      }
+    }
+    if (!code && line.startsWith("~~", i)) {
+      if (del) {
+        flush(offset + i + 2);
+        del = false;
+        i += 2;
+        continue;
+      }
+      if (hasClosingDouble(line, "~~", i + 2)) {
+        flush(offset + i + 2);
+        del = true;
+        i += 2;
+        continue;
+      }
+    }
     if (!code && line[i] === "[") {
+      if (!opts.inLink) {
+        const matched = matchMarkdownLink(line, i);
+        if (matched) {
+          flush(offset + matched.end);
+          const href = safeHref(stripLinkTitle(matched.rawTarget));
+          const labelSegments: Segment[] = [];
+          inline(matched.label, offset + matched.labelOffset, labelSegments, {
+            inLink: true,
+            unescapePipe: opts.unescapePipe,
+            strong,
+            italic,
+            del,
+          });
+          if (href) {
+            into.push({ link: true, href, start: offset + i, segments: labelSegments });
+          } else {
+            into.push(...labelSegments);
+          }
+          i = matched.end;
+          continue;
+        }
+      }
       const match = /^\[(\d{1,2})\]/.exec(line.slice(i, i + 5));
-      if (match) { flush(offset + i + match[0].length); into.push({ cite: Number(match[1]), start: offset + i }); i += match[0].length; continue; }
+      if (match) {
+        flush(offset + i + match[0].length);
+        into.push({ cite: Number(match[1]), start: offset + i });
+        i += match[0].length;
+        continue;
+      }
     }
     if (!buffer) bufferStart = offset + i;
     buffer += line[i];
@@ -44,52 +295,229 @@ function inline(line: string, offset: number, into: Segment[]) {
   flush(offset + line.length);
 }
 
-const LIST = /^(\s*)(\d+\.|[-*])\s+/;
-const HEADING = /^#{1,4}\s+/;
+const LIST = /^(\s*)(\d+\.|[-*+])\s+/;
+const HEADING = /^(#{1,6})\s+/;
 const FENCE = /^\s*```/;
+const HR = /^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/;
+const BLOCKQUOTE = /^\s*>\s?/;
 
-export function parseMarkdown(source: string): Block[] {
+function isEscapedPipe(line: string, index: number): boolean {
+  let slashes = 0;
+  for (let k = index - 1; k >= 0 && line[k] === "\\"; k -= 1) slashes += 1;
+  return slashes % 2 === 1;
+}
+
+function hasUnescapedPipe(line: string): boolean {
+  let inCode = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === "\\" && line[i + 1] === "|") {
+      i += 1;
+      continue;
+    }
+    if (ch === "`") {
+      if (!inCode && line.indexOf("`", i + 1) === -1) continue;
+      inCode = !inCode;
+      continue;
+    }
+    if (!inCode && ch === "|") return true;
+  }
+  return false;
+}
+
+interface RawTableCell {
+  raw: string;
+  start: number;
+}
+
+function splitTableCells(line: string, lineOffset: number): RawTableCell[] {
+  let left = 0;
+  let right = line.length;
+  while (left < right && (line[left] === " " || line[left] === "\t")) left += 1;
+  while (right > left && (line[right - 1] === " " || line[right - 1] === "\t")) right -= 1;
+  if (left < right && line[left] === "|") left += 1;
+  if (right > left && line[right - 1] === "|" && !isEscapedPipe(line, right - 1)) right -= 1;
+
+  const cells: RawTableCell[] = [];
+  let cellStart = left;
+  let inCode = false;
+
+  const pushCell = (end: number) => {
+    let s = cellStart;
+    let e = end;
+    while (s < e && (line[s] === " " || line[s] === "\t")) s += 1;
+    while (e > s && (line[e - 1] === " " || line[e - 1] === "\t")) e -= 1;
+    cells.push({ raw: line.slice(s, e), start: lineOffset + s });
+  };
+
+  for (let i = left; i < right; i += 1) {
+    const ch = line[i];
+    if (ch === "\\" && line[i + 1] === "|") {
+      i += 1;
+      continue;
+    }
+    if (ch === "`") {
+      if (!inCode) {
+        const closing = line.indexOf("`", i + 1);
+        if (closing !== -1 && closing < right) inCode = true;
+      } else {
+        inCode = false;
+      }
+      continue;
+    }
+    if (!inCode && ch === "|") {
+      pushCell(i);
+      cellStart = i + 1;
+    }
+  }
+  pushCell(right);
+  return cells;
+}
+
+function parseTableAlignments(line: string): TableAlign[] | null {
+  if (!line.includes("|")) return null;
+  const cells = splitTableCells(line, 0);
+  if (cells.length === 0) return null;
+  const aligns: TableAlign[] = [];
+  for (const cell of cells) {
+    if (!/^:?-+:?$/.test(cell.raw)) return null;
+    const left = cell.raw.startsWith(":");
+    const right = cell.raw.endsWith(":");
+    aligns.push(left && right ? "center" : left ? "left" : right ? "right" : null);
+  }
+  return aligns;
+}
+
+function parseBlocks(lines: string[], offsets: number[], sourceLength: number, depth: number): Block[] {
   const blocks: Block[] = [];
-  const lines = source.split("\n");
-  const offsets: number[] = [];
-  lines.reduce((at, line) => { offsets.push(at); return at + line.length + 1; }, 0);
-  let paragraph: Extract<Block, { kind: "p" | "h" }> | null = null;
+  let paragraph: Extract<Block, { kind: "p" }> | null = null;
   let list: Extract<Block, { kind: "ol" | "ul" }> | null = null;
   let i = 0;
+
   while (i < lines.length) {
     const line = lines[i], at = offsets[i];
+
     if (FENCE.test(line)) {
       paragraph = null; list = null;
       const lang = line.trim().slice(3).trim();
       const body: string[] = [];
       let j = i + 1;
       while (j < lines.length && lines[j].trim() !== "```") body.push(lines[j++]);
-      blocks.push({ kind: "code", start: at, lang, code: body.join("\n"), codeStart: offsets[i + 1] ?? source.length, closed: j < lines.length });
+      blocks.push({
+        kind: "code",
+        start: at,
+        lang,
+        code: body.join("\n"),
+        codeStart: offsets[i + 1] ?? sourceLength,
+        closed: j < lines.length,
+      });
       i = j + 1;
       continue;
     }
-    if (!line.trim()) { paragraph = null; list = null; i += 1; continue; }
+
+    if (!line.trim()) {
+      paragraph = null; list = null;
+      i += 1;
+      continue;
+    }
+
+    // GFM table: header row with unescaped pipe + matching delimiter row
+    if (i + 1 < lines.length && hasUnescapedPipe(line)) {
+      const aligns = parseTableAlignments(lines[i + 1]);
+      if (aligns) {
+        const rawHeaders = splitTableCells(line, at);
+        if (rawHeaders.length === aligns.length) {
+          paragraph = null; list = null;
+          const headers: TableHeaderCell[] = rawHeaders.map((cell, idx) => {
+            const segments: Segment[] = [];
+            inline(cell.raw, cell.start, segments, { unescapePipe: true });
+            return { start: cell.start, align: aligns[idx], segments };
+          });
+          const rows: TableRow[] = [];
+          let j = i + 2;
+          while (j < lines.length) {
+            const rowLine = lines[j];
+            if (
+              !rowLine.trim() ||
+              FENCE.test(rowLine) ||
+              HEADING.test(rowLine) ||
+              HR.test(rowLine) ||
+              BLOCKQUOTE.test(rowLine) ||
+              !hasUnescapedPipe(rowLine)
+            ) {
+              break;
+            }
+            const rawCells = splitTableCells(rowLine, offsets[j]);
+            const cells: TableCell[] = [];
+            for (let c = 0; c < aligns.length; c += 1) {
+              const rawCell = rawCells[c];
+              if (rawCell) {
+                const segments: Segment[] = [];
+                inline(rawCell.raw, rawCell.start, segments, { unescapePipe: true });
+                cells.push({ start: rawCell.start, segments });
+              } else {
+                cells.push({ start: offsets[j] + rowLine.length, segments: [] });
+              }
+            }
+            rows.push({ start: offsets[j], cells });
+            j += 1;
+          }
+          blocks.push({ kind: "table", start: at, headers, rows });
+          i = j;
+          continue;
+        }
+      }
+    }
+
+    if (HR.test(line)) {
+      paragraph = null; list = null;
+      blocks.push({ kind: "hr", start: at });
+      i += 1;
+      continue;
+    }
+
+    const heading = HEADING.exec(line);
+    if (heading) {
+      paragraph = null; list = null;
+      const segments: Segment[] = [];
+      inline(line.slice(heading[0].length), at + heading[0].length, segments);
+      blocks.push({ kind: "h", level: heading[1].length as HeadingLevel, start: at, segments });
+      i += 1;
+      continue;
+    }
+
+    if (BLOCKQUOTE.test(line) && depth < 4) {
+      paragraph = null; list = null;
+      const innerLines: string[] = [];
+      const innerOffsets: number[] = [];
+      let j = i;
+      while (j < lines.length && BLOCKQUOTE.test(lines[j])) {
+        const match = BLOCKQUOTE.exec(lines[j])!;
+        innerLines.push(lines[j].slice(match[0].length));
+        innerOffsets.push(offsets[j] + match[0].length);
+        j += 1;
+      }
+      const innerBlocks = parseBlocks(innerLines, innerOffsets, sourceLength, depth + 1);
+      blocks.push({ kind: "blockquote", start: at, blocks: innerBlocks });
+      i = j;
+      continue;
+    }
+
     const item = LIST.exec(line);
     if (item) {
       paragraph = null;
       const kind = item[2].endsWith(".") ? "ol" : "ul";
-      if (!list || list.kind !== kind) { list = { kind, start: at, first: kind === "ol" ? parseInt(item[2], 10) : 1, items: [] }; blocks.push(list); }
+      if (!list || list.kind !== kind) {
+        list = { kind, start: at, first: kind === "ol" ? parseInt(item[2], 10) : 1, items: [] };
+        blocks.push(list);
+      }
       const segments: Segment[] = [];
       inline(line.slice(item[0].length), at + item[0].length, segments);
       list.items.push({ start: at, segments });
       i += 1;
       continue;
     }
-    const heading = HEADING.exec(line);
-    if (heading) {
-      list = null;
-      paragraph = { kind: "h", start: at, segments: [] };
-      inline(line.slice(heading[0].length), at + heading[0].length, paragraph.segments);
-      blocks.push(paragraph);
-      paragraph = null;
-      i += 1;
-      continue;
-    }
+
     // A plain line after a list item continues that item; otherwise it continues or opens a paragraph.
     const target = list ? list.items[list.items.length - 1].segments : paragraph?.segments;
     if (target) {
@@ -105,6 +533,19 @@ export function parseMarkdown(source: string): Block[] {
   return blocks;
 }
 
+export function parseMarkdown(source: string): Block[] {
+  const rawLines = source.split("\n");
+  const lines: string[] = [];
+  const offsets: number[] = [];
+  let at = 0;
+  for (const rawLine of rawLines) {
+    offsets.push(at);
+    lines.push(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
+    at += rawLine.length + 1;
+  }
+  return parseBlocks(lines, offsets, source.length, 0);
+}
+
 /* The reveal clock ------------------------------------------------------------------------------------------------ */
 
 const isSpace = (char: string | undefined) => char === " " || char === "\n" || char === "\t";
@@ -116,10 +557,36 @@ function wordEnd(text: string, from: number) {
   return i;
 }
 
+function isPartialTableDelimiter(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.length > 0 && /^\|?[\s:|-]+$/.test(trimmed) && (trimmed.includes("|") || trimmed.includes("-"));
+}
+
+function isPreviousLineInTable(text: string, lineStart: number): boolean {
+  if (lineStart <= 0) return false;
+  const prevEnd = lineStart - 1;
+  const prevStart = text.lastIndexOf("\n", prevEnd - 1) + 1;
+  const prevLine = text.slice(prevStart, prevEnd);
+  if (parseTableAlignments(prevLine)) return true;
+  if (!hasUnescapedPipe(prevLine)) return false;
+  // Walk back up to 24 table body rows to check if anchored by a delimiter row.
+  let cursor = prevStart;
+  for (let steps = 0; steps < 24 && cursor > 0; steps += 1) {
+    const end = cursor - 1;
+    const start = text.lastIndexOf("\n", end - 1) + 1;
+    const candidate = text.slice(start, end);
+    if (parseTableAlignments(candidate)) return true;
+    if (!candidate.trim() || !hasUnescapedPipe(candidate)) return false;
+    cursor = start;
+  }
+  return false;
+}
+
 /**
  * Where the next chunk ends: `words` whole words after `from`. A word still arriving waits for the next tick, a code
- * fence shows as a whole line, and a list marker or heading mark never shows without its first word, so no block
- * changes shape after it appears.
+ * fence shows as a whole line, GFM table headers + delimiters and table rows reveal atomically without flashing raw
+ * pipes, and a list marker, blockquote, horizontal rule, or heading mark never shows without its first word, so no
+ * block changes shape after it appears.
  */
 export function nextCut(text: string, from: number, words: number, final: boolean): number {
   let i = from;
@@ -130,15 +597,82 @@ export function nextCut(text: string, from: number, words: number, final: boolea
     i = j;
   }
   if (i <= from) return from;
-  for (let guard = 0; guard < 4; guard += 1) {
+  for (let guard = 0; guard < 6; guard += 1) {
     const lineStart = text.lastIndexOf("\n", i - 1) + 1;
     const newline = text.indexOf("\n", lineStart);
     const lineEnd = newline === -1 ? text.length : newline;
-    if (FENCE.test(text.slice(lineStart, lineEnd))) {
+    const line = text.slice(lineStart, lineEnd);
+
+    if (FENCE.test(line)) {
       if (newline !== -1) return Math.max(i, newline + 1);
       return final ? text.length : Math.max(from, lineStart);
     }
-    if (/^\s*(\d+\.|[-*]|#{1,4})\s*$/.test(text.slice(lineStart, i))) {
+
+    // Horizontal rule: wait while partial (e.g. `--` before `\n`), reveal whole line once complete.
+    if (/^\s*([-*_])\1{0,2}\s*$/.test(line) && !final && newline === -1) {
+      return Math.max(from, lineStart);
+    }
+    if (HR.test(line)) {
+      if (newline !== -1) return Math.max(i, newline + 1);
+      return final ? text.length : Math.max(from, lineStart);
+    }
+
+    // GFM table streaming protection: never flash raw pipes from partial headers, delimiters, or rows.
+    const startsWithPipe = line.trimStart().startsWith("|");
+    const hasPipe = startsWithPipe || hasUnescapedPipe(line);
+    if (hasPipe || isPartialTableDelimiter(line)) {
+      // 1. Continuation body row inside an active table: reveal one complete row at a time.
+      if (isPreviousLineInTable(text, lineStart)) {
+        if (newline !== -1) return Math.max(i, newline + 1);
+        return final ? text.length : Math.max(from, lineStart);
+      }
+
+      // 2. Delimiter or partial delimiter line: hold before the header row if incomplete, or snap past delimiter if complete.
+      if (parseTableAlignments(line) || isPartialTableDelimiter(line)) {
+        const prevEnd = lineStart > 0 ? lineStart - 1 : -1;
+        const prevStart = prevEnd >= 0 ? text.lastIndexOf("\n", prevEnd - 1) + 1 : -1;
+        const prevLine = prevEnd >= 0 ? text.slice(prevStart, prevEnd) : "";
+        const prevIsHeaderCandidate = prevEnd >= 0 && hasUnescapedPipe(prevLine);
+        if (parseTableAlignments(line)) {
+          if (newline !== -1) return Math.max(i, newline + 1);
+          return final ? text.length : Math.max(from, prevIsHeaderCandidate ? prevStart : lineStart);
+        }
+        if (newline === -1 && !final && prevIsHeaderCandidate) {
+          return Math.max(from, prevStart);
+        }
+      }
+
+      // 3. Potential table header row: wait until delimiter row confirms or refutes a table.
+      if (hasPipe) {
+        if (newline === -1) {
+          if (final) return text.length;
+          if (startsWithPipe) return Math.max(from, lineStart);
+          // Even without leading pipe, hold a partial pipe line until newline arrives so `A | B\n--- | ---` never flashes.
+          return Math.max(from, lineStart);
+        }
+        const nextLineStart = newline + 1;
+        const nextNewline = text.indexOf("\n", nextLineStart);
+        const nextLineEnd = nextNewline === -1 ? text.length : nextNewline;
+        const nextLine = text.slice(nextLineStart, nextLineEnd);
+
+        if (nextLine.length === 0 && !final) {
+          return Math.max(from, lineStart);
+        }
+        const aligns = parseTableAlignments(nextLine);
+        if (aligns) {
+          const headerCells = splitTableCells(line, 0);
+          if (headerCells.length === aligns.length) {
+            if (nextNewline !== -1) return Math.max(i, nextNewline + 1);
+            return final ? text.length : Math.max(from, lineStart);
+          }
+        }
+        if (nextNewline === -1 && !final && isPartialTableDelimiter(nextLine)) {
+          return Math.max(from, lineStart);
+        }
+      }
+    }
+
+    if (/^\s*(\d+\.|[-*+]|#{1,6}|>)\s*$/.test(text.slice(lineStart, i))) {
       const end = wordEnd(text, i);
       if (end >= text.length && !final) return Math.max(from, lineStart);
       i = end;
@@ -149,9 +683,49 @@ export function nextCut(text: string, from: number, words: number, final: boolea
   return i;
 }
 
-/** Markdown to plain text for copying: citations and markers drop out. */
+function segmentsToPlainText(segments: Segment[]): string {
+  let out = "";
+  for (const segment of segments) {
+    if ("cite" in segment) continue;
+    if ("link" in segment) {
+      out += segmentsToPlainText(segment.segments);
+    } else {
+      out += segment.text;
+    }
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+function blocksToPlainText(blocks: Block[]): string {
+  const parts: string[] = [];
+  for (const block of blocks) {
+    if (block.kind === "hr") continue;
+    if (block.kind === "p" || block.kind === "h") {
+      const text = segmentsToPlainText(block.segments);
+      if (text) parts.push(text);
+    } else if (block.kind === "blockquote") {
+      const inner = blocksToPlainText(block.blocks);
+      if (inner) parts.push(inner);
+    } else if (block.kind === "code") {
+      parts.push(block.code);
+    } else if (block.kind === "ol") {
+      parts.push(block.items.map((item, idx) => `${block.first + idx}. ${segmentsToPlainText(item.segments)}`).join("\n"));
+    } else if (block.kind === "ul") {
+      parts.push(block.items.map(item => `- ${segmentsToPlainText(item.segments)}`).join("\n"));
+    } else if (block.kind === "table") {
+      const lines = [
+        block.headers.map(h => segmentsToPlainText(h.segments)).join("\t"),
+        ...block.rows.map(row => row.cells.map(c => segmentsToPlainText(c.segments)).join("\t")),
+      ];
+      parts.push(lines.join("\n"));
+    }
+  }
+  return parts.join("\n\n").trim();
+}
+
+/** Markdown to plain text for copying: citations, formatting markers, and table pipes drop out cleanly. */
 export function plainText(markdown: string) {
-  return markdown.replace(/ ?\[\d{1,2}\]/g, "").replace(/\*\*/g, "").replace(/`(?!``)/g, "").trim();
+  return blocksToPlainText(parseMarkdown(markdown));
 }
 
 export const domainOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
@@ -206,19 +780,31 @@ function SourcePreview({ source, n }: { source: ChatSource; n: number }) {
 
 function CiteChip({ n, source, fresh }: { n: number; source?: ChatSource; fresh: boolean }) {
   const className = [styles.cite, fresh ? styles.chunk : ""].filter(Boolean).join(" ");
-  if (!source) return <span className={className} data-missing="">{n}</span>;
+  const href = source ? safeHref(source.url) : null;
+  if (!source || !href) return <span className={className} data-missing="">{n}</span>;
   return <HoverCard side="top" align="center" openDelay={220} className={styles.sourceCard} content={<SourcePreview source={source} n={n} />}>
-    <a className={className} href={source.url} target="_blank" rel="noreferrer" aria-label={`Source ${n}: ${source.title}, ${domainOf(source.url)}`}>{n}</a>
+    <a className={className} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Source ${n}: ${source.title}, ${domainOf(source.url)}`}>{n}</a>
   </HoverCard>;
 }
 
 function Segments({ segments, marks, sources }: { segments: Segment[]; marks?: number[]; sources: ChatSource[] }) {
-  return segments.map(segment => {
-    if ("cite" in segment) return <CiteChip key={`c${segment.start}`} n={segment.cite} source={sources[segment.cite - 1]} fresh={!!marks} />;
+  return segments.map((segment, idx) => {
+    if ("cite" in segment) return <CiteChip key={`c${segment.start}-${idx}`} n={segment.cite} source={sources[segment.cite - 1]} fresh={!!marks} />;
+    if ("link" in segment) {
+      return <a key={`l${segment.start}-${idx}`} className={styles.mdLink} href={segment.href} target="_blank" rel="noopener noreferrer">
+        <Segments segments={segment.segments} marks={marks} sources={sources} />
+      </a>;
+    }
     const body = pieces(segment.text, segment.start, marks);
-    if (segment.code) return <code key={segment.start} className={styles.inlineCode}>{body}</code>;
-    if (segment.strong) return <strong key={segment.start} className={styles.strong}>{body}</strong>;
-    return <span key={segment.start}>{body}</span>;
+    if (segment.code) return <code key={`${segment.start}-${idx}`} className={styles.inlineCode}>{body}</code>;
+    let node: ReactNode = body;
+    if (segment.strong) node = <strong className={styles.strong}>{node}</strong>;
+    if (segment.italic) node = <em className={styles.em}>{node}</em>;
+    if (segment.del) node = <del className={styles.del}>{node}</del>;
+    if (segment.strong || segment.italic || segment.del) {
+      return <span key={`${segment.start}-${idx}`}>{node}</span>;
+    }
+    return <span key={`${segment.start}-${idx}`}>{body}</span>;
   });
 }
 
@@ -230,6 +816,75 @@ function CodeBlock({ block, marks }: { block: Extract<Block, { kind: "code" }>; 
     </div>
     <pre className={styles.codePre}><code>{pieces(block.code, block.codeStart, marks, highlight)}</code></pre>
   </div>;
+}
+
+function HeadingBlock({ block, marks, sources }: { block: Extract<Block, { kind: "h" }>; marks?: number[]; sources: ChatSource[] }) {
+  const content = <Segments segments={block.segments} marks={marks} sources={sources} />;
+  const props = { className: styles.heading, "data-level": block.level };
+  switch (block.level) {
+    case 1: return <h1 {...props}>{content}</h1>;
+    case 2: return <h2 {...props}>{content}</h2>;
+    case 3: return <h3 {...props}>{content}</h3>;
+    case 4: return <h4 {...props}>{content}</h4>;
+    case 5: return <h5 {...props}>{content}</h5>;
+    case 6: return <h6 {...props}>{content}</h6>;
+  }
+}
+
+function alignClass(align: TableAlign): string | undefined {
+  if (align === "left") return styles.alignLeft;
+  if (align === "center") return styles.alignCenter;
+  if (align === "right") return styles.alignRight;
+  return undefined;
+}
+
+function TableBlock({ block, marks, sources }: { block: Extract<Block, { kind: "table" }>; marks?: number[]; sources: ChatSource[] }) {
+  return <ScrollArea axis="horizontal" className={[styles.tableWrap, marks ? styles.chunk : ""].filter(Boolean).join(" ")}>
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          {block.headers.map((header, idx) => (
+            <th key={`${header.start}-${idx}`} className={alignClass(header.align)} data-align={header.align ?? undefined}>
+              <Segments segments={header.segments} marks={marks} sources={sources} />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {block.rows.map((row, rowIdx) => (
+          <tr key={`${row.start}-${rowIdx}`} className={marks ? styles.chunk : undefined}>
+            {row.cells.map((cell, cellIdx) => {
+              const align = block.headers[cellIdx]?.align ?? null;
+              return (
+                <td key={`${cell.start}-${cellIdx}`} className={alignClass(align)} data-align={align ?? undefined}>
+                  <Segments segments={cell.segments} marks={marks} sources={sources} />
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </ScrollArea>;
+}
+
+function Blocks({ blocks, marks, sources }: { blocks: Block[]; marks?: number[]; sources: ChatSource[] }) {
+  return blocks.map(block => {
+    if (block.kind === "code") return <CodeBlock key={`code${block.start}`} block={block} marks={marks} />;
+    if (block.kind === "hr") return <hr key={`hr${block.start}`} className={styles.hr} />;
+    if (block.kind === "blockquote") {
+      return <blockquote key={`bq${block.start}`} className={styles.blockquote}>
+        <Blocks blocks={block.blocks} marks={marks} sources={sources} />
+      </blockquote>;
+    }
+    if (block.kind === "table") return <TableBlock key={`table${block.start}`} block={block} marks={marks} sources={sources} />;
+    if (block.kind === "h") return <HeadingBlock key={`h${block.start}`} block={block} marks={marks} sources={sources} />;
+    if (block.kind === "p") return <p key={`p${block.start}`} className={styles.paragraph}><Segments segments={block.segments} marks={marks} sources={sources} /></p>;
+    const items = block.items.map(item => <li key={item.start} className={marks ? styles.chunk : undefined}><Segments segments={item.segments} marks={marks} sources={sources} /></li>);
+    return block.kind === "ol"
+      ? <ol key={`ol${block.start}`} className={styles.list} start={block.first !== 1 ? block.first : undefined}>{items}</ol>
+      : <ul key={`ul${block.start}`} className={styles.list}>{items}</ul>;
+  });
 }
 
 export interface MarkdownProps {
@@ -244,15 +899,6 @@ export interface MarkdownProps {
 export const Markdown = memo(function Markdown({ source, shown, marks, sources = [] }: MarkdownProps) {
   const blocks = parseMarkdown(shown === undefined ? source : source.slice(0, shown));
   return <div className={styles.markdown}>
-    {blocks.map(block => {
-      if (block.kind === "code") return <CodeBlock key={`code${block.start}`} block={block} marks={marks} />;
-      if (!("items" in block)) return block.kind === "h"
-        ? <h3 key={`h${block.start}`} className={styles.heading}><Segments segments={block.segments} marks={marks} sources={sources} /></h3>
-        : <p key={`p${block.start}`} className={styles.paragraph}><Segments segments={block.segments} marks={marks} sources={sources} /></p>;
-      const items = block.items.map(item => <li key={item.start} className={marks ? styles.chunk : undefined}><Segments segments={item.segments} marks={marks} sources={sources} /></li>);
-      return block.kind === "ol"
-        ? <ol key={`ol${block.start}`} className={styles.list} start={block.first !== 1 ? block.first : undefined}>{items}</ol>
-        : <ul key={`ul${block.start}`} className={styles.list}>{items}</ul>;
-    })}
+    <Blocks blocks={blocks} marks={marks} sources={sources} />
   </div>;
 });

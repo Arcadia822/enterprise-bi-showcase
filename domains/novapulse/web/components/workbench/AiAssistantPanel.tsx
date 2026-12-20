@@ -11,7 +11,6 @@ import {
   type ChatSuggestion,
 } from '@local-bi/ui-kit/arc/blocks/ai-chat/ai-chat.tsx';
 import {
-  ClaudeMark,
   PostgresqlMark,
 } from '@local-bi/ui-kit/arc/blocks/ai-chat/ai-chat-marks.tsx';
 import type { Locale } from '@local-bi/contracts';
@@ -609,8 +608,6 @@ export function AiAssistantPanel() {
       {
         id: 'novapulse-maas-agent',
         name: locale === 'zh' ? 'NovaPulse 经营助手' : 'NovaPulse AI Assistant',
-        mark: ClaudeMark,
-        color: 'var(--tone-sky)',
       },
     ],
     [locale],

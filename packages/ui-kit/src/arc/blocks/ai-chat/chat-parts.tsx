@@ -106,6 +106,7 @@ export function useHeightFlip(ref: RefObject<HTMLElement | null>, key: string, r
 
 export function ModelMark({ model, className }: { model: ChatModel; className?: string }) {
   const Mark = model.mark;
+  if (!Mark) return null;
   return <Mark className={cx(styles.mark, className)} style={model.color ? { color: model.color } : undefined} aria-hidden="true" title="" />;
 }
 
@@ -181,9 +182,9 @@ export function ReplyHead({ model, reasoning, thinking, thoughtFor, reduced, loc
         ? (isZh ? "已完成思考" : "Thought briefly")
         : model.name;
   const foldable = !!reasoning && !thinking || (thinking && !!reasoning);
-  return <div className={styles.reasoning}>
+  return <div className={styles.reasoning} data-no-mark={!model.mark ? "true" : undefined}>
     <div className={styles.replyHead}>
-      <Tooltip content={model.name}><span className={styles.replyMark}><ModelMark model={model} /></span></Tooltip>
+      {model.mark && <Tooltip content={model.name}><span className={styles.replyMark}><ModelMark model={model} /></span></Tooltip>}
       <button type="button" className={styles.thoughtButton} aria-expanded={foldable ? open : undefined} aria-controls={open ? panelId : undefined} disabled={!foldable} onClick={() => setOpen(!open)}>
         <Swap swapKey={thinking ? "thinking" : label} reduced={reduced}>{thinking ? <TextShimmer>{thinkingText}</TextShimmer> : label}</Swap>
         <ChevronRight className={styles.thoughtChevron} data-open={open || undefined} data-hidden={!foldable || undefined} size={14} strokeWidth={1.75} aria-hidden="true" />
