@@ -1,0 +1,136 @@
+.root {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+}
+
+.list {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: var(--control-height-sm);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: 0 var(--space-3);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+
+.root[data-size="sm"] .tab {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--ring, var(--accent-strong));
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover:not([data-state="active"]):not(:disabled) {
+    background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.tab:active:not(:disabled) {
+  color: var(--foreground);
+}
+
+.tab[data-state="active"] {
+  background: color-mix(in oklab, var(--foreground) 7.5%, transparent);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+.tab:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.count {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.tab[data-state="active"] .count {
+  color: var(--text-secondary);
+}
+
+:global(:root[data-theme="dark"]) .tab[data-state="active"] {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global(:root[data-theme="dark"]) .tab:hover:not([data-state="active"]):not(:disabled) {
+    background: color-mix(in oklab, var(--foreground) 6%, transparent);
+    color: var(--foreground);
+  }
+}
+
+:global(:root[data-contrast="high"]) .tab[data-state="active"] {
+  background: color-mix(in oklab, var(--foreground) 13%, transparent);
+  color: var(--foreground);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global(:root[data-contrast="high"]) .tab:hover:not([data-state="active"]):not(:disabled) {
+    background: color-mix(in oklab, var(--foreground) 7%, transparent);
+    color: var(--foreground);
+  }
+}
+
+:global(:root[data-reduce-motion="true"]) .tab {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

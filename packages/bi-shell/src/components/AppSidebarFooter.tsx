@@ -11,6 +11,7 @@ import {
   Monitor,
   Moon,
   Settings,
+  ShieldCheck,
   Sun,
   SunMoon,
 } from 'lucide-react';
@@ -22,6 +23,8 @@ import {
   PopoverTrigger,
 } from '@local-bi/ui-kit/arc/popover/popover.tsx';
 import { ScrollArea } from '@local-bi/ui-kit/arc/scroll-area';
+import { useOptionalScreenShell } from '@local-bi/ui-kit/arc/screen-shell/screen-shell.tsx';
+import { Tooltip } from '@local-bi/ui-kit/arc/tooltip/tooltip.tsx';
 import type { Appearance } from '@local-bi/ui-kit/theme/factory-themes';
 import { AgentAccessDialog } from './AgentAccessDialog.tsx';
 import type { SettingsSectionId, SettingsUserDisplay } from './SettingsModal.tsx';
@@ -140,32 +143,57 @@ export interface AppSidebarFooterCollapsedProps {
   readonly brandName: string;
   readonly locale: Locale;
   readonly onOpenSettings: (section?: SettingsSectionId) => void;
+  readonly onOpenPermissions?: () => void;
+  readonly permissionsActive?: boolean;
   readonly supportsMcpWrite?: boolean;
+  /** Enable AI/Agent access entry & dialog. Set false for zero-residue no-AI applications. Default true. */
+  readonly aiEnabled?: boolean;
 }
 
 export function AppSidebarFooterCollapsed({
   brandName,
   locale,
   onOpenSettings,
+  onOpenPermissions,
+  permissionsActive = false,
   supportsMcpWrite = true,
+  aiEnabled = true,
 }: AppSidebarFooterCollapsedProps) {
   const [agentOpen, setAgentOpen] = useState(false);
   const isZh = locale === 'zh';
   const settingsLabel = isZh ? '设置 (⌘,)' : 'Settings (⌘,)';
+  const permissionsLabel = isZh ? '权限管理' : 'Permissions';
   const agentLabel = isZh ? `使用我的 Agent 访问 ${brandName}` : `Use my Agent with ${brandName}`;
 
   return (
     <div className={styles.collapsedWrap}>
-      <button
-        type="button"
-        className={styles.gearBtn}
-        onClick={() => setAgentOpen(true)}
-        aria-label={agentLabel}
-        title={agentLabel}
-        data-agent-access-banner=""
-      >
-        <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      {aiEnabled ? (
+        <button
+          type="button"
+          className={styles.gearBtn}
+          onClick={() => setAgentOpen(true)}
+          aria-label={agentLabel}
+          title={agentLabel}
+          data-agent-access-banner=""
+        >
+          <Bot size={16} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      ) : null}
+      {onOpenPermissions ? (
+        <Tooltip content={permissionsLabel} side="right">
+          <button
+            type="button"
+            className={styles.permissionsCollapsedBtn}
+            onClick={onOpenPermissions}
+            aria-label={permissionsLabel}
+            data-testid="sidebar-permissions-nav-collapsed"
+            data-active={permissionsActive ? 'true' : undefined}
+            aria-current={permissionsActive ? 'page' : undefined}
+          >
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </Tooltip>
+      ) : null}
       <button
         type="button"
         className={styles.gearBtn}
@@ -176,13 +204,15 @@ export function AppSidebarFooterCollapsed({
       >
         <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
-      <AgentAccessDialog
-        open={agentOpen}
-        onOpenChange={setAgentOpen}
-        locale={locale}
-        brandName={brandName}
-        supportsWriteScope={supportsMcpWrite}
-      />
+      {aiEnabled ? (
+        <AgentAccessDialog
+          open={agentOpen}
+          onOpenChange={setAgentOpen}
+          locale={locale}
+          brandName={brandName}
+          supportsWriteScope={supportsMcpWrite}
+        />
+      ) : null}
     </div>
   );
 }
@@ -196,6 +226,8 @@ export interface AppSidebarFooterProps {
   readonly appearance: Appearance;
   readonly onAppearanceChange: (next: Appearance) => void;
   readonly onOpenSettings: (section?: SettingsSectionId) => void;
+  readonly onOpenPermissions?: () => void;
+  readonly permissionsActive?: boolean;
   readonly onLogout?: () => void | Promise<void>;
   readonly signingOut?: boolean;
   readonly authEnabled?: boolean;
@@ -203,6 +235,8 @@ export interface AppSidebarFooterProps {
   readonly statusPageUrl?: string | null;
   readonly onOpenStatus?: () => void;
   readonly supportsMcpWrite?: boolean;
+  /** Enable AI/Agent access entry & dialog. Set false for zero-residue no-AI applications. Default true. */
+  readonly aiEnabled?: boolean;
 }
 
 export function AppSidebarFooter({
@@ -214,6 +248,8 @@ export function AppSidebarFooter({
   appearance,
   onAppearanceChange,
   onOpenSettings,
+  onOpenPermissions,
+  permissionsActive = false,
   onLogout,
   signingOut = false,
   authEnabled = true,
@@ -221,11 +257,13 @@ export function AppSidebarFooter({
   statusPageUrl,
   onOpenStatus,
   supportsMcpWrite = true,
+  aiEnabled = true,
 }: AppSidebarFooterProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const screenShell = useOptionalScreenShell();
 
   useEffect(() => {
     setAvatarError(false);
@@ -247,24 +285,51 @@ export function AppSidebarFooter({
   ];
 
   const bannerTitle = isZh ? '使用我的 Agent' : 'Use Your Agent';
-  const bannerSub = isZh ? `访问 ${brandName}` : `Connect to ${brandName}`;
   const externalStatusUrl = resolveConfiguredStatusPageUrl(statusPageUrl);
   const showStatusEntry = Boolean(externalStatusUrl || onOpenStatus);
 
   return (
     <div className={styles.footerStack}>
-      <button
-        type="button"
-        className={styles.agentBanner}
-        onClick={() => setAgentOpen(true)}
-        data-agent-access-banner=""
-      >
-        <span className={styles.agentBannerText}>
+      {aiEnabled ? (
+        <button
+          type="button"
+          className={styles.agentBanner}
+          onClick={() => setAgentOpen(true)}
+          data-agent-access-banner=""
+        >
+          <Bot size={14} strokeWidth={1.75} className={styles.agentBannerIcon} aria-hidden="true" />
           <span className={styles.agentBannerTitle}>{bannerTitle}</span>
-          <span className={styles.agentBannerSub}>{bannerSub}</span>
-        </span>
-        <ArrowUpRight size={14} strokeWidth={1.75} className={styles.agentBannerChevron} aria-hidden="true" />
-      </button>
+          <ArrowUpRight size={14} strokeWidth={1.75} className={styles.agentBannerChevron} aria-hidden="true" />
+        </button>
+      ) : null}
+
+      {onOpenPermissions ? (
+        <div className={styles.permissionsWrap} data-testid="sidebar-permissions-slot">
+          <button
+            type="button"
+            className={styles.permissionsNavBtn}
+            data-testid="sidebar-permissions-nav"
+            data-active={permissionsActive ? 'true' : undefined}
+            aria-current={permissionsActive ? 'page' : undefined}
+            onClick={() => {
+              if (screenShell?.compact) {
+                screenShell.closeSidebar();
+              }
+              onOpenPermissions();
+            }}
+          >
+            <ShieldCheck
+              size={15}
+              strokeWidth={1.75}
+              className={styles.permissionsNavIcon}
+              aria-hidden="true"
+            />
+            <span className={styles.permissionsNavLabel}>
+              {isZh ? '权限管理' : 'Permissions'}
+            </span>
+          </button>
+        </div>
+      ) : null}
 
       <div className={styles.footerRow}>
         <Popover
@@ -294,12 +359,7 @@ export function AppSidebarFooter({
                   initials
                 )}
               </span>
-              <span className={styles.userIdentity}>
-                <span className={styles.userName}>{user.displayName}</span>
-                {user.department ? (
-                  <span className={styles.userDept}>{user.department}</span>
-                ) : null}
-              </span>
+              <span className={styles.userName}>{user.displayName}</span>
             </button>
           </PopoverTrigger>
 
@@ -311,6 +371,7 @@ export function AppSidebarFooter({
           >
             <ScrollArea
               axis="vertical"
+              overscroll="contain"
               className={styles.menuScroll}
               viewportClassName={styles.menuScrollViewport}
             >
@@ -456,7 +517,12 @@ export function AppSidebarFooter({
                     locale={locale}
                     statusPageUrl={statusPageUrl}
                     onOpenStatus={onOpenStatus}
-                    onAfterSelect={() => setMenuOpen(false)}
+                    onAfterSelect={() => {
+                      setMenuOpen(false);
+                      if (screenShell?.compact) {
+                        screenShell.closeSidebar();
+                      }
+                    }}
                   />
                 </>
               )}
@@ -497,13 +563,15 @@ export function AppSidebarFooter({
         </button>
       </div>
 
-      <AgentAccessDialog
-        open={agentOpen}
-        onOpenChange={setAgentOpen}
-        locale={locale}
-        brandName={brandName}
-        supportsWriteScope={supportsMcpWrite}
-      />
+      {aiEnabled ? (
+        <AgentAccessDialog
+          open={agentOpen}
+          onOpenChange={setAgentOpen}
+          locale={locale}
+          brandName={brandName}
+          supportsWriteScope={supportsMcpWrite}
+        />
+      ) : null}
     </div>
   );
 }

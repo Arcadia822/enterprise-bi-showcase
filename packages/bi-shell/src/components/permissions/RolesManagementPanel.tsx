@@ -295,6 +295,7 @@ export function RolesManagementPanel({
                       ) : (
                         <ScrollArea
                           axis="vertical"
+                          overscroll="contain"
                           className={styles.membersPopoverScroll}
                           data-testid={`role-members-scroll-${role.id}`}
                         >

@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { KeyRound, Loader2, Moon, Sun, UserRound, UserRoundX } from 'lucide-react';
-import type {
-  AuthProviderId,
-  AuthProvidersResponse,
-  BiDomainPlugin,
-  BiShellAuthPhase,
-  BiShellGuestLoginResult,
-  BiShellLoginOptions,
-  BiShellNotice,
-  Locale,
+import {
+  resolveBrandName,
+  type AuthProviderId,
+  type AuthProvidersResponse,
+  type BiDomainPlugin,
+  type BiShellAuthPhase,
+  type BiShellGuestLoginResult,
+  type BiShellLoginOptions,
+  type BiShellNotice,
+  type Locale,
+  type MockPersonaRoleTone,
+  type MockPersonaSummary,
 } from '@local-bi/contracts';
 import { Button } from '@local-bi/ui-kit/arc/button/button.tsx';
 import { ScreenShellMark } from '@local-bi/ui-kit/arc/screen-shell/screen-shell.tsx';
@@ -89,6 +92,97 @@ function resolveAccountInitials(displayName: string): string {
     return `${first}${second}`.toUpperCase() || '?';
   }
   return (Array.from(trimmed)[0] ?? '?').toUpperCase();
+}
+
+export interface ResolvedPersonaRoleBadge {
+  readonly label: string;
+  readonly tone: MockPersonaRoleTone;
+}
+
+const VALID_PERSONA_ROLE_TONES = new Set<MockPersonaRoleTone>([
+  'neutral',
+  'info',
+  'warning',
+  'danger',
+  'success',
+  'accent',
+]);
+
+function sanitizePersonaRoleText(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+}
+
+function formatFallbackRoleCode(code: string, locale: Locale): string {
+  const cleaned = sanitizePersonaRoleText(code);
+  if (!cleaned) return '';
+  const normalized = cleaned.toLowerCase();
+  const isZh = locale === 'zh';
+  if (normalized === 'platform_admin' || normalized === 'admin') {
+    return isZh ? '管理员' : 'Admin';
+  }
+  if (normalized === 'platform_user' || normalized === 'member' || normalized === 'user') {
+    return isZh ? '成员' : 'Member';
+  }
+  return normalized
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
+export function resolvePersonaRoleBadge(
+  persona: Partial<Pick<MockPersonaSummary, 'role' | 'roleLabel' | 'roleTone' | 'roles'>> | null | undefined,
+  locale: Locale,
+): ResolvedPersonaRoleBadge | null {
+  if (!persona || typeof persona !== 'object') {
+    return null;
+  }
+  const cleanRoles = Array.isArray(persona.roles)
+    ? persona.roles.map(sanitizePersonaRoleText).filter(Boolean)
+    : [];
+  const cleanRole = sanitizePersonaRoleText(persona.role);
+  const hasPlatformAdmin = cleanRoles.some((r) => r.toLowerCase() === 'platform_admin');
+  const isAdmin = hasPlatformAdmin || cleanRole.toLowerCase() === 'platform_admin';
+  const defaultTone: MockPersonaRoleTone = isAdmin ? 'accent' : 'neutral';
+  const tone: MockPersonaRoleTone =
+    typeof persona.roleTone === 'string' &&
+    VALID_PERSONA_ROLE_TONES.has(persona.roleTone as MockPersonaRoleTone)
+      ? (persona.roleTone as MockPersonaRoleTone)
+      : defaultTone;
+
+  if (persona.roleLabel !== undefined && persona.roleLabel !== null) {
+    let label = '';
+    if (typeof persona.roleLabel === 'string') {
+      label = sanitizePersonaRoleText(persona.roleLabel);
+    } else if (typeof persona.roleLabel === 'object') {
+      const zh = sanitizePersonaRoleText((persona.roleLabel as { zh?: unknown }).zh);
+      const en = sanitizePersonaRoleText((persona.roleLabel as { en?: unknown }).en);
+      label = locale === 'zh' ? zh || en : en || zh;
+    }
+    if (label) {
+      return { label, tone };
+    }
+  }
+
+  if (cleanRole.length > 0) {
+    const label = formatFallbackRoleCode(cleanRole, locale);
+    if (label) {
+      return { label, tone };
+    }
+  }
+
+  if (hasPlatformAdmin) {
+    return { label: locale === 'zh' ? '管理员' : 'Admin', tone };
+  }
+
+  for (const roleItem of cleanRoles) {
+    const label = formatFallbackRoleCode(roleItem, locale);
+    if (label) {
+      return { label, tone };
+    }
+  }
+
+  return null;
 }
 
 const ALLOWLIST_DENIED_COPY = {
@@ -190,6 +284,7 @@ export function AppLoginPage({
   const [loginError, setLoginError] = useState<string | null>(null);
   const [pickingAnotherAccount, setPickingAnotherAccount] = useState<boolean>(false);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState<boolean>(false);
+  const [failedPersonaAvatars, setFailedPersonaAvatars] = useState<Readonly<Record<string, boolean>>>({});
 
   const mockPersonas = useMemo(() => providers?.mockPersonas ?? [], [providers?.mockPersonas]);
   const [selectedPersonaId, setSelectedPersonaId] = useState<string>('');
@@ -237,7 +332,9 @@ export function AppLoginPage({
   const showRememberedCard = Boolean(usableRememberedAccount) && !pickingAnotherAccount;
 
   const isZh = locale === 'zh';
-  const title = copy?.title ?? plugin.brand.name;
+  const brandName = resolveBrandName(plugin.brand.name, locale);
+  const brandMarkSeed = resolveBrandName(plugin.brand.name, plugin.brand.defaultLocale);
+  const title = copy?.title ?? brandName;
   const continueAsPrefix = copy?.continueAsPrefix ?? (isZh ? '以 ' : 'Continue as ');
   const continueAsSuffix = copy?.continueAsSuffix ?? (isZh ? ' 继续' : '');
   const switchAccountLabel = copy?.switchAccount ?? (isZh ? '切换其他账号' : 'Use another account');
@@ -248,13 +345,11 @@ export function AppLoginPage({
     copy?.ssoRedirecting ?? (isZh ? '正在跳转至单点登录…' : 'Redirecting to SSO…');
   const statusPageLabel = copy?.statusPageLabel ?? (isZh ? '服务状态' : 'System Status');
   const builtWithLabel =
-    copy?.builtWithLabel ??
-    plugin.shell?.builtWithLabel?.[locale] ??
-    (isZh ? `${plugin.brand.name} · 统一认证` : `${plugin.brand.name} · Single Sign-On`);
+    copy?.builtWithLabel ?? plugin.shell?.builtWithLabel?.[locale] ?? null;
 
   const resolvePrimarySsoButtonLabel = (): string => {
     if (isMock) {
-      return copy?.ssoButton ?? (isZh ? '进入演示工作台' : 'Enter Showcase Workspace');
+      return copy?.ssoButton ?? (isZh ? '登录' : 'Sign in');
     }
     if (activeProvider === 'feishu') {
       return copy?.ssoButton ?? (isZh ? '使用飞书账号登录' : 'Sign in with Feishu');
@@ -449,7 +544,7 @@ export function AppLoginPage({
 
       <section className={styles.authPanel} aria-label={title}>
         <header className={styles.brandHeader}>
-          {brandLogo ?? <ScreenShellMark name={plugin.brand.name} size={32} />}
+          {brandLogo ?? <ScreenShellMark name={brandMarkSeed} size={32} />}
           <h1 className={styles.title}>{title}</h1>
           {copy?.subtitle ? <p className={styles.subtitle}>{copy.subtitle}</p> : null}
         </header>
@@ -532,8 +627,29 @@ export function AppLoginPage({
                       )}
                     </span>
                     <span className={styles.rememberedIdentity}>
-                      <span className={styles.rememberedPrimaryText}>
-                        {`${continueAsPrefix}${usableRememberedAccount.displayName}${continueAsSuffix}`}
+                      <span className={styles.rememberedPrimaryRow}>
+                        <span className={styles.rememberedPrimaryText}>
+                          {`${continueAsPrefix}${usableRememberedAccount.displayName}${continueAsSuffix}`}
+                        </span>
+                        {(() => {
+                          if (!usableRememberedAccount.personaId) return null;
+                          const matchedPersona = mockPersonas.find(
+                            (p) => p.personaId === usableRememberedAccount.personaId,
+                          );
+                          const badge = matchedPersona
+                            ? resolvePersonaRoleBadge(matchedPersona, locale)
+                            : null;
+                          if (!badge) return null;
+                          return (
+                            <span
+                              className={styles.personaRoleBadge}
+                              data-tone={badge.tone}
+                              data-testid="remembered-account-role-badge"
+                            >
+                              {badge.label}
+                            </span>
+                          );
+                        })()}
                       </span>
                       {usableRememberedAccount.email && (
                         <span className={styles.rememberedEmail}>
@@ -582,19 +698,14 @@ export function AppLoginPage({
                     <div className={styles.personaSection}>
                       <div className={styles.personaHeader}>
                         <p className={styles.personaLabel}>
-                          {isZh ? '选择演示角色身份' : 'Select demo persona'}
+                          {isZh ? '选择账号' : 'Select an account'}
                         </p>
-                        <span className={styles.personaSynthTag}>
-                          {isZh ? '演示身份' : 'Demo'}
-                        </span>
                       </div>
 
                       {mockPersonas.length === 0 ? (
                         <div className={styles.noticeBanner} data-tone="warning">
                           <span>
-                            {isZh
-                              ? '暂无可用的演示身份。'
-                              : 'No demo personas available.'}
+                            {isZh ? '暂无可用账号。' : 'No accounts available.'}
                           </span>
                         </div>
                       ) : (
@@ -603,17 +714,14 @@ export function AppLoginPage({
                           className={styles.personaList}
                           viewportClassName={styles.personaListViewport}
                           role="radiogroup"
-                          aria-label={isZh ? '选择演示角色身份' : 'Select demo persona'}
+                          aria-label={isZh ? '选择账号' : 'Select an account'}
                         >
                           {mockPersonas.map((persona) => {
                             const selected = persona.personaId === activePersonaId;
-                            const roleLabel = persona.roles.includes('platform_admin')
-                              ? isZh
-                                ? '管理员'
-                                : 'Admin'
-                              : isZh
-                                ? '成员'
-                                : 'Member';
+                            const showPersonaAvatar =
+                              Boolean(persona.avatarUrl) &&
+                              !failedPersonaAvatars[persona.personaId];
+                            const roleBadge = resolvePersonaRoleBadge(persona, locale);
                             return (
                               <button
                                 key={persona.personaId}
@@ -626,20 +734,36 @@ export function AppLoginPage({
                                 disabled={busy}
                                 onClick={() => setSelectedPersonaId(persona.personaId)}
                               >
-                                <span className={styles.personaInfo}>
-                                  <span className={styles.personaName}>{persona.displayName}</span>
-                                  <span className={styles.personaDept}>
-                                    {persona.scopeSummary ?? persona.departmentId}
-                                  </span>
-                                </span>
-                                <span className={styles.personaBadges}>
-                                  <span className={styles.personaTag}>{roleLabel}</span>
-                                  {persona.isDemoData && (
-                                    <span className={styles.personaSynthTag}>
-                                      {isZh ? '演示身份' : 'Demo'}
+                                <span className={styles.personaAvatarWrap} aria-hidden="true">
+                                  {showPersonaAvatar ? (
+                                    <img
+                                      src={persona.avatarUrl}
+                                      alt=""
+                                      className={styles.accountAvatarImg}
+                                      referrerPolicy="no-referrer"
+                                      onError={() =>
+                                        setFailedPersonaAvatars((prev) => ({
+                                          ...prev,
+                                          [persona.personaId]: true,
+                                        }))
+                                      }
+                                    />
+                                  ) : (
+                                    <span className={styles.accountAvatarFallback}>
+                                      {resolveAccountInitials(persona.displayName)}
                                     </span>
                                   )}
                                 </span>
+                                <span className={styles.personaName}>{persona.displayName}</span>
+                                {roleBadge ? (
+                                  <span
+                                    className={styles.personaRoleBadge}
+                                    data-tone={roleBadge.tone}
+                                    data-testid={`login-persona-role-${persona.personaId}`}
+                                  >
+                                    {roleBadge.label}
+                                  </span>
+                                ) : null}
                               </button>
                             );
                           })}
@@ -720,35 +844,32 @@ export function AppLoginPage({
         </div>
       </section>
 
-      <footer className={styles.pageFooter}>
-        <span>{builtWithLabel}</span>
-        {(() => {
-          const externalStatusUrl = resolveConfiguredStatusPageUrl(
-            statusPageUrl,
-            statusPageEnvRecord,
-          );
-          if (externalStatusUrl) {
-            return (
-              <>
-                <span className={styles.footerDot} aria-hidden="true">·</span>
-                <a
-                  href={externalStatusUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.statusLink}
-                  data-testid="login-status-page-link"
-                  data-status-link-mode="external"
-                >
-                  <span className={styles.statusDot} aria-hidden="true" />
-                  <span>{statusPageLabel}</span>
-                </a>
-              </>
-            );
-          }
-          if (!onOpenStatus) return null;
-          return (
-            <>
+      {(() => {
+        const externalStatusUrl = resolveConfiguredStatusPageUrl(
+          statusPageUrl,
+          statusPageEnvRecord,
+        );
+        const hasStatus = Boolean(externalStatusUrl || onOpenStatus);
+        if (!builtWithLabel && !hasStatus) return null;
+        return (
+          <footer className={styles.pageFooter}>
+            {builtWithLabel ? <span>{builtWithLabel}</span> : null}
+            {builtWithLabel && hasStatus ? (
               <span className={styles.footerDot} aria-hidden="true">·</span>
+            ) : null}
+            {externalStatusUrl ? (
+              <a
+                href={externalStatusUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.statusLink}
+                data-testid="login-status-page-link"
+                data-status-link-mode="external"
+              >
+                <span className={styles.statusDot} aria-hidden="true" />
+                <span>{statusPageLabel}</span>
+              </a>
+            ) : onOpenStatus ? (
               <a
                 href="/status"
                 className={styles.statusLink}
@@ -762,14 +883,10 @@ export function AppLoginPage({
                 <span className={styles.statusDot} aria-hidden="true" />
                 <span>{statusPageLabel}</span>
               </a>
-            </>
-          );
-        })()}
-      </footer>
-
-      {plugin.brand.disclaimer ? (
-        <div className={styles.disclaimer}>{plugin.brand.disclaimer[locale]}</div>
-      ) : null}
+            ) : null}
+          </footer>
+        );
+      })()}
     </div>
   );
 }

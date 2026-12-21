@@ -55,6 +55,8 @@ export interface AppReportsPageProps {
   readonly modelCatalog?: readonly RoutineModelOption[];
   readonly permissionsCatalog?: DomainPermissionsCatalog | null;
   readonly labels?: Partial<ReportsPageLabels>;
+  /** Enable AI badges & AI synthesis copy. Set false for zero-residue no-AI deployments. Default true. */
+  readonly aiEnabled?: boolean;
 }
 
 function mapRunRecordToUiRun(run: ReportRunRecord): RoutineRun {
@@ -171,13 +173,21 @@ interface ReportRunRichViewProps {
   run: ReportRunRecord;
   locale: Locale;
   surface: 'inline' | 'fullscreen';
+  aiEnabled?: boolean;
 }
 
-function ReportRunRichView({ routine, run, locale, surface }: ReportRunRichViewProps) {
+function ReportRunRichView({
+  routine,
+  run,
+  locale,
+  surface,
+  aiEnabled = true,
+}: ReportRunRichViewProps) {
   const isZh = locale === 'zh';
   const txt = (zh: string, en: string) => (isZh ? zh : en);
   const snapshot = run.snapshot;
   const analysis = run.analysis;
+  const showAiBadge = aiEnabled && run.aiMode === 'llm';
 
   return (
     <div
@@ -185,8 +195,8 @@ function ReportRunRichView({ routine, run, locale, surface }: ReportRunRichViewP
       data-testid={surface === 'fullscreen' ? 'report-run-fullscreen-body' : `report-run-detail-${run.runId}`}
     >
       <div className={styles.runBadges}>
-        <Badge color={run.aiMode === 'llm' ? 'violet' : undefined} tone={run.aiMode === 'llm' ? undefined : 'info'}>
-          {run.aiMode === 'llm' ? (
+        <Badge color={showAiBadge ? 'violet' : undefined} tone={showAiBadge ? undefined : 'info'}>
+          {showAiBadge ? (
             <>
               <Sparkles size={11} strokeWidth={1.8} aria-hidden="true" />
               <span>
@@ -196,7 +206,11 @@ function ReportRunRichView({ routine, run, locale, surface }: ReportRunRichViewP
           ) : (
             <>
               <TableProperties size={11} strokeWidth={1.8} aria-hidden="true" />
-              <span>{txt('结构化快照诊断（未配置 LLM）', 'Structured Snapshot Diagnostic')}</span>
+              <span>
+                {aiEnabled
+                  ? txt('结构化快照诊断（未配置 LLM）', 'Structured Snapshot Diagnostic')
+                  : txt('结构化数据快照', 'Structured Data Snapshot')}
+              </span>
             </>
           )}
         </Badge>
@@ -260,7 +274,7 @@ function ReportRunRichView({ routine, run, locale, surface }: ReportRunRichViewP
       {analysis ? (
         <div className={styles.analysisCard} data-testid="report-analysis-card">
           <RoutineReport report={analysis.markdown} streaming={false} />
-          {analysis.fallbackNotice ? (
+          {aiEnabled && analysis.fallbackNotice ? (
             <div className={styles.fallbackBanner} data-testid="report-fallback-notice">
               <span>{isZh ? analysis.fallbackNotice.zh : analysis.fallbackNotice.en}</span>
               <div className={styles.envCodeRow}>
@@ -341,8 +355,14 @@ export function AppReportsPage({
   modelCatalog: modelCatalogProp,
   permissionsCatalog,
   labels: labelOverrides,
+  aiEnabled: aiEnabledProp,
 }: AppReportsPageProps) {
   const appShell = useOptionalAppShell();
+  const aiEnabled =
+    aiEnabledProp ??
+    appShell?.shell?.features?.aiEnabled ??
+    appShell?.shell?.aiEnabled ??
+    true;
   const locale: Locale = localeProp ?? appShell?.runtime.locale ?? 'zh';
   const usingRuntimeFetchProtected =
     Boolean(appShell?.runtime.fetchProtected) &&
@@ -416,18 +436,20 @@ export function AppReportsPage({
 
   const modelCatalog = useMemo<readonly RoutineModelOption[]>(
     () =>
-      modelCatalogProp ?? [
-        {
-          id: 'auto',
-          name: txt('服务端默认模型 / 自动降级', 'Server Default / Auto'),
-          short: txt('自动', 'Auto'),
-          provider: 'generic',
-        },
-        { id: 'gemini-3-8-flash', name: 'Gemini Flash', short: 'Gemini', provider: 'google' },
-        { id: 'claude-sonnet-5-5', name: 'Claude Sonnet', short: 'Sonnet', provider: 'anthropic' },
-        { id: 'gpt-6-luna', name: 'OpenAI GPT', short: 'GPT', provider: 'openai' },
-      ],
-    [modelCatalogProp, txt],
+      !aiEnabled
+        ? []
+        : (modelCatalogProp ?? [
+            {
+              id: 'auto',
+              name: txt('服务端默认模型 / 自动降级', 'Server Default / Auto'),
+              short: txt('自动', 'Auto'),
+              provider: 'generic',
+            },
+            { id: 'gemini-3-8-flash', name: 'Gemini Flash', short: 'Gemini', provider: 'google' },
+            { id: 'claude-sonnet-5-5', name: 'Claude Sonnet', short: 'Sonnet', provider: 'anthropic' },
+            { id: 'gpt-6-luna', name: 'OpenAI GPT', short: 'GPT', provider: 'openai' },
+          ]),
+    [aiEnabled, modelCatalogProp, txt],
   );
 
   const pageLabels = useMemo<ReportsPageLabels>(
@@ -435,14 +457,19 @@ export function AppReportsPage({
       title: labelOverrides?.title ?? txt('报告报表', 'Reports'),
       subtitle:
         labelOverrides?.subtitle ??
-        txt(
-          '配置定时报告任务，基于授权数据快照实时采集并结合 AI 生成分析报告与历史归档。',
-          'Configure scheduled report routines backed by authorized live data snapshots, AI analysis, and historical archives.',
-        ),
+        (aiEnabled
+          ? txt(
+              '配置定时报告任务，基于授权数据快照实时采集并结合 AI 生成分析报告与历史归档。',
+              'Configure scheduled report routines backed by authorized live data snapshots, AI analysis, and historical archives.',
+            )
+          : txt(
+              '配置定时报告任务，基于授权数据快照实时采集并归档结构化报告。',
+              'Configure scheduled report routines backed by authorized live data snapshots and historical archives.',
+            )),
       refresh: labelOverrides?.refresh ?? txt('刷新', 'Refresh'),
       dismiss: labelOverrides?.dismiss ?? txt('关闭', 'Dismiss'),
     }),
-    [labelOverrides, txt],
+    [aiEnabled, labelOverrides, txt],
   );
 
   const mountedRef = useRef(true);
@@ -843,9 +870,9 @@ export function AppReportsPage({
 
   const handleDownloadPdf = useCallback(
     (routine: ReportRoutineRecord, run: ReportRunRecord) => {
-      downloadReportRunPdf(routine, run, locale);
+      downloadReportRunPdf(routine, run, locale, { aiEnabled });
     },
-    [locale],
+    [aiEnabled, locale],
   );
 
   const renderRunActions = useCallback(
@@ -895,10 +922,11 @@ export function AppReportsPage({
           run={runRec}
           locale={locale}
           surface="inline"
+          aiEnabled={aiEnabled}
         />
       );
     },
-    [locale, routineRecordById, runRecordsById],
+    [aiEnabled, locale, routineRecordById, runRecordsById],
   );
 
   const fullscreenRoutine = fullscreenTarget
@@ -973,7 +1001,7 @@ export function AppReportsPage({
           </Button>
         </header>
 
-        <ScrollArea axis="vertical" className={styles.fullscreenScroll}>
+        <ScrollArea axis="vertical" overscroll="contain" className={styles.fullscreenScroll}>
           <article className={styles.fullscreenContent}>
             <div className={styles.fullscreenDocHeader}>
               <h1 className={styles.fullscreenDocTitle}>
@@ -986,6 +1014,7 @@ export function AppReportsPage({
               run={fullscreenRun}
               locale={locale}
               surface="fullscreen"
+              aiEnabled={aiEnabled}
             />
           </article>
         </ScrollArea>
@@ -1032,6 +1061,7 @@ export function AppReportsPage({
         sourceCatalog={sourceCatalog}
         destinationCatalog={destinationCatalog}
         modelCatalog={modelCatalog}
+        aiEnabled={aiEnabled}
         onRun={handleRun}
         onToggle={(id, enabled) => void handleToggle(id, enabled)}
         onSave={(routine, meta) => void handleSave(routine, meta)}

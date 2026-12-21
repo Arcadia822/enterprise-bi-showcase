@@ -228,6 +228,7 @@ export function SidebarFooter() {
         >
           <ScrollArea
             axis="vertical"
+            overscroll="contain"
             className={styles.menuScroll}
             viewportClassName={styles.menuScrollViewport}
           >

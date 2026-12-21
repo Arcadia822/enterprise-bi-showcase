@@ -56,7 +56,7 @@
 .titleButton[data-state="open"], .modelChip[data-state="open"] { background: var(--surface-muted); }
 
 /* Menus (portaled) */
-.menu { z-index: var(--z-popover, 60); min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: min(420px, var(--radix-dropdown-menu-content-available-height, 420px)); overflow-y: auto; scrollbar-width: none; padding: 6px; border: 1px solid var(--border); border-radius: calc(var(--radius-panel) - 2px); background: var(--surface-raised); color: var(--foreground); box-shadow: var(--shadow-floating); font-family: var(--font-body); font-size: var(--text-sm); letter-spacing: var(--tracking-body); line-height: var(--leading-body); transform-origin: var(--radix-dropdown-menu-content-transform-origin); outline: none; }
+.menu { z-index: var(--z-popover, 60); min-width: 240px; max-width: min(320px, calc(100vw - 24px)); max-height: min(420px, var(--radix-dropdown-menu-content-available-height, 420px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 6px; border: 1px solid var(--border); border-radius: calc(var(--radius-panel) - 2px); background: var(--surface-raised); color: var(--foreground); box-shadow: var(--shadow-floating); font-family: var(--font-body); font-size: var(--text-sm); letter-spacing: var(--tracking-body); line-height: var(--leading-body); transform-origin: var(--radix-dropdown-menu-content-transform-origin); outline: none; }
 .menu::-webkit-scrollbar { display: none; }
 .menu[data-state="open"] { animation: menuIn var(--duration-fast) var(--ease-enter); }
 .menu[data-state="closed"] { animation: menuOut var(--duration-instant) var(--ease-standard) forwards; }
@@ -74,7 +74,7 @@
 
 /* Thread */
 .body { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
-.scroller { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.scroller { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: none; }
 .scroller::-webkit-scrollbar { display: none; }
 .content { display: flex; min-height: 100%; flex-direction: column; }
 .pane { display: flex; flex: 1; flex-direction: column; }

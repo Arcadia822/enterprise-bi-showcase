@@ -285,7 +285,7 @@ export function CommandPalette({
       <kbd className={styles.commandKey}>⌘ K</kbd>
     </div>
     <motion.div className={styles.resultsFrame} initial={false} animate={{ height: listHeight }} transition={reduced ? { duration: 0 } : motionTokens.spring.smooth}>
-      <ScrollArea ref={scrollAreaRef} axis="vertical" className={styles.resultsScroll} viewportClassName={styles.resultsViewport}>
+      <ScrollArea ref={scrollAreaRef} axis="vertical" overscroll="contain" className={styles.resultsScroll} viewportClassName={styles.resultsViewport}>
         <div ref={listRef} id={`${inputId}-results`} className={styles.results} role="listbox" aria-label="Command results">
           <motion.span className={styles.highlight} style={{ y: highlightY, height: highlightHeight, opacity: highlightOpacity }} aria-hidden="true"/>
           {filtered.length ? (

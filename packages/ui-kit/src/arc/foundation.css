@@ -58,6 +58,18 @@
   --shadow-resting: 0 1px 2px oklch(0% 0 0 / .035);
   --shadow-raised: 0 6px 18px oklch(0% 0 0 / .065), 0 1px 3px oklch(0% 0 0 / .035);
   --shadow-floating: 0 20px 48px oklch(0% 0 0 / .105), 0 3px 10px oklch(0% 0 0 / .045);
+  /* Unified dashboard panel hover & active-scroll emphasis tokens (zero layout shift). */
+  --panel-hover-border: color-mix(in oklab, var(--accent) 30%, var(--border-strong));
+  --panel-hover-ring: color-mix(in oklab, var(--accent) 11%, transparent);
+  --panel-hover-elevation: var(--shadow-raised);
+  --panel-hover-shadow: 0 0 0 1px var(--panel-hover-ring), var(--panel-hover-elevation);
+  --panel-scroll-hover-border: color-mix(in oklab, var(--accent) 44%, var(--border-strong));
+  --panel-scroll-hover-ring: color-mix(in oklab, var(--accent) 18%, transparent);
+  --panel-scroll-hover-shadow: 0 0 0 2px var(--panel-scroll-hover-ring), var(--panel-hover-elevation);
+  --panel-transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
   --scrim: oklch(10% 0 0 / 46%);
   --z-sticky: 15;
   --z-drawer: 35;
@@ -160,6 +172,13 @@
   --shadow-resting: 0 1px 3px oklch(0% 0 0 / .32);
   --shadow-raised: 0 8px 24px -4px oklch(0% 0 0 / .42), 0 2px 6px oklch(0% 0 0 / .24);
   --shadow-floating: 0 18px 48px -6px oklch(0% 0 0 / .58), 0 4px 14px oklch(0% 0 0 / .36);
+  --panel-hover-border: color-mix(in oklab, var(--accent) 36%, var(--border-strong));
+  --panel-hover-ring: color-mix(in oklab, var(--accent) 16%, transparent);
+  --panel-hover-elevation: var(--shadow-raised);
+  --panel-hover-shadow: 0 0 0 1px var(--panel-hover-ring), var(--panel-hover-elevation);
+  --panel-scroll-hover-border: color-mix(in oklab, var(--accent) 52%, var(--border-strong));
+  --panel-scroll-hover-ring: color-mix(in oklab, var(--accent) 24%, transparent);
+  --panel-scroll-hover-shadow: 0 0 0 2px var(--panel-scroll-hover-ring), var(--panel-hover-elevation);
   --scrim: oklch(5% 0 0 / 68%);
   --arc-gradient-from: oklch(38% .05 300);
   --arc-gradient-to: oklch(40% .045 60);
@@ -198,4 +217,117 @@
 :focus-visible {
   outline: var(--focus-outline-width, 2px) solid var(--focus-outline, var(--accent-strong));
   outline-offset: var(--focus-outline-offset, 2px);
+}
+
+/* ==========================================================================
+ * Unified Base Dashboard Panel Hover & Scroll-Cue Contract
+ * Applies cleanly to Base panel primitives ([data-bi-panel]), opt-in surfaces
+ * (.bi-panel-surface), and dashboard card panels ([data-surface="card"]).
+ * Any surface can opt out explicitly via `data-bi-panel="false"`.
+ * Keep resting panel borders at specificity <= (0,2,0) (e.g. `.panel[data-surface="card"]`),
+ * or customize `--panel-hover-border` / `--panel-hover-ring` directly.
+ * Zero layout shift: transitions border-color, box-shadow, and background-color.
+ * ========================================================================== */
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"]) {
+  transition: var(--panel-transition);
+}
+
+/* Preserve and enhance semantic status borders on KPI/status panels rather than washing them out. */
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"])[data-tone="danger"] {
+  --panel-hover-border: color-mix(in oklab, var(--danger) 68%, var(--border-strong));
+  --panel-hover-ring: color-mix(in oklab, var(--danger) 14%, transparent);
+  --panel-scroll-hover-border: var(--danger);
+  --panel-scroll-hover-ring: color-mix(in oklab, var(--danger) 22%, transparent);
+}
+
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"])[data-tone="warning"] {
+  --panel-hover-border: color-mix(in oklab, var(--warning) 68%, var(--border-strong));
+  --panel-hover-ring: color-mix(in oklab, var(--warning) 14%, transparent);
+  --panel-scroll-hover-border: var(--warning);
+  --panel-scroll-hover-ring: color-mix(in oklab, var(--warning) 22%, transparent);
+}
+
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"])[data-tone="success"] {
+  --panel-hover-border: color-mix(in oklab, var(--success) 68%, var(--border-strong));
+  --panel-hover-ring: color-mix(in oklab, var(--success) 14%, transparent);
+  --panel-scroll-hover-border: var(--success);
+  --panel-scroll-hover-ring: color-mix(in oklab, var(--success) 22%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"]):hover {
+    border-color: var(--panel-hover-border);
+    box-shadow: 0 0 0 1px var(--panel-hover-ring), var(--panel-hover-elevation);
+  }
+
+  /* Clearer emphasis when hovering a panel that contains active scroll overflow so the user
+   * can immediately tell which panel's internal scroll area wheel input will act on. */
+  :is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"]):is(
+      [data-scrollable="true"],
+      :has([data-scroll-area][data-scrollable="true"])
+    ):hover {
+    border-color: var(--panel-scroll-hover-border);
+    box-shadow: 0 0 0 2px var(--panel-scroll-hover-ring), var(--panel-hover-elevation);
+  }
+}
+
+/* Keyboard navigation: mirror panel emphasis on focus-visible / keyboard focus-within without
+ * leaving a stuck ring on pointer clicks. */
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"]):is(
+    :focus-visible,
+    :has(:focus-visible)
+  ) {
+  border-color: var(--panel-hover-border);
+  box-shadow: 0 0 0 1px var(--panel-hover-ring), var(--panel-hover-elevation);
+}
+
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"]):is(
+    [data-scrollable="true"],
+    :has([data-scroll-area][data-scrollable="true"])
+  ):is(:focus-visible, :has(:focus-visible)) {
+  border-color: var(--panel-scroll-hover-border);
+  box-shadow: 0 0 0 2px var(--panel-scroll-hover-ring), var(--panel-hover-elevation);
+}
+
+/* Prevent double hover/focus chrome when an auto-nested panel primitive (e.g. SortableDataTable)
+ * sits inside an enclosing dashboard card panel, including scrollable and keyboard-focus states. */
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"])
+  [data-bi-panel="auto-nested"] {
+  transition: none;
+}
+
+:is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"])
+  [data-bi-panel="auto-nested"]:is(
+    :hover,
+    :focus-visible,
+    :has(:focus-visible),
+    [data-scrollable="true"]:hover,
+    :has([data-scroll-area][data-scrollable="true"]):hover,
+    [data-scrollable="true"]:is(:focus-visible, :has(:focus-visible)),
+    :has([data-scroll-area][data-scrollable="true"]):is(:focus-visible, :has(:focus-visible))
+  ) {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+/* High contrast mode fallback when foundation.css is used standalone without factory-themes.css */
+:root[data-contrast="high"] {
+  --panel-hover-border: var(--foreground);
+  --panel-hover-ring: var(--foreground);
+  --panel-hover-elevation: 0 0 0 0 transparent;
+  --panel-hover-shadow: 0 0 0 1px var(--foreground);
+  --panel-scroll-hover-border: var(--foreground);
+  --panel-scroll-hover-ring: var(--foreground);
+  --panel-scroll-hover-shadow: 0 0 0 2px var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"]) {
+    transition: none;
+  }
+}
+
+:root[data-reduce-motion="true"]
+  :is([data-bi-panel], .bi-panel-surface, [data-surface="card"]):not([data-bi-panel="false"]) {
+  transition: none;
 }

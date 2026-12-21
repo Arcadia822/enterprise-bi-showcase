@@ -249,44 +249,52 @@ function buildDefaultSettingsCopy(locale: Locale): SettingsModalCopy {
   };
 }
 
-function buildDefaultShortcutGroups(locale: Locale): readonly SettingsShortcutGroup[] {
+function buildDefaultShortcutGroups(
+  locale: Locale,
+  privacyMaskEnabled = false,
+): readonly SettingsShortcutGroup[] {
   const isZh = locale === 'zh';
+  const items: SettingsShortcutEntry[] = [
+    {
+      id: 'setting-shortcut-command',
+      label: isZh ? '命令面板 / 快速搜索' : 'Command palette / search',
+      keys: 'mod+k',
+      keywords: 'shortcut cmd k search 快捷键 搜索 命令',
+    },
+    {
+      id: 'setting-shortcut-settings',
+      label: isZh ? '打开设置' : 'Open settings',
+      keys: 'mod+,',
+      keywords: 'shortcut cmd comma settings 快捷键 设置',
+    },
+    {
+      id: 'setting-shortcut-sidebar',
+      label: isZh ? '收起 / 展开侧边栏' : 'Toggle sidebar',
+      keys: '[',
+      keywords: 'shortcut sidebar bracket 快捷键 侧边栏',
+    },
+    ...(privacyMaskEnabled
+      ? [
+          {
+            id: 'setting-shortcut-mask',
+            label: isZh ? '隐私脱敏开关' : 'Toggle privacy mask',
+            keys: 'mod+shift+m',
+            keywords: 'shortcut privacy mask hide 快捷键 打码 隐私',
+          },
+        ]
+      : []),
+    {
+      id: 'setting-shortcut-close',
+      label: isZh ? '关闭弹窗 / 抽屉' : 'Close dialog',
+      keys: 'esc',
+      keywords: 'shortcut esc escape close 快捷键 关闭',
+    },
+  ];
   return [
     {
       id: 'global',
       heading: isZh ? '全局快捷键' : 'Global',
-      items: [
-        {
-          id: 'setting-shortcut-command',
-          label: isZh ? '命令面板 / 快速搜索' : 'Command palette / search',
-          keys: 'mod+k',
-          keywords: 'shortcut cmd k search 快捷键 搜索 命令',
-        },
-        {
-          id: 'setting-shortcut-settings',
-          label: isZh ? '打开设置' : 'Open settings',
-          keys: 'mod+,',
-          keywords: 'shortcut cmd comma settings 快捷键 设置',
-        },
-        {
-          id: 'setting-shortcut-sidebar',
-          label: isZh ? '收起 / 展开侧边栏' : 'Toggle sidebar',
-          keys: '[',
-          keywords: 'shortcut sidebar bracket 快捷键 侧边栏',
-        },
-        {
-          id: 'setting-shortcut-mask',
-          label: isZh ? '隐私脱敏开关' : 'Toggle privacy mask',
-          keys: 'mod+shift+m',
-          keywords: 'shortcut privacy mask hide 快捷键 打码 隐私',
-        },
-        {
-          id: 'setting-shortcut-close',
-          label: isZh ? '关闭弹窗 / 抽屉' : 'Close dialog',
-          keys: 'esc',
-          keywords: 'shortcut esc escape close 快捷键 关闭',
-        },
-      ],
+      items,
     },
   ];
 }
@@ -378,7 +386,7 @@ function ThemeCatalogDropdown<T extends string>({
         sideOffset={6}
         className={styles.dropdownPopover}
       >
-        <ScrollArea axis="vertical" className={styles.dropdownScroll}>
+        <ScrollArea axis="vertical" overscroll="contain" className={styles.dropdownScroll}>
           <div
             className={styles.dropdownList}
             role="listbox"
@@ -432,6 +440,9 @@ export interface AppSettingsModalProps {
   readonly onLocaleChange: (next: Locale) => void;
   readonly user: SettingsUserDisplay;
   readonly privacyMask?: boolean;
+  readonly privacyMaskEnabled?: boolean;
+  /** Enable AI assistant / MCP session section. Set false for zero-residue no-AI applications. Default true. */
+  readonly aiEnabled?: boolean;
   readonly isAuthenticated: boolean;
   readonly apiBaseUrl?: string;
   readonly fetchProtected?: typeof fetch;
@@ -462,6 +473,8 @@ export function AppSettingsModal({
   onLocaleChange,
   user,
   privacyMask = false,
+  privacyMaskEnabled = false,
+  aiEnabled = true,
   isAuthenticated,
   apiBaseUrl,
   fetchProtected,
@@ -484,8 +497,8 @@ export function AppSettingsModal({
 }: AppSettingsModalProps) {
   const c = useMemo(() => copy ?? buildDefaultSettingsCopy(locale), [copy, locale]);
   const resolvedShortcuts = useMemo(
-    () => shortcutGroups ?? buildDefaultShortcutGroups(locale),
-    [locale, shortcutGroups],
+    () => shortcutGroups ?? buildDefaultShortcutGroups(locale, privacyMaskEnabled),
+    [locale, privacyMaskEnabled, shortcutGroups],
   );
 
   const [query, setQuery] = useState('');
@@ -765,12 +778,12 @@ export function AppSettingsModal({
   const ActiveInterfaceIcon = activeInterface.icon;
 
   const timezoneTriggerLabel = useMemo(
-    () => formatStandardTimezoneLabel(resolvedTimezone),
-    [resolvedTimezone],
+    () => formatStandardTimezoneLabel(resolvedTimezone, locale),
+    [locale, resolvedTimezone],
   );
   const timezoneCatalog = useMemo(
-    () => (timezoneOpen ? buildStandardTimezoneCatalog() : []),
-    [timezoneOpen],
+    () => (timezoneOpen ? buildStandardTimezoneCatalog({ locale }) : []),
+    [locale, timezoneOpen],
   );
   const filteredTimezones = useMemo(
     () => filterTimezoneCatalog(timezoneCatalog, timezoneQuery),
@@ -919,7 +932,8 @@ export function AppSettingsModal({
         contentClassName={styles.content}
         bodyClassName={styles.dialogBody}
       >
-        <aside className={styles.rail} aria-label={c.title}>
+        <div className={styles.splitLayout} data-testid="settings-modal-layout">
+          <aside className={styles.rail} aria-label={c.title}>
           <button
             type="button"
             className={styles.accountHeaderBtn}
@@ -959,6 +973,7 @@ export function AppSettingsModal({
 
           <ScrollArea
             axis="vertical"
+            overscroll="contain"
             className={styles.railScroll}
             viewportClassName={styles.railScrollViewport}
           >
@@ -1044,6 +1059,7 @@ export function AppSettingsModal({
 
           <ScrollArea
             axis="vertical"
+            overscroll="contain"
             className={styles.panelScroll}
             viewportClassName={styles.panelBody}
           >
@@ -1099,7 +1115,7 @@ export function AppSettingsModal({
                           data-testid="settings-timezone-search"
                         />
                       </div>
-                      <ScrollArea axis="vertical" className={styles.dropdownScroll}>
+                      <ScrollArea axis="vertical" overscroll="contain" className={styles.dropdownScroll}>
                         {filteredTimezones.length === 0 ? (
                           <div
                             className={styles.timezoneEmpty}
@@ -1205,15 +1221,17 @@ export function AppSettingsModal({
                       emptyText: c.sessions.browserEmpty,
                       items: browserSessions,
                     })}
-                    {renderSessionGroup({
-                      id: 'setting-mcp-sessions',
-                      kind: 'mcp',
-                      sectionTestId: 'settings-mcp-sessions-section',
-                      listTestId: 'settings-mcp-sessions-list',
-                      heading: c.sessions.mcpHeading,
-                      emptyText: c.sessions.mcpEmpty,
-                      items: mcpSessions,
-                    })}
+                    {aiEnabled
+                      ? renderSessionGroup({
+                          id: 'setting-mcp-sessions',
+                          kind: 'mcp',
+                          sectionTestId: 'settings-mcp-sessions-section',
+                          listTestId: 'settings-mcp-sessions-list',
+                          heading: c.sessions.mcpHeading,
+                          emptyText: c.sessions.mcpEmpty,
+                          items: mcpSessions,
+                        })
+                      : null}
                   </>
                 )}
               </>
@@ -1473,6 +1491,7 @@ export function AppSettingsModal({
               </>
             )}
           </ScrollArea>
+        </div>
         </div>
       </DialogContent>
     </Dialog>

@@ -33,7 +33,10 @@ export interface DialogContentProps extends ComponentPropsWithoutRef<typeof Dial
   closeLabel?: string;
   contentClassName?: string;
   bodyClassName?: string;
+  footerClassName?: string;
   overlayClassName?: string;
+  /** Optional footer pinned outside the scrollable dialog body so action buttons never scroll off-screen on mobile. */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -57,7 +60,9 @@ export function DialogContent({
   closeLabel = "Close dialog",
   contentClassName,
   bodyClassName,
+  footerClassName,
   overlayClassName,
+  footer,
   children,
   className,
   onPointerDownOutside,
@@ -75,6 +80,7 @@ export function DialogContent({
   };
   const classes = [styles.content, className, contentClassName].filter(Boolean).join(" ");
   const bodyClasses = [styles.body, bodyClassName].filter(Boolean).join(" ");
+  const footerClasses = [styles.footer, footerClassName].filter(Boolean).join(" ");
   const overlayClasses = [styles.overlay, overlayClassName].filter(Boolean).join(" ");
   const inner = <>
     {hideHeader ? (
@@ -86,6 +92,7 @@ export function DialogContent({
       <div className={styles.header}><div><DialogPrimitive.Title className={styles.title}><SwapText text={title}/></DialogPrimitive.Title>{description ? <DialogPrimitive.Description className={styles.description}><SwapText text={description}/></DialogPrimitive.Description> : null}</div><DialogPrimitive.Close className={styles.close} aria-label={closeLabel}><X size={16} strokeWidth={1.75} aria-hidden="true"/></DialogPrimitive.Close></div>
     )}
     <div className={bodyClasses}>{children}</div>
+    {footer ? <div className={footerClasses} data-testid="dialog-pinned-footer">{footer}</div> : null}
   </>;
   // Under a bare Radix root the open state is unknown here, so CSS keyframes keyed off data-state animate the layers instead.
   if (open === null) return <DialogPrimitive.Portal>

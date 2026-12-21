@@ -2264,7 +2264,7 @@ export function FunnelPage({
         className={styles.settingsPopover}
         data-testid="funnel-settings-popover"
       >
-        <ScrollArea axis="vertical" className={styles.settingsScroll}>
+        <ScrollArea axis="vertical" overscroll="contain" className={styles.settingsScroll}>
           <div className={styles.settingsBody}>
             <div className={styles.settingRow}>
               <label className={styles.settingLabel} htmlFor="funnel-stage-field">
@@ -2608,7 +2608,7 @@ export function FunnelPage({
         }
       />
 
-      <section className={styles.panelCard} data-testid="funnel-stages-card">
+      <section className={styles.panelCard} data-bi-panel="true" data-testid="funnel-stages-card">
         <div className={styles.cardHeader}>
           <div className={styles.cardTitleGroup}>
             <div className={styles.cardTitleRow}>

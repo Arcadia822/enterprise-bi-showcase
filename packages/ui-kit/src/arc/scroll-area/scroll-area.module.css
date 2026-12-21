@@ -12,14 +12,51 @@
   flex: 1 1 auto;
 }
 
-/* Native scrolling with platform scrollbars suppressed; ghost ScrollThumb renders on top. */
+.root[data-scroll-surface="panel"] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+/* Native scrolling with platform scrollbars suppressed; ghost ScrollThumb renders on top.
+ * Non-modal vertical ScrollAreas default to overscroll-behavior: auto so wheel/trackpad scrolling
+ * chains naturally to the outer page at top/bottom boundaries instead of trapping the viewport.
+ * Horizontal & dual-axis ScrollAreas preserve overscroll-behavior-x: contain to prevent accidental
+ * browser back/forward history swipes while still chaining vertical scroll cleanly. */
 .viewport {
   min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+}
+
+.root[data-axis="horizontal"] > .viewport,
+.root[data-axis="both"] > .viewport {
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+}
+
+.root[data-overscroll="contain"] > .viewport {
+  overscroll-behavior: contain;
+}
+
+.root[data-overscroll="none"] > .viewport {
+  overscroll-behavior: none;
+}
+
+/* Overlay defense-in-depth: ScrollAreas rendered inside modal dialogs, alert dialogs, drawers/sheets,
+ * or floating popovers/menus ALWAYS trap overscroll so background page scrolling never leaks. */
+:global([role="dialog"]) .root:not([data-overscroll="none"]) > .viewport,
+:global([role="alertdialog"]) .root:not([data-overscroll="none"]) > .viewport,
+:global([aria-modal="true"]) .root:not([data-overscroll="none"]) > .viewport,
+:global([data-radix-popper-content-wrapper]) .root:not([data-overscroll="none"]) > .viewport,
+:global([data-arc-floating-layer="true"]) .root:not([data-overscroll="none"]) > .viewport,
+:global([data-floating-layer="true"]) .root:not([data-overscroll="none"]) > .viewport,
+:global([data-sheet]) .root:not([data-overscroll="none"]) > .viewport,
+:global([data-overlay-scroll-trap="true"]) .root:not([data-overscroll="none"]) > .viewport {
+  overscroll-behavior: contain;
 }
 
 .viewport::-webkit-scrollbar {
@@ -43,19 +80,20 @@
   overflow: auto;
 }
 
-/* Ghost floating scroll thumb: zero track chrome, hidden at rest, fades in on hover/scroll. */
+/* Ghost floating scroll thumb: zero track chrome, hidden at rest, peeks in on scrollable panel
+ * hover and elevates strictly in order: rest (0,1,0) < hover-peek (0,2,0) < active/thumb-hover (0,3,0) < dragging (0,3,0). */
 .thumb {
   position: absolute;
   z-index: 10;
   border-radius: var(--radius-pill);
-  background: color-mix(in oklab, var(--foreground) 22%, transparent);
+  background: color-mix(in oklab, var(--foreground) 24%, transparent);
   opacity: 0;
   pointer-events: none;
   touch-action: none;
   will-change: transform, opacity;
   transition:
-    opacity 150ms var(--ease-standard),
-    background-color 150ms var(--ease-standard);
+    opacity var(--duration-fast, 150ms) var(--ease-standard),
+    background-color var(--duration-fast, 150ms) var(--ease-standard);
 }
 
 .thumb[data-axis="vertical"] {
@@ -70,23 +108,73 @@
   height: 6px;
 }
 
-.thumb[data-visible="true"] {
-  opacity: 1;
-  pointer-events: auto;
+@media (hover: hover) and (pointer: fine) {
+  :where(.root[data-scrollable="true"]):hover > .thumb,
+  :global(:where([data-bi-panel], .bi-panel-surface, [data-surface="card"]):where(:not([data-bi-panel="false"]))):hover
+    :where(.root[data-scrollable="true"]) > .thumb {
+    opacity: 0.72;
+    pointer-events: auto;
+    background: color-mix(in oklab, var(--accent) 34%, color-mix(in oklab, var(--foreground) 34%, transparent));
+  }
 }
 
-.thumb[data-dragging="true"] {
-  background: color-mix(in oklab, var(--foreground) 38%, transparent);
+.root > .thumb[data-visible="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  background: color-mix(in oklab, var(--accent) 42%, color-mix(in oklab, var(--foreground) 44%, transparent));
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .thumb:hover {
-    background: color-mix(in oklab, var(--foreground) 38%, transparent);
+  .root > .thumb:hover {
+    opacity: 1;
+    pointer-events: auto;
+    background: color-mix(in oklab, var(--accent) 48%, var(--foreground));
   }
+}
+
+.root > .thumb[data-dragging="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  background: color-mix(in oklab, var(--accent) 56%, var(--foreground));
+}
+
+:global(:where(:root[data-contrast="high"])) .thumb {
+  background: color-mix(in oklab, var(--foreground) 58%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global(:where(:root[data-contrast="high"])) :where(.root[data-scrollable="true"]):hover > .thumb,
+  :global(:where(:root[data-contrast="high"]) :where([data-bi-panel], .bi-panel-surface, [data-surface="card"]):where(:not([data-bi-panel="false"]))):hover
+    :where(.root[data-scrollable="true"]) > .thumb {
+    opacity: 0.9;
+    pointer-events: auto;
+    background: color-mix(in oklab, var(--foreground) 72%, transparent);
+  }
+}
+
+:global(:where(:root[data-contrast="high"])) .root > .thumb[data-visible="true"] {
+  opacity: 1;
+  background: color-mix(in oklab, var(--foreground) 85%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :global(:where(:root[data-contrast="high"])) .root > .thumb:hover {
+    opacity: 1;
+    background: var(--foreground);
+  }
+}
+
+:global(:where(:root[data-contrast="high"])) .root > .thumb[data-dragging="true"] {
+  opacity: 1;
+  background: var(--foreground);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .thumb {
     transition: none;
   }
+}
+
+:global(:root[data-reduce-motion="true"]) .thumb {
+  transition: none;
 }

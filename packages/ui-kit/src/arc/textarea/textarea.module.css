@@ -1,0 +1,118 @@
+.field {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+}
+
+.label {
+  margin-bottom: var(--space-2);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-body);
+}
+
+.required {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 88px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-field);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  resize: vertical;
+  outline: none;
+  scrollbar-width: none;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.textarea::-webkit-scrollbar {
+  display: none;
+}
+
+.textarea::placeholder {
+  color: var(--text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .textarea:hover:not(:disabled, [aria-invalid="true"]) {
+    border-color: var(--foreground);
+  }
+}
+
+.textarea:focus-visible {
+  border-color: var(--foreground);
+}
+
+.textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  background: var(--surface-muted);
+  resize: none;
+}
+
+.metaRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-1);
+}
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.description {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+}
+
+.error {
+  color: var(--danger);
+  font-size: var(--text-xs);
+  line-height: var(--leading-body);
+}
+
+.counter {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  .textarea {
+    min-height: 96px;
+    padding: var(--space-3);
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .textarea {
+    transition-duration: 0.01ms;
+  }
+}

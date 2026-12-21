@@ -21,25 +21,47 @@ export interface ScrollThumbProps {
   scroller: React.RefObject<HTMLElement | null>;
   axis?: ScrollAxis;
   className?: string;
+  onOverflowChange?: (axis: SingleScrollAxis, overflowing: boolean) => void;
+  onActivityChange?: (axis: SingleScrollAxis, active: boolean) => void;
 }
 
 function SingleAxisThumb({
   scroller,
   axis,
   className,
+  onOverflowChange,
+  onActivityChange,
 }: {
   scroller: React.RefObject<HTMLElement | null>;
   axis: SingleScrollAxis;
   className?: string;
+  onOverflowChange?: (axis: SingleScrollAxis, overflowing: boolean) => void;
+  onActivityChange?: (axis: SingleScrollAxis, active: boolean) => void;
 }) {
   const thumbRef = React.useRef<HTMLDivElement>(null);
   const idleTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dragRef = React.useRef<DragState | null>(null);
   const minThumbRef = React.useRef(MIN_THUMB_PX);
+  const lastOverflowRef = React.useRef<boolean | null>(null);
+  const lastActiveRef = React.useRef<boolean>(false);
+  const onOverflowChangeRef = React.useRef(onOverflowChange);
+  const onActivityChangeRef = React.useRef(onActivityChange);
+  onOverflowChangeRef.current = onOverflowChange;
+  onActivityChangeRef.current = onActivityChange;
+
   const [overflowing, setOverflowing] = React.useState(false);
   const [visible, setVisible] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
   const horizontal = axis === "horizontal";
+
+  const notifyActive = React.useCallback(
+    (next: boolean) => {
+      if (lastActiveRef.current === next) return;
+      lastActiveRef.current = next;
+      onActivityChangeRef.current?.(axis, next);
+    },
+    [axis],
+  );
 
   const paint = React.useCallback(() => {
     const scrollerElement = scroller.current;
@@ -47,9 +69,22 @@ function SingleAxisThumb({
     const viewportSize = horizontal ? scrollerElement.clientWidth : scrollerElement.clientHeight;
     const totalSize = horizontal ? scrollerElement.scrollWidth : scrollerElement.scrollHeight;
     const overflow = totalSize - viewportSize;
-    setOverflowing(overflow > 1);
+    const nextOverflowing = overflow > 1;
+    setOverflowing(nextOverflowing);
+    if (lastOverflowRef.current !== nextOverflowing) {
+      lastOverflowRef.current = nextOverflowing;
+      onOverflowChangeRef.current?.(axis, nextOverflowing);
+    }
+    if (!nextOverflowing) {
+      clearTimeout(idleTimer.current);
+      dragRef.current = null;
+      setDragging(false);
+      setVisible(false);
+      notifyActive(false);
+      return;
+    }
     const marker = thumbRef.current;
-    if (!marker || overflow <= 1 || viewportSize <= EDGE_INSET_PX * 2) return;
+    if (!marker || viewportSize <= EDGE_INSET_PX * 2) return;
     const trackLength = viewportSize - EDGE_INSET_PX * 2;
     const length = Math.min(
       trackLength,
@@ -67,7 +102,7 @@ function SingleAxisThumb({
       marker.style.height = `${length}px`;
       marker.style.transform = `translate3d(0, ${progress * travel}px, 0)`;
     }
-  }, [horizontal, scroller]);
+  }, [axis, horizontal, notifyActive, scroller]);
 
   React.useLayoutEffect(() => {
     paint();
@@ -76,9 +111,12 @@ function SingleAxisThumb({
   const hideLater = React.useCallback(() => {
     clearTimeout(idleTimer.current);
     idleTimer.current = setTimeout(() => {
-      if (dragRef.current === null) setVisible(false);
+      if (dragRef.current === null) {
+        setVisible(false);
+        notifyActive(false);
+      }
     }, IDLE_MS);
-  }, []);
+  }, [notifyActive]);
 
   React.useEffect(() => {
     const scrollerElement = scroller.current;
@@ -91,7 +129,9 @@ function SingleAxisThumb({
 
     const onScroll = () => {
       paint();
+      if (!lastOverflowRef.current) return;
       setVisible(true);
+      notifyActive(true);
       hideLater();
     };
 
@@ -127,8 +167,16 @@ function SingleAxisThumb({
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
       clearTimeout(idleTimer.current);
+      if (lastActiveRef.current) {
+        lastActiveRef.current = false;
+        onActivityChangeRef.current?.(axis, false);
+      }
+      if (lastOverflowRef.current) {
+        lastOverflowRef.current = false;
+        onOverflowChangeRef.current?.(axis, false);
+      }
     };
-  }, [hideLater, paint, scroller]);
+  }, [axis, hideLater, notifyActive, paint, scroller]);
 
   const followDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     const scrollerElement = scroller.current;
@@ -156,6 +204,7 @@ function SingleAxisThumb({
       onPointerEnter={() => {
         clearTimeout(idleTimer.current);
         setVisible(true);
+        notifyActive(true);
       }}
       onPointerLeave={() => {
         if (dragRef.current === null) hideLater();
@@ -183,6 +232,7 @@ function SingleAxisThumb({
         clearTimeout(idleTimer.current);
         setDragging(true);
         setVisible(true);
+        notifyActive(true);
       }}
       onPointerMove={(event) => {
         if (dragRef.current?.pointerId !== event.pointerId) return;
@@ -206,16 +256,37 @@ function SingleAxisThumb({
   );
 }
 
-export function ScrollThumb({ scroller, axis = "vertical", className }: ScrollThumbProps) {
-  if (axis === "both") {
-    return (
-      <>
-        <SingleAxisThumb scroller={scroller} axis="vertical" className={className} />
-        <SingleAxisThumb scroller={scroller} axis="horizontal" className={className} />
-      </>
-    );
-  }
-  return <SingleAxisThumb scroller={scroller} axis={axis} className={className} />;
+export function ScrollThumb({
+  scroller,
+  axis = "vertical",
+  className,
+  onOverflowChange,
+  onActivityChange,
+}: ScrollThumbProps) {
+  return (
+    <>
+      {axis !== "horizontal" ? (
+        <SingleAxisThumb
+          key="vertical"
+          scroller={scroller}
+          axis="vertical"
+          className={className}
+          onOverflowChange={onOverflowChange}
+          onActivityChange={onActivityChange}
+        />
+      ) : null}
+      {axis !== "vertical" ? (
+        <SingleAxisThumb
+          key="horizontal"
+          scroller={scroller}
+          axis="horizontal"
+          className={className}
+          onOverflowChange={onOverflowChange}
+          onActivityChange={onActivityChange}
+        />
+      ) : null}
+    </>
+  );
 }
 
 export default ScrollThumb;

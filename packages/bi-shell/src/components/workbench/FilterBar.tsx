@@ -569,7 +569,7 @@ function AddFilterMenu({
           collisionPadding={10}
           className={styles.menuPopover}
         >
-          <ScrollArea axis="vertical" className={styles.menuFieldScroll}>
+          <ScrollArea axis="vertical" overscroll="contain" className={styles.menuFieldScroll}>
             <div className={styles.menuList}>
               {fields.map((field) => {
                 const existingCond = conditionByField.get(field.id);
@@ -752,7 +752,7 @@ function AddFilterMenu({
                         ) : field.options.length === 0 ? (
                           <p className={styles.emptyText}>{labels.noMatches}</p>
                         ) : (
-                          <ScrollArea axis="vertical" className={styles.menuScroll}>
+                          <ScrollArea axis="vertical" overscroll="contain" className={styles.menuScroll}>
                             <div className={styles.menuList}>
                               {field.options.map((opt) => {
                                 const checked = Boolean(selectedSet?.has(opt.value));

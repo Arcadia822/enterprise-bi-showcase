@@ -900,7 +900,7 @@ export function DepartmentDetailPage() {
                       <EmptyState title={t.departmentDetailPage.noRecordsEmpty} />
                     </div>
                   ) : (
-                    <div className={styles.chartBlock}>
+                    <div className={styles.chartBlock} data-bi-panel="true">
                       <LineChart
                         data={monthlyChart.data}
                         series={monthlyChart.series}
@@ -931,7 +931,7 @@ export function DepartmentDetailPage() {
                       <EmptyState title={t.departmentDetailPage.noRecordsEmpty} />
                     </div>
                   ) : (
-                    <div className={styles.costBlock}>
+                    <div className={styles.costBlock} data-bi-panel="true">
                       {spendMixSplitSegments.length > 0 && (
                         <SplitBar
                           segments={spendMixSplitSegments}

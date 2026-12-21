@@ -65,6 +65,8 @@ export interface AgentRoutinesProps {
   sourceCatalog?: readonly RoutineSourceOption[];
   destinationCatalog?: readonly RoutineDestinationOption[];
   modelCatalog?: readonly RoutineModelOption[];
+  /** Enable AI model selector/badges & Sparkles icons. Set false for zero-residue no-AI deployments. Default true. */
+  aiEnabled?: boolean;
   renderRunActions?: (routine: Routine, run: RoutineRun | null) => ReactNode;
   renderRunDetail?: (routine: Routine, run: RoutineRun) => ReactNode;
   autoRunOnDue?: boolean;
@@ -125,6 +127,7 @@ export function AgentRoutines({
   sourceCatalog,
   destinationCatalog,
   modelCatalog,
+  aiEnabled = true,
   renderRunActions,
   renderRunDetail,
   autoRunOnDue = false,
@@ -132,7 +135,7 @@ export function AgentRoutines({
   className,
 }: AgentRoutinesProps) {
   const reduced = Boolean(useReducedMotionConfig());
-  const labels = resolveLabels(locale, labelsOverrides);
+  const labels = resolveLabels(locale, labelsOverrides, { aiEnabled });
   const resolvedTitle = title ?? labels.title;
   const composerId = useId();
 
@@ -499,6 +502,7 @@ export function AgentRoutines({
             sourceCatalog={sourceCatalog}
             destinationCatalog={destinationCatalog}
             modelCatalog={modelCatalog}
+            aiEnabled={aiEnabled}
             onCreate={create}
             onCancel={closeComposer}
           />
@@ -549,6 +553,7 @@ export function AgentRoutines({
                     sourceCatalog={sourceCatalog}
                     destinationCatalog={destinationCatalog}
                     modelCatalog={modelCatalog}
+                    aiEnabled={aiEnabled}
                     renderRunActions={renderRunActions}
                     renderRunDetail={renderRunDetail}
                     onSelectRun={(run) => {

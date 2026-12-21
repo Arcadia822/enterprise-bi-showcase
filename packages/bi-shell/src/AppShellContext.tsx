@@ -1,17 +1,24 @@
 import {
+  cloneElement,
   createContext,
+  isValidElement,
   useCallback,
   useContext,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import type {
   BiDomainPlugin,
   BiShellRuntimeContext,
   DomainShellConfig,
+  DomainShellNotificationsConfig,
 } from '@local-bi/contracts';
 import { TimezoneProvider } from '@local-bi/ui-kit/arc/localized-timestamp';
 import {
@@ -37,6 +44,214 @@ import {
 } from './routing/route-state.ts';
 import type { SettingsSectionId } from './components/SettingsModal.tsx';
 
+export interface AppShellBreadcrumbItem {
+  readonly id: string;
+  readonly label: ReactNode;
+  readonly onSelect?: () => void;
+  readonly testId?: string;
+}
+
+export interface AppShellHeaderConfig {
+  /** Override single-line header title (defaults to plugin.getPageTitle). */
+  readonly title?: ReactNode;
+  readonly titleTestId?: string;
+  /** Optional back button rendered before breadcrumbs in the single-line header. */
+  readonly onBack?: () => void;
+  readonly backLabel?: string;
+  /** Parent breadcrumb trail rendered natively inside ScreenShell's single-line header. */
+  readonly breadcrumbs?: readonly AppShellBreadcrumbItem[];
+  readonly breadcrumbAriaLabel?: string;
+  /** Optional quiet metadata rendered beside the title. */
+  readonly meta?: ReactNode;
+  /** Optional right-aligned page actions rendered in the AppShell header before shell controls. */
+  readonly actions?: ReactNode;
+  /** Optional secondary actions that stay inline on desktop and overflow into a `...` menu on phone (<640px). */
+  readonly secondaryActions?: ReactNode;
+  /** Optional page-scoped in-app notification inbox bell config overriding shell.notifications. */
+  readonly notifications?: DomainShellNotificationsConfig | null;
+  /** Optional explicit override for the AppShell header bottom divider (default false; true for inbox). */
+  readonly divider?: boolean;
+  /** Optional explicit override promoting the AppShell content region to full-bleed (padding: 0, height: 100%). */
+  readonly fullBleed?: boolean;
+  /**
+   * Deterministic merge precedence when nested layouts both register header config
+   * (container layouts use 0; detail/page overrides default to 10 so child overrides
+   * always win over parent container layouts regardless of mount order).
+   */
+  readonly priority?: number;
+}
+
+interface HeaderOverrideEntry {
+  readonly ownerId: string;
+  readonly config: AppShellHeaderConfig;
+}
+
+export function mergeAppShellHeaderConfigs(
+  entries: readonly HeaderOverrideEntry[],
+): AppShellHeaderConfig | null {
+  if (entries.length === 0) {
+    return null;
+  }
+  const ordered = entries
+    .map((entry, index) => ({
+      entry,
+      index,
+      priority: entry.config.priority ?? 10,
+    }))
+    .sort((a, b) => a.priority - b.priority || a.index - b.index);
+
+  const merged: {
+    title?: ReactNode;
+    titleTestId?: string;
+    onBack?: () => void;
+    backLabel?: string;
+    breadcrumbs?: readonly AppShellBreadcrumbItem[];
+    breadcrumbAriaLabel?: string;
+    meta?: ReactNode;
+    actions?: ReactNode;
+    secondaryActions?: ReactNode;
+    notifications?: DomainShellNotificationsConfig | null;
+    divider?: boolean;
+    fullBleed?: boolean;
+  } = {};
+  for (const { entry: { config } } of ordered) {
+    if (config.title !== undefined) merged.title = config.title;
+    if (config.titleTestId !== undefined) merged.titleTestId = config.titleTestId;
+    if (config.onBack !== undefined) merged.onBack = config.onBack;
+    if (config.backLabel !== undefined) merged.backLabel = config.backLabel;
+    if (config.breadcrumbs !== undefined) merged.breadcrumbs = config.breadcrumbs;
+    if (config.breadcrumbAriaLabel !== undefined) {
+      merged.breadcrumbAriaLabel = config.breadcrumbAriaLabel;
+    }
+    if (config.meta !== undefined) merged.meta = config.meta;
+    if (config.actions !== undefined) merged.actions = config.actions;
+    if (config.secondaryActions !== undefined) merged.secondaryActions = config.secondaryActions;
+    if (config.notifications !== undefined) merged.notifications = config.notifications;
+    if (config.divider !== undefined) merged.divider = config.divider;
+    if (config.fullBleed !== undefined) merged.fullBleed = config.fullBleed;
+  }
+  return merged;
+}
+
+const MAX_HEADER_NODE_DEPTH = 12;
+
+function areReactNodesStructurallyEqual(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true;
+  if (depth > MAX_HEADER_NODE_DEPTH) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!areReactNodesStructurallyEqual(a[i], b[i], depth + 1)) return false;
+    }
+    return true;
+  }
+  if (isValidElement(a) && isValidElement(b)) {
+    if (a.type !== b.type || a.key !== b.key) return false;
+    const propsA = (a.props ?? {}) as Record<string, unknown>;
+    const propsB = (b.props ?? {}) as Record<string, unknown>;
+    const keysA = Object.keys(propsA);
+    const keysB = Object.keys(propsB);
+    if (keysA.length !== keysB.length) return false;
+    for (const key of keysA) {
+      if (!(key in propsB)) return false;
+      if (!areReactNodesStructurallyEqual(propsA[key], propsB[key], depth + 1)) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function areBreadcrumbsEqual(
+  a?: readonly AppShellBreadcrumbItem[],
+  b?: readonly AppShellBreadcrumbItem[],
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i]!;
+    const right = b[i]!;
+    if (
+      left.id !== right.id ||
+      !areReactNodesStructurallyEqual(left.label, right.label) ||
+      !Object.is(left.onSelect, right.onSelect) ||
+      left.testId !== right.testId
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function areHeaderConfigsEqual(
+  a: AppShellHeaderConfig | null,
+  b: AppShellHeaderConfig | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    areReactNodesStructurallyEqual(a.title, b.title) &&
+    a.titleTestId === b.titleTestId &&
+    Object.is(a.onBack, b.onBack) &&
+    a.backLabel === b.backLabel &&
+    a.breadcrumbAriaLabel === b.breadcrumbAriaLabel &&
+    areReactNodesStructurallyEqual(a.meta, b.meta) &&
+    areReactNodesStructurallyEqual(a.actions, b.actions) &&
+    areReactNodesStructurallyEqual(a.secondaryActions, b.secondaryActions) &&
+    Object.is(a.notifications, b.notifications) &&
+    a.divider === b.divider &&
+    a.fullBleed === b.fullBleed &&
+    a.priority === b.priority &&
+    areBreadcrumbsEqual(a.breadcrumbs, b.breadcrumbs)
+  );
+}
+
+export class AppShellHeaderStore {
+  private entries: HeaderOverrideEntry[] = [];
+  private snapshot: AppShellHeaderConfig | null = null;
+  private listeners = new Set<() => void>();
+
+  readonly getSnapshot = (): AppShellHeaderConfig | null => this.snapshot;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  readonly setOverride = (ownerId: string, config: AppShellHeaderConfig | null): void => {
+    let nextEntries: HeaderOverrideEntry[];
+    if (config === null) {
+      if (!this.entries.some((entry) => entry.ownerId === ownerId)) {
+        return;
+      }
+      nextEntries = this.entries.filter((entry) => entry.ownerId !== ownerId);
+    } else {
+      const existingIdx = this.entries.findIndex((entry) => entry.ownerId === ownerId);
+      if (existingIdx >= 0) {
+        if (areHeaderConfigsEqual(this.entries[existingIdx]!.config, config)) {
+          return;
+        }
+        nextEntries = [...this.entries];
+        nextEntries[existingIdx] = { ownerId, config };
+      } else {
+        nextEntries = [...this.entries, { ownerId, config }];
+      }
+    }
+    this.entries = nextEntries;
+    const nextSnapshot = mergeAppShellHeaderConfigs(nextEntries);
+    if (areHeaderConfigsEqual(this.snapshot, nextSnapshot)) {
+      return;
+    }
+    this.snapshot = nextSnapshot;
+    for (const listener of this.listeners) {
+      listener();
+    }
+  };
+}
+
 export interface AppShellContextValue extends ShellAppearanceController {
   readonly plugin: BiDomainPlugin;
   readonly runtime: BiShellRuntimeContext;
@@ -57,6 +272,11 @@ export interface AppShellContextValue extends ShellAppearanceController {
   readonly favorites: readonly ShellFavoriteEntry[];
   readonly toggleFavorite: (entry: ShellFavoriteEntry) => void;
   readonly isFavorited: (favoriteId: string) => boolean;
+  /** Subscribe to page-level single-line header overrides without re-rendering AppShellProvider. */
+  readonly subscribeHeaderConfig: (listener: () => void) => () => void;
+  readonly getHeaderConfigSnapshot: () => AppShellHeaderConfig | null;
+  /** Register or update a page-scoped header override keyed by ownerId (safe across route transitions). */
+  readonly setHeaderOverride: (ownerId: string, config: AppShellHeaderConfig | null) => void;
 }
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
@@ -88,7 +308,20 @@ function resolveRouteIdFromPath(pathname: string, plugin: BiDomainPlugin): strin
       return route.id;
     }
   }
-  const navMatch = plugin.navigation.items.find((item) => item.id === trimmed);
+  for (const route of declaredRoutes) {
+    if (route.path) {
+      const normalizedRoutePath = normalizeShellPath(route.path);
+      if (normalizedRoutePath !== '/' && clean.startsWith(`${normalizedRoutePath}/`)) {
+        return route.id;
+      }
+    }
+    if (trimmed.startsWith(`${route.id}/`)) {
+      return route.id;
+    }
+  }
+  const navMatch = plugin.navigation.items.find(
+    (item) => item.id === trimmed || trimmed.startsWith(`${item.id}/`),
+  );
   if (navMatch) {
     return navMatch.id;
   }
@@ -125,6 +358,11 @@ export function AppShellProvider({
   const [favorites, setFavorites] = useState<readonly ShellFavoriteEntry[]>([]);
   const favoritesRef = useRef<readonly ShellFavoriteEntry[]>(favorites);
   favoritesRef.current = favorites;
+  const headerStoreRef = useRef<AppShellHeaderStore | null>(null);
+  if (!headerStoreRef.current) {
+    headerStoreRef.current = new AppShellHeaderStore();
+  }
+  const headerStore = headerStoreRef.current;
 
   useEffect(() => {
     setLoc(readWindowLocation());
@@ -306,6 +544,9 @@ export function AppShellProvider({
       favorites,
       toggleFavorite,
       isFavorited,
+      subscribeHeaderConfig: headerStore.subscribe,
+      getHeaderConfigSnapshot: headerStore.getSnapshot,
+      setHeaderOverride: headerStore.setOverride,
     }),
     [
       agentDialogOpen,
@@ -313,6 +554,7 @@ export function AppShellProvider({
       clearRememberedAccount,
       closeSettings,
       favorites,
+      headerStore,
       isFavorited,
       loc.pathname,
       loc.search,
@@ -353,4 +595,165 @@ export function useAppShell(): AppShellContextValue {
 
 export function useOptionalAppShell(): AppShellContextValue | null {
   return useContext(AppShellContext);
+}
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+const NOOP_SUBSCRIBE = () => () => {};
+const NULL_SNAPSHOT = () => null;
+
+/** Subscribe to the active AppShell single-line header override without re-rendering AppShellProvider. */
+export function useAppShellHeaderConfig(): AppShellHeaderConfig | null {
+  const shell = useOptionalAppShell();
+  return useSyncExternalStore(
+    shell ? shell.subscribeHeaderConfig : NOOP_SUBSCRIBE,
+    shell ? shell.getHeaderConfigSnapshot : NULL_SNAPSHOT,
+    NULL_SNAPSHOT,
+  );
+}
+
+type AnyNodeFn = (...args: unknown[]) => unknown;
+
+function stabilizeReactNodeCallbacks(
+  node: ReactNode,
+  path: string,
+  nextFns: Map<string, AnyNodeFn>,
+  getStableFn: (fnPath: string) => AnyNodeFn,
+  depth = 0,
+): ReactNode {
+  if (depth > MAX_HEADER_NODE_DEPTH || node == null || typeof node !== 'object') {
+    return node;
+  }
+  if (Array.isArray(node)) {
+    let changed = false;
+    const mapped = node.map((item, idx) => {
+      const nextItem = stabilizeReactNodeCallbacks(
+        item as ReactNode,
+        `${path}[${idx}]`,
+        nextFns,
+        getStableFn,
+        depth + 1,
+      );
+      if (nextItem !== item) changed = true;
+      return nextItem;
+    });
+    return changed ? mapped : node;
+  }
+  if (!isValidElement(node)) {
+    return node;
+  }
+  const el = node as ReactElement<Record<string, unknown>>;
+  const props = el.props ?? {};
+  let changed = false;
+  const nextProps: Record<string, unknown> = {};
+  for (const key of Object.keys(props)) {
+    const val = props[key];
+    if (typeof val === 'function') {
+      const fnPath = `${path}.${key}`;
+      nextFns.set(fnPath, val as AnyNodeFn);
+      const stable = getStableFn(fnPath);
+      nextProps[key] = stable;
+      if (stable !== val) changed = true;
+    } else if (val !== null && typeof val === 'object' && (isValidElement(val) || Array.isArray(val))) {
+      const nextVal = stabilizeReactNodeCallbacks(
+        val as ReactNode,
+        `${path}.${key}`,
+        nextFns,
+        getStableFn,
+        depth + 1,
+      );
+      if (nextVal !== val) {
+        nextProps[key] = nextVal;
+        changed = true;
+      }
+    }
+  }
+  return changed ? cloneElement(el, nextProps) : el;
+}
+
+/**
+ * Declaratively push single-line header breadcrumbs, back navigation, right actions, or divider state
+ * into the enclosing AppShell header. Automatically cleans up on unmount without clobbering sibling pages.
+ */
+export function useAppShellHeader(config: AppShellHeaderConfig | null): void {
+  const shell = useOptionalAppShell();
+  const ownerId = useId();
+  const setHeaderOverride = shell?.setHeaderOverride;
+  const latestConfigRef = useRef<AppShellHeaderConfig | null>(config);
+  latestConfigRef.current = config;
+
+  const latestNodeFnsRef = useRef<Map<string, AnyNodeFn>>(new Map());
+  const stableNodeFnsRef = useRef<Map<string, AnyNodeFn>>(new Map());
+  const getStableNodeFn = useCallback((fnPath: string): AnyNodeFn => {
+    let wrapper = stableNodeFnsRef.current.get(fnPath);
+    if (!wrapper) {
+      wrapper = (...args: unknown[]) => latestNodeFnsRef.current.get(fnPath)?.(...args);
+      stableNodeFnsRef.current.set(fnPath, wrapper);
+    }
+    return wrapper;
+  }, []);
+
+  const stableOnBack = useCallback(() => {
+    latestConfigRef.current?.onBack?.();
+  }, []);
+
+  const crumbHandlersRef = useRef<Map<number, () => void>>(new Map());
+  const getStableCrumbHandler = useCallback((idx: number) => {
+    let handler = crumbHandlersRef.current.get(idx);
+    if (!handler) {
+      handler = () => {
+        latestConfigRef.current?.breadcrumbs?.[idx]?.onSelect?.();
+      };
+      crumbHandlersRef.current.set(idx, handler);
+    }
+    return handler;
+  }, []);
+
+  // Synchronously refresh ref-delegated JSX callback targets every render so hoisted buttons
+  // always invoke the latest closure without triggering redundant header store notifications.
+  const nextNodeFns = new Map<string, AnyNodeFn>();
+  const stabilizedConfig: AppShellHeaderConfig | null =
+    config === null
+      ? null
+      : {
+          ...config,
+          title: stabilizeReactNodeCallbacks(config.title, 'title', nextNodeFns, getStableNodeFn),
+          meta: stabilizeReactNodeCallbacks(config.meta, 'meta', nextNodeFns, getStableNodeFn),
+          actions: stabilizeReactNodeCallbacks(
+            config.actions,
+            'actions',
+            nextNodeFns,
+            getStableNodeFn,
+          ),
+          secondaryActions: stabilizeReactNodeCallbacks(
+            config.secondaryActions,
+            'secondaryActions',
+            nextNodeFns,
+            getStableNodeFn,
+          ),
+          onBack: config.onBack ? stableOnBack : undefined,
+          breadcrumbs: config.breadcrumbs?.map((crumb, idx) => ({
+            ...crumb,
+            label: stabilizeReactNodeCallbacks(
+              crumb.label,
+              `crumbs[${idx}].label`,
+              nextNodeFns,
+              getStableNodeFn,
+            ),
+            onSelect: crumb.onSelect ? getStableCrumbHandler(idx) : undefined,
+          })),
+        };
+  latestNodeFnsRef.current = nextNodeFns;
+
+  useIsoLayoutEffect(() => {
+    if (!setHeaderOverride) return;
+    setHeaderOverride(ownerId, stabilizedConfig);
+  }, [ownerId, setHeaderOverride, stabilizedConfig]);
+
+  useIsoLayoutEffect(() => {
+    if (!setHeaderOverride) return;
+    return () => {
+      setHeaderOverride(ownerId, null);
+    };
+  }, [ownerId, setHeaderOverride]);
 }

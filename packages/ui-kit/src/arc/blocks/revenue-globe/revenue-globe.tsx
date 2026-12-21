@@ -246,7 +246,7 @@ export function RevenueGlobe({
     : `${dataset.dateLabelEn} ${summaryNoun} ${formatMoney(snapshot.total, currencyConfig)} from ${formatInt(snapshot.count)} ${summaryUnit}. ${dataset.regions.map((region, r) => `${region.name} ${formatCompact(snapshot.regions[r], "en", currencyConfig)}`).join(", ")}. ${leaderName} leads.`;
 
   return (
-    <section className={`${styles.root}${className ? ` ${className}` : ""}`} aria-labelledby={`${uid}-title`}>
+    <section className={`${styles.root}${className ? ` ${className}` : ""}`} data-bi-panel="true" aria-labelledby={`${uid}-title`}>
       <header className={styles.header}>
         <div className={styles.heading}>
           <h2 id={`${uid}-title`} className={styles.title}>

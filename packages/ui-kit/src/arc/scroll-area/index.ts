@@ -1,4 +1,9 @@
-export { ScrollArea, type ScrollAreaProps } from "./scroll-area";
+export {
+  ScrollArea,
+  type ScrollAreaProps,
+  type ScrollAreaSurface,
+  type ScrollOverscrollBehavior,
+} from "./scroll-area";
 export {
   ScrollThumb,
   type ScrollAxis,

@@ -402,7 +402,7 @@ function MenuContent({
         aria-label={label}
         onCloseAutoFocus={onCloseAutoFocus}
       >
-        <ScrollArea axis="vertical" className={styles.menuScroll} viewportClassName={styles.menuViewport}>
+        <ScrollArea axis="vertical" overscroll="contain" className={styles.menuScroll} viewportClassName={styles.menuViewport}>
           {children}
         </ScrollArea>
       </Menu.Content>
@@ -985,7 +985,7 @@ export function PivotBuilder({
               </div>
             </LayoutGroup>
 
-            <section className={styles.tableCard} aria-label={copy.resultAria}>
+            <section className={styles.tableCard} data-bi-panel="true" aria-label={copy.resultAria}>
               <div className={styles.scrollWrap}>
                 <motion.div ref={scrollRef} className={styles.scroll} style={{ height: windowHeight }} tabIndex={0} role="region" aria-label={copy.pivotScrollAria} data-empty={empty || noMatch ? "" : undefined}>
                   <div ref={sizerRef} className={styles.sizer}>

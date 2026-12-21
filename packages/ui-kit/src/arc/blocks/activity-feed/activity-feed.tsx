@@ -405,7 +405,7 @@ export function ActivityFeed({
 
   return (
     <div className={`${styles.root} ${className ?? ""}`}>
-      <div className={styles.frame}>
+      <div className={styles.frame} data-bi-panel="true">
         <header className={styles.header}>
           <div className={styles.titleRow}>
             <h2>{title ?? (isZh ? "动态记录" : "Activity")}</h2>

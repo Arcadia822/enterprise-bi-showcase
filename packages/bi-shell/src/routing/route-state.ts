@@ -1,11 +1,12 @@
 import {
-  DEFAULT_DATE_RANGE_PRESETS,
+  ALL_TIME_DATE_RANGE_PRESETS,
   isValidIsoDate,
   normalizeDateRange,
   type DateRangePresetId,
   type DateRangeValue,
 } from '@local-bi/ui-kit/arc/date-range-picker/utils';
 import { isOrgFilterOperator, type FilterOperator } from '@local-bi/ui-kit/filters';
+import { sanitizeClientReturnTo } from '../auth/auth-client.ts';
 
 export const SHELL_NAVIGATE_EVENT = 'workbench:navigate';
 
@@ -143,6 +144,41 @@ export function normalizeSafeRelativeUrl(rawUrl: string | null | undefined): str
   } catch {
     return null;
   }
+}
+
+export function resolveShellPostLoginPath(
+  pathname: string,
+  search: string,
+  fallbackPath: string,
+): string {
+  const cleanPath = normalizeShellPath(pathname);
+  if (cleanPath === '/login') {
+    const rawReturnTo = new URLSearchParams(search).get('returnTo');
+    if (rawReturnTo) {
+      const sanitized = sanitizeClientReturnTo(rawReturnTo);
+      const parsed = new URL(sanitized, 'http://localhost.invalid');
+      const targetClean = normalizeShellPath(parsed.pathname);
+      if (
+        targetClean !== '/login' &&
+        targetClean !== '/status' &&
+        (sanitized !== '/' || rawReturnTo.trim() === '/')
+      ) {
+        return sanitized;
+      }
+    }
+    return fallbackPath;
+  }
+  if (cleanPath === '/status') {
+    return fallbackPath;
+  }
+  const params = new URLSearchParams(search);
+  params.delete('auth_error');
+  const errParam = params.get('error')?.trim().toLowerCase();
+  if (errParam === 'not_in_allowlist' || errParam === 'login_not_allowed') {
+    params.delete('error');
+  }
+  const qs = params.toString();
+  return sanitizeClientReturnTo(`${cleanPath}${qs ? `?${qs}` : ''}`);
 }
 
 export function canonicalizeShellSearchParams(
@@ -366,7 +402,7 @@ export function decodeShellFilterConditionsParam(
 export function isValidShellRouteDatePreset(
   raw: string | null | undefined,
 ): raw is DateRangePresetId {
-  return Boolean(raw && (DEFAULT_DATE_RANGE_PRESETS as readonly string[]).includes(raw));
+  return Boolean(raw && (ALL_TIME_DATE_RANGE_PRESETS as readonly string[]).includes(raw));
 }
 
 export interface ParsedShellRouteDateRange {

@@ -122,7 +122,7 @@
 /* Result */
 .tableCard { display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .scrollWrap { position: relative; min-width: 0; overflow: hidden; }
-.scroll { position: relative; max-height: 460px; min-width: 0; overflow: auto; overscroll-behavior: contain; outline: none; scrollbar-width: none; }
+.scroll { position: relative; max-height: 460px; min-width: 0; overflow: auto; overscroll-behavior-x: contain; overscroll-behavior-y: auto; outline: none; scrollbar-width: none; }
 .scroll::-webkit-scrollbar { display: none; }
 .scroll[data-empty] { overflow: hidden; }
 /* Measures the content for the window height; the outgoing table pops out of flow against .scroll, so only the incoming one counts. */

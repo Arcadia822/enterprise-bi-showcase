@@ -38,6 +38,7 @@ export interface RoutineDetailsProps {
   sourceCatalog?: readonly RoutineSourceOption[];
   destinationCatalog?: readonly RoutineDestinationOption[];
   modelCatalog?: readonly RoutineModelOption[];
+  aiEnabled?: boolean;
   renderRunActions?: (routine: Routine, run: RoutineRun | null) => ReactNode;
   renderRunDetail?: (routine: Routine, run: RoutineRun) => ReactNode;
   onSelectRun?: (run: RoutineRun | null) => void;
@@ -59,6 +60,7 @@ export function RoutineDetails({
   sourceCatalog,
   destinationCatalog,
   modelCatalog,
+  aiEnabled = true,
   renderRunActions,
   renderRunDetail,
   onSelectRun,
@@ -143,8 +145,12 @@ export function RoutineDetails({
                       </span>
                     </>
                   ) : null}
-                  <span aria-hidden="true">·</span>
-                  <span>{modelMeta.name}</span>
+                  {aiEnabled ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{modelMeta.name}</span>
+                    </>
+                  ) : null}
                 </>
               ) : (
                 <span>{labels.noRunsYet}</span>
@@ -249,6 +255,7 @@ export function RoutineDetails({
             sourceCatalog={sourceCatalog}
             destinationCatalog={destinationCatalog}
             modelCatalog={modelCatalog}
+            aiEnabled={aiEnabled}
             initialDraft={{
               name: routine.name,
               instruction: routine.instruction,

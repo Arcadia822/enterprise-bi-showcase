@@ -434,7 +434,7 @@ export function KpiDrilldown({ kpis = sampleKpis, dimensions = breakdownDimensio
     return { kpi, current, value, delta: change(kpi, value, previous[previous.length - 1]) };
   }), [days, kpis]);
 
-  return <div className={`${styles.root} ${className ?? ""}`} onKeyDown={event => { if (event.key === "Escape" && open && !closing) { event.preventDefault(); choose(null); } }}>
+  return <div className={`${styles.root} ${className ?? ""}`} data-bi-panel="true" onKeyDown={event => { if (event.key === "Escape" && open && !closing) { event.preventDefault(); choose(null); } }}>
     <header className={styles.header}>
       <h2>{title}</h2>
       <div className={styles.controls}>

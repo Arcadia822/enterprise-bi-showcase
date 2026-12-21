@@ -1,0 +1,28 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.panel[data-panel-padding="none"] {
+  padding: 0;
+}
+
+.panel[data-panel-padding="sm"] {
+  padding: var(--space-4);
+}
+
+.panel[data-panel-padding="md"] {
+  padding: var(--space-5);
+}
+
+.panel[data-panel-padding="lg"] {
+  padding: var(--space-6);
+}

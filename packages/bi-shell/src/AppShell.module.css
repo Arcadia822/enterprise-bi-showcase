@@ -10,51 +10,42 @@
   flex: 1;
   min-height: 0;
   width: 100%;
+  min-width: 0;
+}
+
+.main[data-full-bleed="false"] {
+  padding: var(--space-4) var(--shell-pad-x, 20px) var(--space-6);
 }
 
 .main[data-full-bleed="true"] {
   height: 100%;
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: var(--control-height-lg, 44px);
-  padding: 0 var(--space-4);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface);
-}
-
-.headerLeft {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.headerTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: 500;
-  color: var(--foreground);
+  padding: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.headerActions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
+/* Ensure plain route wrappers (e.g. <div data-testid="...-permissions-page"><AppPermissionsPage /></div>)
+ * inside full-bleed AppShell routes preserve bounded flex height so inner ScrollAreas scroll cleanly. */
+.main[data-full-bleed="true"] > * {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Progressive fallback: if a page renders InboxPageLayout directly from @local-bi/ui-kit without route metadata,
+ * show the single-line header divider automatically unless explicitly suppressed with data-divider="false". */
+.shellRoot:has([data-layout="inbox"]) [data-testid="app-shell-header"]:not([data-divider="false"]) {
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .headerIconBtn {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: var(--control-height-sm);
   height: var(--control-height-sm);
   padding: 0;
@@ -65,6 +56,34 @@
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard);
+}
+
+.headerOverflowLabel {
+  display: none;
+  font-size: var(--text-sm);
+  color: var(--foreground);
+  white-space: nowrap;
+}
+
+:global([data-shell-overflow="true"]) .headerIconBtn {
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  justify-content: flex-start;
+  padding: 0 10px;
+}
+
+:global([data-shell-overflow="true"]) .headerOverflowLabel {
+  display: inline;
+}
+
+@media (max-width: 639px), (pointer: coarse) {
+  .headerIconBtn {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .headerIconBtn[data-active="true"] {
@@ -83,7 +102,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-5);
 }
 
 .disclaimerCard {
@@ -144,4 +162,57 @@
   background: var(--background);
   color: var(--text-secondary);
   font-size: var(--text-sm, 0.875rem);
+}
+
+.routeLoading {
+  flex: 1;
+  min-height: 240px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.noPageAccessState {
+  flex: 1;
+  min-height: 320px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+}
+
+.noPageAccessIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+.noPageAccessTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.noPageAccessDesc {
+  margin: 0;
+  max-width: 420px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: 1.5;
 }

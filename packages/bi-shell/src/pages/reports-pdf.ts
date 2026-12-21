@@ -67,16 +67,20 @@ export function buildReportRunPdfHtml(
   routine: Pick<ReportRoutineRecord, 'id' | 'name' | 'instruction' | 'sources' | 'destination' | 'model'>,
   run: ReportRunRecord,
   locale: Locale,
+  options?: { readonly aiEnabled?: boolean },
 ): string {
+  const aiEnabled = options?.aiEnabled ?? true;
   const isZh = locale === 'zh';
   const txt = (zh: string, en: string) => (isZh ? zh : en);
   const lang = isZh ? 'zh-CN' : 'en-US';
   const docTitle = getReportRunPdfTitle(routine, run, locale);
 
   const aiBadge =
-    run.aiMode === 'llm'
+    aiEnabled && run.aiMode === 'llm'
       ? txt(`AI 合成 (${run.model ?? routine.model})`, `AI Synthesis (${run.model ?? routine.model})`)
-      : txt('结构化快照诊断（未启用 LLM）', 'Structured Snapshot Diagnostic (No LLM)');
+      : aiEnabled
+        ? txt('结构化快照诊断（未启用 LLM）', 'Structured Snapshot Diagnostic (No LLM)')
+        : txt('结构化数据快照', 'Structured Data Snapshot');
 
   const statusBadge =
     run.status === 'success'
@@ -154,13 +158,13 @@ export function buildReportRunPdfHtml(
   const analysisHtml = run.analysis
     ? `<section class="pdf-section">
         <h2>${escapeHtml(
-          run.aiMode === 'llm'
+          aiEnabled && run.aiMode === 'llm'
             ? txt('AI 深度分析结论', 'AI Analysis')
             : txt('结构化诊断摘要', 'Structured Diagnostic Summary'),
         )}</h2>
         ${renderMarkdownBlocksHtml(run.analysis.markdown)}
         ${
-          run.analysis.fallbackNotice
+          aiEnabled && run.analysis.fallbackNotice
             ? `<div class="pdf-notice">${escapeHtml(
                 isZh ? run.analysis.fallbackNotice.zh : run.analysis.fallbackNotice.en,
               )}</div>`
@@ -427,12 +431,13 @@ export function downloadReportRunPdf(
   routine: Pick<ReportRoutineRecord, 'id' | 'name' | 'instruction' | 'sources' | 'destination' | 'model'>,
   run: ReportRunRecord,
   locale: Locale,
+  options?: { readonly aiEnabled?: boolean },
 ): HTMLIFrameElement | null {
   if (typeof document === 'undefined' || !document.body) return null;
   if (activePdfPrintCleanup) {
     activePdfPrintCleanup();
   }
-  const html = buildReportRunPdfHtml(routine, run, locale);
+  const html = buildReportRunPdfHtml(routine, run, locale, options);
   const docTitle = getReportRunPdfTitle(routine, run, locale);
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');

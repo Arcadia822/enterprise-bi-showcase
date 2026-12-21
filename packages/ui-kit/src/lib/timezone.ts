@@ -14,8 +14,112 @@ export interface StandardTimezoneEntry {
   readonly offsetMinutes: number;
   readonly offsetLabel: string;
   readonly label: string;
+  readonly labelZh?: string;
+  readonly labelEn?: string;
   readonly searchText: string;
 }
+
+export interface BuildStandardTimezoneCatalogOptions {
+  readonly at?: Date;
+  readonly zones?: readonly string[];
+  readonly locale?: 'zh' | 'en';
+}
+
+const REGION_ZH_MAP: Readonly<Record<string, string>> = {
+  Africa: '非洲',
+  America: '美洲',
+  Antarctica: '南极洲',
+  Arctic: '北极',
+  Asia: '亚洲',
+  Atlantic: '大西洋',
+  Australia: '澳大利亚',
+  Europe: '欧洲',
+  Indian: '印度洋',
+  Pacific: '太平洋',
+  Etc: '其他',
+  UTC: '协调世界时',
+};
+
+const TIMEZONE_CITY_LABELS: Readonly<
+  Record<string, { readonly zh: string; readonly en: string }>
+> = {
+  'Pacific/Pago_Pago': { zh: '帕果帕果 · 萨摩亚时间', en: 'Pago Pago · Samoa Time' },
+  'Pacific/Honolulu': { zh: '檀香山 · 夏威夷时间', en: 'Honolulu · Hawaii Time' },
+  'America/Anchorage': { zh: '安克雷奇 · 阿拉斯加时间', en: 'Anchorage · Alaska Time' },
+  'America/Los_Angeles': { zh: '洛杉矶 · 美国太平洋时间', en: 'Los Angeles · US Pacific Time' },
+  'America/Vancouver': { zh: '温哥华 · 加拿大太平洋时间', en: 'Vancouver · Pacific Time' },
+  'America/Phoenix': { zh: '菲尼克斯 · 美国山地时间', en: 'Phoenix · Mountain Standard Time' },
+  'America/Denver': { zh: '丹佛 · 美国山地时间', en: 'Denver · US Mountain Time' },
+  'America/Chicago': { zh: '芝加哥 · 美国中部时间', en: 'Chicago · US Central Time' },
+  'America/Mexico_City': { zh: '墨西哥城 · 墨西哥中部时间', en: 'Mexico City · Central Time' },
+  'America/New_York': { zh: '纽约 · 美国东部时间', en: 'New York · US Eastern Time' },
+  'America/Toronto': { zh: '多伦多 · 加拿大东部时间', en: 'Toronto · Eastern Time' },
+  'America/Bogota': { zh: '波哥大 · 哥伦比亚时间', en: 'Bogota · Colombia Time' },
+  'America/Halifax': { zh: '哈利法克斯 · 大西洋时间', en: 'Halifax · Atlantic Time' },
+  'America/Santiago': { zh: '圣地亚哥 · 智利时间', en: 'Santiago · Chile Time' },
+  'America/St_Johns': { zh: '圣约翰斯 · 纽芬兰时间', en: 'St. John’s · Newfoundland Time' },
+  'America/Sao_Paulo': { zh: '圣保罗 · 巴西利亚时间', en: 'Sao Paulo · Brasilia Time' },
+  'America/Argentina/Buenos_Aires': { zh: '布宜诺斯艾利斯 · 阿根廷时间', en: 'Buenos Aires · Argentina Time' },
+  'Atlantic/South_Georgia': { zh: '南乔治亚 · 南乔治亚时间', en: 'South Georgia Time' },
+  'Atlantic/Azores': { zh: '亚速尔群岛 · 亚速尔时间', en: 'Azores Time' },
+  UTC: { zh: '协调世界时 · UTC', en: 'Coordinated Universal Time · UTC' },
+  'Europe/London': { zh: '伦敦 · 英国时间', en: 'London · United Kingdom Time' },
+  'Europe/Dublin': { zh: '都柏林 · 爱尔兰时间', en: 'Dublin · Ireland Time' },
+  'Europe/Lisbon': { zh: '里斯本 · 西欧时间', en: 'Lisbon · Western European Time' },
+  'Africa/Casablanca': { zh: '卡萨布兰卡 · 摩洛哥时间', en: 'Casablanca · Morocco Time' },
+  'Europe/Paris': { zh: '巴黎 · 中欧时间', en: 'Paris · Central European Time' },
+  'Europe/Berlin': { zh: '柏林 · 中欧时间', en: 'Berlin · Central European Time' },
+  'Europe/Amsterdam': { zh: '阿姆斯特丹 · 中欧时间', en: 'Amsterdam · Central European Time' },
+  'Europe/Zurich': { zh: '苏黎世 · 中欧时间', en: 'Zurich · Central European Time' },
+  'Europe/Madrid': { zh: '马德里 · 中欧时间', en: 'Madrid · Central European Time' },
+  'Europe/Rome': { zh: '罗马 · 中欧时间', en: 'Rome · Central European Time' },
+  'Europe/Stockholm': { zh: '斯德哥尔摩 · 中欧时间', en: 'Stockholm · Central European Time' },
+  'Africa/Lagos': { zh: '拉各斯 · 西非时间', en: 'Lagos · West Africa Time' },
+  'Europe/Athens': { zh: '雅典 · 东欧时间', en: 'Athens · Eastern European Time' },
+  'Europe/Helsinki': { zh: '赫尔辛基 · 东欧时间', en: 'Helsinki · Eastern European Time' },
+  'Africa/Cairo': { zh: '开罗 · 埃及时间', en: 'Cairo · Egypt Time' },
+  'Africa/Johannesburg': { zh: '约翰内斯堡 · 南非时间', en: 'Johannesburg · South Africa Time' },
+  'Asia/Jerusalem': { zh: '耶路撒冷 · 以色列时间', en: 'Jerusalem · Israel Time' },
+  'Europe/Istanbul': { zh: '伊斯坦布尔 · 土耳其时间', en: 'Istanbul · Turkey Time' },
+  'Europe/Moscow': { zh: '莫斯科 · 莫斯科时间', en: 'Moscow · Moscow Time' },
+  'Asia/Riyadh': { zh: '利雅得 · 阿拉伯标准时间', en: 'Riyadh · Arabia Standard Time' },
+  'Africa/Nairobi': { zh: '内罗毕 · 东非时间', en: 'Nairobi · East Africa Time' },
+  'Asia/Tehran': { zh: '德黑兰 · 伊朗时间', en: 'Tehran · Iran Time' },
+  'Asia/Dubai': { zh: '迪拜 · 海湾标准时间', en: 'Dubai · Gulf Standard Time' },
+  'Asia/Baku': { zh: '巴库 · 阿塞拜疆时间', en: 'Baku · Azerbaijan Time' },
+  'Asia/Kabul': { zh: '喀布尔 · 阿富汗时间', en: 'Kabul · Afghanistan Time' },
+  'Asia/Karachi': { zh: '卡拉奇 · 巴基斯坦时间', en: 'Karachi · Pakistan Time' },
+  'Asia/Tashkent': { zh: '塔什干 · 乌兹别克斯坦时间', en: 'Tashkent · Uzbekistan Time' },
+  'Asia/Kolkata': { zh: '加尔各答 · 印度标准时间', en: 'Kolkata · India Standard Time' },
+  'Asia/Kathmandu': { zh: '加德满都 · 尼泊尔时间', en: 'Kathmandu · Nepal Time' },
+  'Asia/Dhaka': { zh: '达卡 · 孟加拉国时间', en: 'Dhaka · Bangladesh Time' },
+  'Asia/Almaty': { zh: '阿拉木图 · 哈萨克斯坦时间', en: 'Almaty · Kazakhstan Time' },
+  'Asia/Yangon': { zh: '仰光 · 缅甸时间', en: 'Yangon · Myanmar Time' },
+  'Asia/Bangkok': { zh: '曼谷 · 中南半岛时间', en: 'Bangkok · Indochina Time' },
+  'Asia/Ho_Chi_Minh': { zh: '胡志明市 · 越南时间', en: 'Ho Chi Minh City · Indochina Time' },
+  'Asia/Jakarta': { zh: '雅加达 · 印度尼西亚西部时间', en: 'Jakarta · Western Indonesia Time' },
+  'Asia/Shanghai': { zh: '上海 · 中国标准时间', en: 'Shanghai · China Standard Time' },
+  'Asia/Hong_Kong': { zh: '香港 · 香港标准时间', en: 'Hong Kong · Hong Kong Time' },
+  'Asia/Taipei': { zh: '台北 · 台北标准时间', en: 'Taipei · Taipei Standard Time' },
+  'Asia/Singapore': { zh: '新加坡 · 新加坡标准时间', en: 'Singapore · Singapore Time' },
+  'Asia/Kuala_Lumpur': { zh: '吉隆坡 · 马来西亚时间', en: 'Kuala Lumpur · Malaysia Time' },
+  'Asia/Manila': { zh: '马尼拉 · 菲律宾时间', en: 'Manila · Philippine Time' },
+  'Australia/Perth': { zh: '珀斯 · 澳大利亚西部时间', en: 'Perth · Australian Western Time' },
+  'Asia/Tokyo': { zh: '东京 · 日本标准时间', en: 'Tokyo · Japan Standard Time' },
+  'Asia/Seoul': { zh: '首尔 · 韩国标准时间', en: 'Seoul · Korea Standard Time' },
+  'Australia/Adelaide': { zh: '阿德莱德 · 澳大利亚中部时间', en: 'Adelaide · Australian Central Time' },
+  'Australia/Darwin': { zh: '达尔文 · 澳大利亚中部时间', en: 'Darwin · Australian Central Time' },
+  'Australia/Sydney': { zh: '悉尼 · 澳大利亚东部时间', en: 'Sydney · Australian Eastern Time' },
+  'Australia/Melbourne': { zh: '墨尔本 · 澳大利亚东部时间', en: 'Melbourne · Australian Eastern Time' },
+  'Australia/Brisbane': { zh: '布里斯班 · 澳大利亚东部时间', en: 'Brisbane · Australian Eastern Time' },
+  'Pacific/Guam': { zh: '关岛 · 查莫罗标准时间', en: 'Guam · Chamorro Standard Time' },
+  'Pacific/Noumea': { zh: '努美阿 · 新喀里多尼亚时间', en: 'Noumea · New Caledonia Time' },
+  'Pacific/Auckland': { zh: '奥克兰 · 新西兰时间', en: 'Auckland · New Zealand Time' },
+  'Pacific/Fiji': { zh: '斐济 · 斐济时间', en: 'Fiji · Fiji Time' },
+  'Pacific/Chatham': { zh: '查塔姆群岛 · 查塔姆时间', en: 'Chatham Islands · Chatham Time' },
+  'Pacific/Tongatapu': { zh: '汤加塔布 · 汤加时间', en: 'Tongatapu · Tonga Time' },
+  'Pacific/Kiritimati': { zh: '圣诞岛 · 莱恩群岛时间', en: 'Kiritimati · Line Islands Time' },
+};
 
 export const FALLBACK_IANA_TIMEZONES: readonly string[] = [
   'Pacific/Pago_Pago',
@@ -307,10 +411,68 @@ export function formatTimezoneOffset(timeZone: string, at: Date = new Date()): s
   return formatOffsetMinutes(getTimezoneOffsetMinutes(timeZone, at));
 }
 
-export function formatStandardTimezoneLabel(timeZone: string, at: Date = new Date()): string {
+function resolveIntlTimezoneName(
+  timeZone: string,
+  locale: 'zh' | 'en',
+  at: Date,
+): string | null {
+  const intlLocale = locale === 'zh' ? 'zh-CN' : 'en-US';
+  for (const tzStyle of ['longGeneric', 'long'] as const) {
+    try {
+      const formatter = new Intl.DateTimeFormat(intlLocale, {
+        timeZone,
+        timeZoneName: tzStyle,
+      });
+      const part = formatter.formatToParts(at).find((item) => item.type === 'timeZoneName')?.value;
+      if (part && part.trim() && !OFFSET_NAME_RE.test(part.trim())) {
+        return part.trim();
+      }
+    } catch {
+      // Fallback to next style
+    }
+  }
+  return null;
+}
+
+export function formatTimezoneDisplayName(
+  timeZone: string,
+  locale: 'zh' | 'en',
+  at: Date = new Date(),
+): string {
+  const resolvedTz = resolveEffectiveTimezone(timeZone);
+  const curated = TIMEZONE_CITY_LABELS[resolvedTz];
+  if (curated) {
+    return curated[locale];
+  }
+  const intlName = resolveIntlTimezoneName(resolvedTz, locale, at);
+  const parts = resolvedTz.split('/');
+  const region = parts[0] ?? resolvedTz;
+  const city = (parts[parts.length - 1] ?? resolvedTz).replaceAll('_', ' ');
+  if (locale === 'zh') {
+    const regionZh = REGION_ZH_MAP[region];
+    if (intlName) {
+      return regionZh && parts.length > 1 ? `${intlName} · ${regionZh}/${city}` : intlName;
+    }
+    return regionZh && parts.length > 1 ? `${regionZh} · ${city}` : resolvedTz;
+  }
+  if (intlName) {
+    return parts.length > 1 ? `${city} · ${intlName}` : intlName;
+  }
+  return resolvedTz.replaceAll('_', ' ');
+}
+
+export function formatStandardTimezoneLabel(
+  timeZone: string,
+  localeOrAt?: 'zh' | 'en' | Date,
+  atArg?: Date,
+): string {
+  const locale: 'zh' | 'en' =
+    localeOrAt === 'zh' || localeOrAt === 'en' ? localeOrAt : 'en';
+  const at = localeOrAt instanceof Date ? localeOrAt : (atArg ?? new Date());
   const resolvedTz = resolveEffectiveTimezone(timeZone);
   const offsetLabel = formatStandardUtcOffset(getTimezoneOffsetMinutes(resolvedTz, at));
-  return `(${offsetLabel}) ${resolvedTz}`;
+  const displayName = formatTimezoneDisplayName(resolvedTz, locale, at);
+  return `(${offsetLabel}) ${displayName}`;
 }
 
 export function getSupportedIanaTimezones(): readonly string[] {
@@ -334,25 +496,39 @@ export function getSupportedIanaTimezones(): readonly string[] {
 }
 
 export function buildStandardTimezoneCatalog(
-  at: Date = new Date(),
-  zones?: readonly string[],
+  atOrOptions: Date | BuildStandardTimezoneCatalogOptions = new Date(),
+  zonesArg?: readonly string[],
+  localeArg?: 'zh' | 'en',
 ): readonly StandardTimezoneEntry[] {
-  const date = parseTimestampDate(at) ?? new Date();
-  const sourceZones = zones
-    ? Array.from(new Set(zones)).filter((z) => isValidIanaTimezone(z))
+  const opts: BuildStandardTimezoneCatalogOptions =
+    atOrOptions instanceof Date
+      ? { at: atOrOptions, zones: zonesArg, locale: localeArg }
+      : atOrOptions;
+  const date = parseTimestampDate(opts.at ?? new Date()) ?? new Date();
+  const locale: 'zh' | 'en' = opts.locale ?? localeArg ?? 'en';
+  const sourceZones = opts.zones
+    ? Array.from(new Set(opts.zones)).filter((z) => isValidIanaTimezone(z))
     : getSupportedIanaTimezones();
 
   const entries: StandardTimezoneEntry[] = sourceZones.map((id) => {
     const offsetMinutes = getTimezoneOffsetMinutes(id, date);
     const offsetLabel = formatStandardUtcOffset(offsetMinutes);
     const compactOffset = formatOffsetMinutes(offsetMinutes);
-    const label = `(${offsetLabel}) ${id}`;
+    const displayZh = formatTimezoneDisplayName(id, 'zh', date);
+    const displayEn = formatTimezoneDisplayName(id, 'en', date);
+    const labelZh = `(${offsetLabel}) ${displayZh}`;
+    const labelEn = `(${offsetLabel}) ${displayEn}`;
+    const label = locale === 'zh' ? labelZh : labelEn;
+    const extraAliases = id === 'Asia/Shanghai' ? '北京 beijing 中国 china' : '';
     const searchText = [
-      label,
+      labelZh,
+      labelEn,
+      id,
       id.replaceAll('_', ' '),
       compactOffset,
       offsetLabel.replace('UTC', 'GMT'),
       compactOffset.replace('UTC', 'GMT'),
+      extraAliases,
     ]
       .join(' ')
       .toLowerCase();
@@ -361,6 +537,8 @@ export function buildStandardTimezoneCatalog(
       offsetMinutes,
       offsetLabel,
       label,
+      labelZh,
+      labelEn,
       searchText,
     };
   });

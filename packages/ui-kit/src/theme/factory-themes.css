@@ -2305,16 +2305,24 @@
   --scrim: oklch(10% 0 0 / 46%);
 }
 
-:root[data-theme="dark"][data-palette] {
-  /* Calibrated dark text hierarchy (secondary >= 6:1, muted >= 4.5:1) preserving each dark palette's hue */
-  --text-secondary: color-mix(in oklab, var(--foreground) 82%, var(--background));
-  --text-muted: color-mix(in oklab, var(--foreground) 70%, var(--background));
+:root[data-theme="dark"][data-palette],
+:root[data-palette="midnight"]:not([data-theme="light"]) {
+  /* Calibrated dark text hierarchy (secondary >= 6:1, muted >= 4.5:1 across all 54 dark palettes & all 3 surface layers) */
+  --text-secondary: color-mix(in oklab, var(--foreground) 87%, var(--background));
+  --text-muted: color-mix(in oklab, var(--foreground) 78%, var(--background));
 
   /* Strengthened structural borders & dividers across all dark palettes */
   --border: color-mix(in oklab, var(--foreground) 17%, var(--panel));
   --border-subtle: color-mix(in oklab, var(--foreground) 11%, var(--panel));
   --border-strong: color-mix(in oklab, var(--foreground) 29%, var(--panel));
   --surface-border: var(--border);
+  --panel-hover-border: color-mix(in oklab, var(--accent) 36%, var(--border-strong));
+  --panel-hover-ring: color-mix(in oklab, var(--accent) 16%, transparent);
+  --panel-hover-elevation: var(--shadow-raised);
+  --panel-hover-shadow: 0 0 0 1px var(--panel-hover-ring), var(--panel-hover-elevation);
+  --panel-scroll-hover-border: color-mix(in oklab, var(--accent) 52%, var(--border-strong));
+  --panel-scroll-hover-ring: color-mix(in oklab, var(--accent) 24%, transparent);
+  --panel-scroll-hover-shadow: 0 0 0 2px var(--panel-scroll-hover-ring), var(--panel-hover-elevation);
 
   /* Rich high-contrast semantic tones tuned specifically for dark card surfaces */
   --tone-teal: oklch(0.8 0.145 180);
@@ -2383,10 +2391,18 @@
   --control-fill: var(--control-on);
 
   --shadow-resting: none;
+  --panel-hover-border: var(--foreground);
+  --panel-hover-ring: var(--hc-border);
+  --panel-hover-elevation: 0 0 0 0 transparent;
+  --panel-hover-shadow: 0 0 0 1px var(--hc-border);
+  --panel-scroll-hover-border: var(--foreground);
+  --panel-scroll-hover-ring: var(--foreground);
+  --panel-scroll-hover-shadow: 0 0 0 2px var(--foreground);
 }
 
 :root[data-palette][data-theme="dark"][data-contrast="high"],
-:root[data-theme="dark"][data-contrast="high"] {
+:root[data-theme="dark"][data-contrast="high"],
+:root[data-palette="midnight"]:not([data-theme="light"])[data-contrast="high"] {
   --hc-border: color-mix(in oklab, var(--foreground) 74%, var(--theme-swatch));
   --border: var(--hc-border);
   --border-subtle: var(--border);
@@ -2413,6 +2429,13 @@
   --control-fill: var(--control-on);
 
   --shadow-resting: none;
+  --panel-hover-border: var(--foreground);
+  --panel-hover-ring: var(--hc-border);
+  --panel-hover-elevation: 0 0 0 0 transparent;
+  --panel-hover-shadow: 0 0 0 1px var(--hc-border);
+  --panel-scroll-hover-border: var(--foreground);
+  --panel-scroll-hover-ring: var(--foreground);
+  --panel-scroll-hover-shadow: 0 0 0 2px var(--foreground);
 }
 
 @supports (color: oklch(from red min(l, 0.34) min(c, 0.055) h)) {
@@ -2423,7 +2446,8 @@
   }
 
   :root[data-palette][data-theme="dark"][data-contrast="high"],
-  :root[data-theme="dark"][data-contrast="high"] {
+  :root[data-theme="dark"][data-contrast="high"],
+  :root[data-palette="midnight"]:not([data-theme="light"])[data-contrast="high"] {
     --hc-border: oklch(from color-mix(in oklab, var(--foreground) 74%, var(--theme-swatch)) max(l, 0.8) min(c, 0.06) h);
   }
 }

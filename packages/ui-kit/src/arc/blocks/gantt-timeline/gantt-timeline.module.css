@@ -127,7 +127,7 @@
 /* The plan scrolls both ways; the header pins to the top and the task column to the left. Fades start past both, so they stay crisp. */
 .scroller {
   --fl: 0px; --fr: 0px; --ft: 0px; --fb: 0px; --m-left: 252px; --m-head: 52px;
-  position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none;
+  position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior-x: contain; overscroll-behavior-y: auto; scrollbar-width: none;
   -webkit-mask-image:
     linear-gradient(to right, #000 0, #000 var(--m-left), transparent var(--m-left), #000 calc(var(--m-left) + var(--fl)), #000 calc(100% - var(--fr)), transparent 100%),
     linear-gradient(to bottom, #000 0, #000 var(--m-head), transparent var(--m-head), #000 calc(var(--m-head) + var(--ft)), #000 calc(100% - var(--fb)), transparent 100%);
@@ -265,7 +265,8 @@
 
 /* ------------------------------------------------------------------ Details panel */
 
-.panelScroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.panelScroll { height: 100%; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: none; }
+.panelScroll[data-sheet] { overscroll-behavior: contain; }
 .panelScroll::-webkit-scrollbar { display: none; }
 .details { padding: 12px 16px 24px; }
 .summaryPanel { padding: 18px 18px 24px; }
@@ -372,7 +373,7 @@
 
 /* Popovers portal to the body, outside the shell's variables, so these use global tokens only. */
 .picker.picker, .ownerPop.ownerPop { min-width: 0; max-width: calc(100vw - 24px); border-radius: calc(var(--radius-control) - 2px); padding: 4px; font-family: var(--font-body); font-size: var(--text-sm); letter-spacing: var(--tracking-body); line-height: var(--leading-body); }
-.pickerList { max-height: 320px; overflow-y: auto; outline: none; scrollbar-width: none; }
+.pickerList { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; outline: none; scrollbar-width: none; }
 .pickerList::-webkit-scrollbar { display: none; }
 .pickerOption { display: flex; min-height: 32px; align-items: center; gap: 8px; border-radius: calc(var(--radius-control) - 6px); padding: 0 8px; color: var(--foreground); cursor: pointer; }
 .pickerOption[data-active] { background: var(--surface-muted); }
@@ -393,7 +394,7 @@
 
 /* ------------------------------------------------------------------ List view */
 
-.listScroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.listScroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior-x: contain; overscroll-behavior-y: auto; scrollbar-width: none; }
 .listScroll::-webkit-scrollbar { display: none; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: auto; }
 .table thead th { position: sticky; z-index: 2; top: 0; height: 36px; border-bottom: 1px solid var(--border-subtle); padding: 0 12px; background: var(--ss-main); color: var(--text-muted); font-size: var(--text-xs); font-weight: 400; text-align: left; white-space: nowrap; }

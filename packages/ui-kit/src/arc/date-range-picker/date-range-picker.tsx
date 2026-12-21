@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
+import { Calendar, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { Button } from "../button/button";
 import { useToday } from "../lib/use-today";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover/popover";
 import {
+  ALL_TIME_DATE_RANGE_PRESETS,
   DEFAULT_DATE_RANGE_PRESETS,
   addDaysIso,
   buildMonthGrid,
@@ -28,6 +29,7 @@ import {
 import styles from "./date-range-picker.module.css";
 
 export {
+  ALL_TIME_DATE_RANGE_PRESETS,
   DEFAULT_DATE_RANGE_PRESETS,
   addDaysIso,
   buildMonthGrid,
@@ -54,6 +56,10 @@ export interface DateRangeLabels {
   selectingEndHint?: string;
   prevMonthLabel?: string;
   nextMonthLabel?: string;
+  startDateLabel?: string;
+  endDateLabel?: string;
+  applyLabel?: string;
+  clearLabel?: string;
   monthFormat?: (year: number, monthIndex0: number) => string;
   weekdayLabels?: readonly [string, string, string, string, string, string, string];
   presets?: Partial<Record<DateRangePresetId, string>>;
@@ -67,6 +73,14 @@ export interface DateRangePickerProps {
   maxDate?: string;
   presets?: readonly DateRangePresetId[];
   activePreset?: DateRangePresetId | "custom";
+  /** Show direct custom start/end date inputs with Apply action inside the popover footer. Default false. */
+  showCustomInputs?: boolean;
+  /** Show a Reset/Clear button when a date range is active. Default false. */
+  clearable?: boolean;
+  /** Optional callback fired when the user clicks Reset/Clear (in addition to `onChange`). */
+  onClear?: () => void;
+  /** Optional initial popover open state (primarily for deterministic stories and tests). Default false. */
+  defaultOpen?: boolean;
   weekStartsOn?: 0 | 1;
   locale?: string;
   labels?: DateRangeLabels;
@@ -87,8 +101,13 @@ const DEFAULT_LABELS_EN: Required<Omit<DateRangeLabels, "presets" | "weekdayLabe
   selectingEndHint: "Select end date",
   prevMonthLabel: "Previous month",
   nextMonthLabel: "Next month",
+  startDateLabel: "Start date",
+  endDateLabel: "End date",
+  applyLabel: "Apply",
+  clearLabel: "Reset",
   monthFormat: (year, monthIndex0) => `${year}-${String(monthIndex0 + 1).padStart(2, "0")}`,
   presets: {
+    all: "All time",
     today: "Today",
     last_7_days: "Last 7 days",
     last_30_days: "Last 30 days",
@@ -108,8 +127,13 @@ const DEFAULT_LABELS_ZH: Required<Omit<DateRangeLabels, "presets" | "weekdayLabe
   selectingEndHint: "请选择结束日期",
   prevMonthLabel: "上个月",
   nextMonthLabel: "下个月",
+  startDateLabel: "开始日期",
+  endDateLabel: "结束日期",
+  applyLabel: "应用",
+  clearLabel: "重置",
   monthFormat: (year, monthIndex0) => `${year}年${monthIndex0 + 1}月`,
   presets: {
+    all: "全部时间",
     today: "今天",
     last_7_days: "近 7 天",
     last_30_days: "近 30 天",
@@ -174,6 +198,10 @@ export function DateRangePicker({
   maxDate,
   presets = DEFAULT_DATE_RANGE_PRESETS,
   activePreset,
+  showCustomInputs = false,
+  clearable = false,
+  onClear,
+  defaultOpen = false,
   weekStartsOn = 1,
   locale = "en-US",
   labels,
@@ -204,6 +232,10 @@ export function DateRangePicker({
       selectingEndHint: labels?.selectingEndHint ?? baseLabels.selectingEndHint,
       prevMonthLabel: labels?.prevMonthLabel ?? baseLabels.prevMonthLabel,
       nextMonthLabel: labels?.nextMonthLabel ?? baseLabels.nextMonthLabel,
+      startDateLabel: labels?.startDateLabel ?? baseLabels.startDateLabel,
+      endDateLabel: labels?.endDateLabel ?? baseLabels.endDateLabel,
+      applyLabel: labels?.applyLabel ?? baseLabels.applyLabel,
+      clearLabel: labels?.clearLabel ?? baseLabels.clearLabel,
       monthFormat: labels?.monthFormat ?? baseLabels.monthFormat,
       weekdayLabels: labels?.weekdayLabels ?? getDefaultWeekdays(isZh, weekStartsOn),
       presets: { ...baseLabels.presets, ...labels?.presets },
@@ -211,9 +243,15 @@ export function DateRangePicker({
     [baseLabels, isZh, labels, weekStartsOn],
   );
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [draftStart, setDraftStart] = useState<string | null>(null);
   const [hoverDate, setHoverDate] = useState<string | null>(null);
+  const [customStartInput, setCustomStartInput] = useState<string>(() =>
+    isValidIsoDate(value.startDate) ? value.startDate : "",
+  );
+  const [customEndInput, setCustomEndInput] = useState<string>(() =>
+    isValidIsoDate(value.endDate) ? value.endDate : "",
+  );
   const [leftMonth, setLeftMonth] = useState(() =>
     getInitialLeftMonth(value, effectiveReferenceDate, minDate, maxDate),
   );
@@ -228,6 +266,8 @@ export function DateRangePicker({
       setDraftStart(null);
       setHoverDate(null);
       if (nextOpen) {
+        setCustomStartInput(isValidIsoDate(value.startDate) ? value.startDate : "");
+        setCustomEndInput(isValidIsoDate(value.endDate) ? value.endDate : "");
         setLeftMonth(
           getInitialLeftMonth(value, effectiveReferenceDate, minDate, maxDate),
         );
@@ -239,7 +279,13 @@ export function DateRangePicker({
 
   const resolvedActivePreset = useMemo(() => {
     if (activePreset !== undefined) return activePreset;
-    if (!effectiveReferenceDate) return "custom" as const;
+    if (!effectiveReferenceDate) {
+      return !isValidIsoDate(value.startDate) &&
+        !isValidIsoDate(value.endDate) &&
+        presets.includes("all")
+        ? ("all" as const)
+        : ("custom" as const);
+    }
     return inferMatchingPreset(
       value,
       effectiveReferenceDate,
@@ -289,11 +335,44 @@ export function DateRangePicker({
       onChange(nextRange, presetId);
       setDraftStart(null);
       setHoverDate(null);
-      setLeftMonth(getInitialLeftMonth(nextRange, anchor, minDate, maxDate));
+      setCustomStartInput(nextRange.startDate);
+      setCustomEndInput(nextRange.endDate);
+      if (presetId !== "all") {
+        setLeftMonth(getInitialLeftMonth(nextRange, anchor, minDate, maxDate));
+      }
       setOpen(false);
     },
     [effectiveReferenceDate, maxDate, minDate, onChange],
   );
+
+  const handleClearRange = useCallback(() => {
+    const emptyRange: DateRangeValue = { startDate: "", endDate: "" };
+    onChange(emptyRange, presets.includes("all") ? "all" : "custom");
+    onClear?.();
+    setDraftStart(null);
+    setHoverDate(null);
+    setCustomStartInput("");
+    setCustomEndInput("");
+    setOpen(false);
+  }, [onChange, onClear, presets]);
+
+  const canApplyCustomInputs =
+    isValidIsoDate(customStartInput) && isValidIsoDate(customEndInput);
+
+  const handleApplyCustomInputs = useCallback(() => {
+    if (!isValidIsoDate(customStartInput) || !isValidIsoDate(customEndInput)) {
+      return;
+    }
+    const nextRange = normalizeDateRange(
+      { startDate: customStartInput, endDate: customEndInput },
+      minDate,
+      maxDate,
+    );
+    onChange(nextRange, "custom");
+    setDraftStart(null);
+    setHoverDate(null);
+    setOpen(false);
+  }, [customEndInput, customStartInput, maxDate, minDate, onChange]);
 
   const handleDayClick = useCallback(
     (iso: string) => {
@@ -301,6 +380,8 @@ export function DateRangePicker({
       if (draftStart === null) {
         setDraftStart(iso);
         setHoverDate(iso);
+        setCustomStartInput(iso);
+        setCustomEndInput("");
         return;
       }
       const nextRange = normalizeDateRange(
@@ -308,6 +389,8 @@ export function DateRangePicker({
         minDate,
         maxDate,
       );
+      setCustomStartInput(nextRange.startDate);
+      setCustomEndInput(nextRange.endDate);
       onChange(nextRange, "custom");
       setDraftStart(null);
       setHoverDate(null);
@@ -652,11 +735,104 @@ export function DateRangePicker({
               })}
             </div>
 
-            {draftStart !== null ? (
-              <div className={styles.footerHint} aria-live="polite">
-                <span className={styles.selectingHint}>
-                  {draftStart} · {resolvedLabels.selectingEndHint}
-                </span>
+            {draftStart !== null ||
+            showCustomInputs ||
+            (clearable &&
+              (hasValidValue ||
+                draftStart !== null ||
+                isValidIsoDate(value.startDate) ||
+                isValidIsoDate(value.endDate))) ? (
+              <div className={styles.footerBar} data-testid={`${testId}-footer`}>
+                {draftStart !== null ? (
+                  <div className={styles.footerHint} aria-live="polite">
+                    <span className={styles.selectingHint}>
+                      {draftStart} · {resolvedLabels.selectingEndHint}
+                    </span>
+                  </div>
+                ) : null}
+
+                {showCustomInputs ? (
+                  <div className={styles.customInputsRow} data-testid={`${testId}-custom-inputs`}>
+                    <label className={styles.customInputField}>
+                      <span className={styles.customInputLabel}>
+                        {resolvedLabels.startDateLabel}
+                      </span>
+                      <input
+                        type="date"
+                        className={styles.customDateInput}
+                        data-testid={`${testId}-start-input`}
+                        aria-label={resolvedLabels.startDateLabel}
+                        value={customStartInput}
+                        min={minDate}
+                        max={maxDate}
+                        onChange={(e) => setCustomStartInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (canApplyCustomInputs) {
+                              handleApplyCustomInputs();
+                            }
+                          }
+                        }}
+                      />
+                    </label>
+                    <span className={styles.customInputSep} aria-hidden="true">
+                      –
+                    </span>
+                    <label className={styles.customInputField}>
+                      <span className={styles.customInputLabel}>
+                        {resolvedLabels.endDateLabel}
+                      </span>
+                      <input
+                        type="date"
+                        className={styles.customDateInput}
+                        data-testid={`${testId}-end-input`}
+                        aria-label={resolvedLabels.endDateLabel}
+                        value={customEndInput}
+                        min={minDate}
+                        max={maxDate}
+                        onChange={(e) => setCustomEndInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (canApplyCustomInputs) {
+                              handleApplyCustomInputs();
+                            }
+                          }
+                        }}
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={!canApplyCustomInputs}
+                      data-testid={`${testId}-apply-custom`}
+                      onClick={handleApplyCustomInputs}
+                    >
+                      {resolvedLabels.applyLabel}
+                    </Button>
+                  </div>
+                ) : null}
+
+                {clearable &&
+                (hasValidValue ||
+                  draftStart !== null ||
+                  isValidIsoDate(value.startDate) ||
+                  isValidIsoDate(value.endDate)) ? (
+                  <div className={styles.footerActions}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      data-testid={`${testId}-clear`}
+                      onClick={handleClearRange}
+                    >
+                      <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" />
+                      <span>{resolvedLabels.clearLabel}</span>
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

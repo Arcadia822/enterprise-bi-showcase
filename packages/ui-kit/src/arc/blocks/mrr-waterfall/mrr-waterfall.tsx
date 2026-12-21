@@ -602,7 +602,7 @@ export function MrrWaterfall({
     ? amountFig(masked ? obfuscateNumber(resolved.deltaValue, 0) : resolved.deltaValue, resolved.deltaValue < 0 ? "loss" : "gain", "usd", resolved.start, currency)
     : null;
 
-  return <section className={cx(styles.root, className)} aria-labelledby={titleId}>
+  return <section className={cx(styles.root, className)} data-bi-panel="true" aria-labelledby={titleId}>
     <header className={styles.header}>
       <div className={styles.heading}>
         <h2 id={titleId}>{resolved.title}</h2>

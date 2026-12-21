@@ -458,13 +458,13 @@ export function SmallMultiples({
   const rootClass = [styles.root, className].filter(Boolean).join(" ");
 
   if (!series.length || !n) {
-    return <section className={rootClass} aria-label={title}>
+    return <section className={rootClass} data-bi-panel="true" aria-label={title}>
       <div className={styles.header}><div className={styles.heading}><h2 className={styles.title}>{title}</h2></div></div>
       <p className={styles.empty}>No series to compare yet. Pass at least one series with values.</p>
     </section>;
   }
 
-  return <section className={rootClass} aria-labelledby={`${uid}-title`}>
+  return <section className={rootClass} data-bi-panel="true" aria-labelledby={`${uid}-title`}>
     <div className={styles.header}>
       <div className={styles.heading}>
         <h2 className={styles.title} id={`${uid}-title`}>{title}</h2>

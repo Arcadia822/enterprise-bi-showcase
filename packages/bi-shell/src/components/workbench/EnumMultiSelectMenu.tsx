@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { Avatar } from '@local-bi/ui-kit/arc/avatar/avatar.tsx';
-import { ScrollArea } from '@local-bi/ui-kit/arc/scroll-area';
+import { ScrollArea, type ScrollOverscrollBehavior } from '@local-bi/ui-kit/arc/scroll-area';
 import { SearchField } from '@local-bi/ui-kit/arc/search-field/search-field.tsx';
 import styles from './EnumMultiSelectMenu.module.css';
 
@@ -35,6 +35,7 @@ export interface EnumMultiSelectMenuProps {
   readonly error?: ReactNode;
   readonly footer?: ReactNode;
   readonly optionTestIdPrefix?: string;
+  readonly overscroll?: ScrollOverscrollBehavior;
   readonly scrollClassName?: string;
   readonly listClassName?: string;
   readonly className?: string;
@@ -69,6 +70,7 @@ export function EnumMultiSelectMenu({
   error,
   footer,
   optionTestIdPrefix,
+  overscroll = 'contain',
   scrollClassName,
   listClassName,
   className,
@@ -117,6 +119,7 @@ export function EnumMultiSelectMenu({
       ) : (
         <ScrollArea
           axis="vertical"
+          overscroll={overscroll}
           className={[styles.menuScroll, scrollClassName].filter(Boolean).join(' ')}
         >
           <div

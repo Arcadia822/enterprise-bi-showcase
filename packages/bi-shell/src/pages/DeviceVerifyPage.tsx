@@ -16,14 +16,15 @@ import {
   Sun,
   XCircle,
 } from 'lucide-react';
-import type {
-  ApiErrorEnvelope,
-  AuthUserIdentity,
-  BiDomainPlugin,
-  DeviceVerifyDecisionRequest,
-  DeviceVerifyDecisionResponse,
-  DeviceVerifyLookupResponse,
-  Locale,
+import {
+  resolveBrandName,
+  type ApiErrorEnvelope,
+  type AuthUserIdentity,
+  type BiDomainPlugin,
+  type DeviceVerifyDecisionRequest,
+  type DeviceVerifyDecisionResponse,
+  type DeviceVerifyLookupResponse,
+  type Locale,
 } from '@local-bi/contracts';
 import { Badge } from '@local-bi/ui-kit/arc/badge/badge.tsx';
 import { Button } from '@local-bi/ui-kit/arc/button/button.tsx';
@@ -391,6 +392,9 @@ export function AppDeviceVerifyPage({
   const requestedScopes = parseRequestedScopes(activeScopeString);
   const requestsWrite = hasWriteScope(activeScopeString);
 
+  const brandName = resolveBrandName(plugin.brand.name, locale);
+  const brandMarkSeed = resolveBrandName(plugin.brand.name, plugin.brand.defaultLocale);
+
   return (
     <ScrollArea
       axis="vertical"
@@ -400,8 +404,8 @@ export function AppDeviceVerifyPage({
       <div className={styles.inner}>
         <header className={styles.topBar}>
           <div className={styles.brandCluster}>
-            {brandLogo ?? <ScreenShellMark name={plugin.brand.name} size={24} />}
-            <span className={styles.brandName}>{plugin.brand.name}</span>
+            {brandLogo ?? <ScreenShellMark name={brandMarkSeed} size={24} />}
+            <span className={styles.brandName}>{brandName}</span>
           </div>
 
           <div className={styles.actions}>

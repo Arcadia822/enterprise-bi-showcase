@@ -264,6 +264,10 @@
     scale var(--duration-fast) var(--ease-standard);
 }
 
+:global(:root[data-theme="dark"]) .tooltip {
+  border-color: var(--border-strong);
+}
+
 .area[data-active] .tooltip {
   opacity: 1;
   scale: 1;

@@ -1292,7 +1292,7 @@ export function ProjectDetailPage() {
     }));
 
   const renderCostBreakdownBlock = () => (
-    <div className={styles.costBlock}>
+    <div className={styles.costBlock} data-bi-panel="true">
       {splitSegments.length > 0 && (
         <SplitBar
           segments={splitSegments}

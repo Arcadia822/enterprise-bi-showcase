@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
   hasBatchObservabilityFacet,
+  resolveBrandName,
   type BatchObservabilityFacet,
   type BiDomainPlugin,
   type DomainObservabilitySpec,
@@ -31,6 +32,7 @@ import type { Service } from '@local-bi/ui-kit/arc/blocks/uptime-status/uptime-d
 import { UptimeStatus } from '@local-bi/ui-kit/arc/blocks/uptime-status/uptime-status.tsx';
 import { Badge } from '@local-bi/ui-kit/arc/badge/badge.tsx';
 import { Button } from '@local-bi/ui-kit/arc/button/button.tsx';
+import { Select } from '@local-bi/ui-kit/arc/select';
 import { LocalizedTimestamp, useTimezone } from '@local-bi/ui-kit/arc/localized-timestamp';
 import { ScreenShellMark } from '@local-bi/ui-kit/arc/screen-shell/screen-shell.tsx';
 import { ScrollArea } from '@local-bi/ui-kit/arc/scroll-area';
@@ -287,6 +289,8 @@ export interface AppStatusPageProps {
   readonly brandLogo?: ReactNode;
   readonly builtWithLabel?: string;
   readonly skipInitialFetch?: boolean;
+  /** Enable AI/MCP status lines. Set false for zero-residue no-AI deployments. Default true. */
+  readonly aiEnabled?: boolean;
   readonly renderAuditFilterBar?: (control: ReactNode) => ReactNode;
 }
 
@@ -307,6 +311,7 @@ export function AppStatusPage({
   brandLogo,
   builtWithLabel,
   skipInitialFetch = false,
+  aiEnabled = true,
   renderAuditFilterBar,
 }: AppStatusPageProps) {
   const { timeZone } = useTimezone();
@@ -394,7 +399,8 @@ export function AppStatusPage({
     batchObservability: resolvedBatchFacet,
   });
 
-  const brandName = plugin.brand.name;
+  const brandName = resolveBrandName(plugin.brand.name, locale);
+  const brandMarkSeed = resolveBrandName(plugin.brand.name, plugin.brand.defaultLocale);
 
   const services = useMemo(
     () => mapPlatformStatusToServices(liveStatus, fallbackSpec, timeZone),
@@ -597,7 +603,7 @@ export function AppStatusPage({
       <div className={styles.inner}>
         <header className={styles.topBar}>
           <div className={styles.brandCluster}>
-            {brandLogo ?? <ScreenShellMark name={brandName} size={24} />}
+            {brandLogo ?? <ScreenShellMark name={brandMarkSeed} size={24} />}
             <span className={styles.brandName}>{brandName}</span>
             <span className={styles.brandSep} aria-hidden="true">/</span>
             <span className={styles.pageTag}>Status</span>
@@ -834,18 +840,20 @@ export function AppStatusPage({
                           ? '未触发（正常）'
                           : 'Inactive'}
                     </span>
-                    <span>
-                      MCP:{' '}
-                      {liveStatus
-                        ? liveStatus.controlPlaneHealth.mcpEnabled
-                          ? zh
-                            ? '已启用'
-                            : 'Enabled'
-                          : zh
-                            ? '已冻结'
-                            : 'Disabled'
-                        : '—'}
-                    </span>
+                    {aiEnabled ? (
+                      <span>
+                        MCP:{' '}
+                        {liveStatus
+                          ? liveStatus.controlPlaneHealth.mcpEnabled
+                            ? zh
+                              ? '已启用'
+                              : 'Enabled'
+                            : zh
+                              ? '已冻结'
+                              : 'Disabled'
+                          : '—'}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 
@@ -952,7 +960,13 @@ export function AppStatusPage({
                 <div className={styles.statCard}>
                   <div className={styles.statHead}>
                     <span className={styles.statLabel}>
-                      {zh ? '控制面存储与 MCP' : 'Control-Plane Driver & MCP'}
+                      {aiEnabled
+                        ? zh
+                          ? '控制面存储与 MCP'
+                          : 'Control-Plane Driver & MCP'
+                        : zh
+                          ? '控制面存储'
+                          : 'Control-Plane Driver'}
                     </span>
                     <Server size={14} strokeWidth={1.75} aria-hidden="true" />
                   </div>
@@ -966,18 +980,20 @@ export function AppStatusPage({
                         {liveStatus ? `#${liveStatus.controlPlaneHealth.policyRevision}` : '—'}
                       </span>
                     </span>
-                    <span>
-                      MCP:{' '}
-                      {liveStatus
-                        ? liveStatus.controlPlaneHealth.mcpEnabled
-                          ? zh
-                            ? '已启用'
-                            : 'Enabled'
-                          : zh
-                            ? '已冻结'
-                            : 'Disabled'
-                        : '—'}
-                    </span>
+                    {aiEnabled ? (
+                      <span>
+                        MCP:{' '}
+                        {liveStatus
+                          ? liveStatus.controlPlaneHealth.mcpEnabled
+                            ? zh
+                              ? '已启用'
+                              : 'Enabled'
+                            : zh
+                              ? '已冻结'
+                              : 'Disabled'
+                          : '—'}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -1210,22 +1226,22 @@ export function AppStatusPage({
                     <label htmlFor="rollback-target-select" className={styles.statLabel}>
                       {zh ? '目标回滚版本：' : 'Target version:'}
                     </label>
-                    <select
+                    <Select
                       id="rollback-target-select"
+                      size="sm"
                       className={styles.versionSelect}
+                      aria-label={zh ? '目标回滚版本' : 'Target version'}
                       value={effectiveRollbackTarget}
-                      onChange={(e) => {
-                        setSelectedRollbackTarget(e.target.value);
+                      onValueChange={(next) => {
+                        setSelectedRollbackTarget(next);
                         setConfirmExecuteOpen(false);
                       }}
                       disabled={drillPending}
-                    >
-                      {candidateRollbackVersions.map((ver) => (
-                        <option key={ver} value={ver}>
-                          {ver}
-                        </option>
-                      ))}
-                    </select>
+                      options={candidateRollbackVersions.map((ver) => ({
+                        value: ver,
+                        label: ver,
+                      }))}
+                    />
                   </div>
                   <div className={styles.adminControls}>
                     <Button

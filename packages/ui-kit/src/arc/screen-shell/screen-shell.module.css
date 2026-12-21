@@ -206,8 +206,11 @@ button.search { cursor: pointer; }
 .root[data-variant="inset"] .main::after { position: absolute; inset: 0; z-index: 20; border: 1px solid var(--border); border-radius: calc(var(--radius-control) - 2px); content: ""; pointer-events: none; }
 .root[data-variant="inset"] .main > * { position: relative; z-index: 1; }
 
-.header { flex: none; border-bottom: 0; font-size: var(--text-sm); }
+.header { flex: none; border-bottom: 0; font-size: var(--text-sm); background: var(--ss-main); }
+.header[data-divider="true"] { border-bottom: 1px solid var(--border-subtle); }
 .headerRow { display: flex; height: 44px; min-width: 0; align-items: center; gap: 8px; padding: 0 12px 0 var(--shell-pad-x); }
+.backButton { --focus-outline-offset: -2px; display: inline-grid; width: 28px; height: 28px; flex: none; place-items: center; margin-left: -4px; border: 0; border-radius: calc(var(--radius-control) - 8px); padding: 0; background: transparent; color: var(--text-secondary); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard); }
+.backButton:active { background: var(--ss-active); color: var(--foreground); }
 /* Padded by the crumb button's negative margin, so its hover fill is not clipped by the overflow. */
 .crumbs { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; margin: 0 -6px; padding: 0 6px; overflow: hidden; white-space: nowrap; }
 .crumb { display: inline-flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 6px; }
@@ -215,7 +218,7 @@ button.search { cursor: pointer; }
 .crumbButton { --focus-outline-offset: -2px; border: 0; border-radius: calc(var(--radius-control) - 8px); margin: 0 -6px; padding: 4px 6px; background: transparent; cursor: pointer; }
 .crumbButton:active { background: var(--ss-active); color: var(--foreground); }
 .crumbSep { flex: none; color: var(--text-muted); opacity: .7; }
-.title { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+.title { margin: 0; min-width: 0; overflow: hidden; font-family: var(--font-display); font-size: var(--text-base); font-weight: 500; line-height: 1.25; color: var(--foreground); text-overflow: ellipsis; white-space: nowrap; }
 .meta { flex: none; color: var(--text-muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .headerActions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 .headerBelow { padding: 0 var(--shell-pad-x); }
@@ -255,6 +258,7 @@ button.search { cursor: pointer; }
 .scroll[data-padding="none"] .content { padding: 0; }
 .static { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; padding: 0 var(--shell-pad-x) var(--space-8); }
 .static[data-padding="none"] { padding: 0; }
+.staticContent { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; width: 100%; height: 100%; }
 
 /* ------------------------------------------------------------------ Right panel */
 
@@ -274,7 +278,7 @@ button.search { cursor: pointer; }
 .panel[data-sheet] { position: absolute; z-index: var(--z-drawer, 35); top: 8px; right: 8px; bottom: 8px; display: flex; width: min(380px, calc(100% - 16px)); height: auto; flex-direction: column; border: 1px solid var(--ss-line); border-radius: calc(var(--radius-control) - 2px); background: var(--ss-main); box-shadow: var(--shadow-floating); visibility: hidden; transform: translateX(calc(100% + 16px)); transition: transform var(--duration-standard) var(--ease-standard), visibility 0s linear var(--duration-standard); }
 .root[data-panel-sheet] .panel[data-sheet] { visibility: visible; transform: none; transition: transform var(--duration-standard) var(--ease-enter), visibility 0s; }
 .panel[data-sheet] .panelScrollWrap { width: 100%; flex: 1; min-height: 0; }
-.panel[data-sheet] .panelInner { width: 100%; flex: 1; min-height: 0; }
+.panel[data-sheet] .panelInner { width: 100%; flex: 1; min-height: 0; overscroll-behavior: contain; }
 .panelSheetTop { position: absolute; z-index: 2; top: 10px; right: 10px; }
 
 /* The scrim matches the workspace-sidebar drawer backdrop. */
@@ -333,6 +337,7 @@ button.search { cursor: pointer; }
   .cardClose:hover { background: var(--ss-hover); color: var(--foreground); }
   .account:not([data-static]):hover { background: var(--ss-hover); }
   .crumbButton:hover { background: var(--ss-hover); color: var(--foreground); }
+  .backButton:hover { background: var(--ss-hover); color: var(--foreground); }
   .iconButton:hover { background: var(--ss-hover); color: var(--foreground); }
   .button[data-variant="primary"]:hover:not(:disabled) { opacity: .91; box-shadow: var(--shadow-resting); }
   .button[data-variant="secondary"]:hover:not(:disabled) { background: var(--surface-muted); box-shadow: var(--shadow-resting); }
@@ -358,19 +363,86 @@ button.search { cursor: pointer; }
   .headerRow { padding-left: 12px; }
 }
 
-/* Phone widths: the page goes edge to edge and the trail keeps only the current page. */
-@container screen-shell (max-width: 599px) {
+.overflowWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.overflowPopover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--z-popover, 60);
+  padding: 6px;
+  min-width: 176px;
+  max-width: min(260px, calc(100vw - 16px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--foreground);
+  box-shadow: var(--shadow-floating);
+}
+
+.overflowMenu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.overflowItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.overflowItem > * {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 44px;
+  gap: 8px;
+  padding-inline: 10px;
+}
+
+.mobileBottomNav {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: space-around;
+  gap: 4px;
+  min-height: 56px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-subtle);
+  background: var(--ss-main);
+}
+
+/* Phone widths (<640px): edge to edge, guaranteed visible title, touch-friendly >=44px targets, 0px horizontal overflow. */
+@container screen-shell (max-width: 639px) {
   .root { --shell-pad-x: 12px; }
   .root[data-variant="inset"] .body { padding: 0; }
   .root[data-variant="inset"] .main { border: 0; border-radius: 0; box-shadow: none; }
   .root[data-variant="inset"] .main::before,
   .root[data-variant="inset"] .main::after { border: 0; border-radius: 0; box-shadow: none; }
-  .headerRow { height: 48px; padding-right: 8px; }
+  .headerRow { height: 52px; padding: 0 8px 0 6px; gap: 4px; overflow-x: clip; }
+  .crumbs { min-width: 64px; flex: 1 1 auto; }
+  .title { min-width: 48px; }
+  .headerActions { max-width: 52%; gap: 4px; flex-shrink: 0; }
+  .menuButton, .backButton, .overflowBtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; margin-left: 0; }
   .crumb { display: none; }
   .meta { display: none; }
   .content { padding: 0 var(--shell-pad-x) var(--space-6); }
   .static { padding: 0 var(--shell-pad-x) var(--space-6); }
+  .mobileBottomNav { display: flex; }
   .root[data-variant] .panel[data-sheet] { top: 0; right: 0; bottom: 0; width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+}
+
+.root[data-size="phone"] .mobileBottomNav {
+  display: flex;
 }
 
 /* Touch: rows, the search field and icon buttons grow to a 40px-44px target. */

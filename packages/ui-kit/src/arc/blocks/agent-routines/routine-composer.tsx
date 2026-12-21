@@ -87,6 +87,7 @@ export interface RoutineComposerProps {
   sourceCatalog?: readonly RoutineSourceOption[];
   destinationCatalog?: readonly RoutineDestinationOption[];
   modelCatalog?: readonly RoutineModelOption[];
+  aiEnabled?: boolean;
   onCreate: (draft: NewRoutineDraft) => void;
   onCancel: () => void;
 }
@@ -100,6 +101,7 @@ export function RoutineComposer({
   sourceCatalog,
   destinationCatalog,
   modelCatalog,
+  aiEnabled = true,
   onCreate,
   onCancel,
 }: RoutineComposerProps) {
@@ -355,35 +357,39 @@ export function RoutineComposer({
             </div>
           </Chip>
 
-          <span className={styles.chipWord}>{labels.composerModelWord}</span>
-          <Chip
-            reduced={reduced}
-            popoverLabel={labels.modelLabel}
-            value={modelMeta.short}
-            label={
-              <>
-                <ModelMark id={model} size={12} modelOptions={modelCatalog} />
-                <span>{modelMeta.short}</span>
-              </>
-            }
-          >
-            <div className={styles.optionList} role="group" aria-label={labels.modelLabel}>
-              {modelsList.map((option) => (
-                <PopoverClose asChild key={option.id}>
-                  <button
-                    type="button"
-                    className={styles.option}
-                    aria-pressed={option.id === model}
-                    onClick={() => setOverrides((current) => ({ ...current, model: option.id }))}
-                  >
-                    <ModelMark id={option.id} modelOptions={modelCatalog} />
-                    <span className={styles.optionText}>{option.name}</span>
-                    <Check size={14} strokeWidth={2} className={styles.optionCheck} aria-hidden="true" />
-                  </button>
-                </PopoverClose>
-              ))}
-            </div>
-          </Chip>
+          {aiEnabled ? (
+            <>
+              <span className={styles.chipWord}>{labels.composerModelWord}</span>
+              <Chip
+                reduced={reduced}
+                popoverLabel={labels.modelLabel}
+                value={modelMeta.short}
+                label={
+                  <>
+                    <ModelMark id={model} size={12} modelOptions={modelCatalog} />
+                    <span>{modelMeta.short}</span>
+                  </>
+                }
+              >
+                <div className={styles.optionList} role="group" aria-label={labels.modelLabel}>
+                  {modelsList.map((option) => (
+                    <PopoverClose asChild key={option.id}>
+                      <button
+                        type="button"
+                        className={styles.option}
+                        aria-pressed={option.id === model}
+                        onClick={() => setOverrides((current) => ({ ...current, model: option.id }))}
+                      >
+                        <ModelMark id={option.id} modelOptions={modelCatalog} />
+                        <span className={styles.optionText}>{option.name}</span>
+                        <Check size={14} strokeWidth={2} className={styles.optionCheck} aria-hidden="true" />
+                      </button>
+                    </PopoverClose>
+                  ))}
+                </div>
+              </Chip>
+            </>
+          ) : null}
         </div>
       </div>
 

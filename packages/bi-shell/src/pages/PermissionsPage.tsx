@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Loader2,
+  Lock,
   Pencil,
   Plus,
   ShieldCheck,
@@ -18,6 +19,7 @@ import {
   type AuthUserIdentity,
   type DirectoryUserItem,
   type DomainPermissionsCatalog,
+  type EffectivePermissionsResponse,
   type Locale,
   type LoginAllowlistConfig,
   type OrgDirectoryDepartmentRecord,
@@ -39,7 +41,11 @@ import { IconButton } from '@local-bi/ui-kit/arc/icon-button';
 import { ScrollArea } from '@local-bi/ui-kit/arc/scroll-area';
 import { Switch } from '@local-bi/ui-kit/arc/switch/switch.tsx';
 import { useToastStack } from '@local-bi/ui-kit/arc/toast-stack/toast-stack.tsx';
-import { useOptionalAppShell } from '../AppShellContext.tsx';
+import {
+  useAppShellHeader,
+  useOptionalAppShell,
+  type AppShellHeaderConfig,
+} from '../AppShellContext.tsx';
 import { AuthorizedMembersTable } from '../components/permissions/AuthorizedMembersTable.tsx';
 import {
   buildAuthorizedFlatTableModel,
@@ -107,12 +113,14 @@ export interface AppPermissionsPageProps {
   readonly maskEmail?: (email: string) => string;
   readonly copy?: PermissionsPageCopy;
   readonly pageLabelFallbacks?: Readonly<Record<string, string>>;
+  readonly dataSourceLabelFallbacks?: Readonly<Record<string, string>>;
   readonly apiBaseUrl?: string;
   readonly fetchProtected?: typeof fetch;
   readonly authUser?: AuthUserIdentity | null;
   readonly authSession?: AuthSessionView | null;
   readonly isGuest?: boolean;
   readonly isAdmin?: boolean;
+  readonly effectivePermissions?: EffectivePermissionsResponse | null;
   readonly effectivePolicyRevision?: number;
   readonly directoryUsers?: readonly DirectoryUserItem[];
   readonly onRefreshEffectivePermissions?: () => Promise<unknown> | void;
@@ -351,6 +359,11 @@ async function readErrorMessage(res: Response, fallback: string): Promise<string
   }
 }
 
+const PERMISSIONS_FULL_BLEED_HEADER: AppShellHeaderConfig = {
+  fullBleed: true,
+  priority: 0,
+};
+
 export function AppPermissionsPage({
   domainId: domainIdProp,
   activeTab: activeTabProp,
@@ -363,12 +376,14 @@ export function AppPermissionsPage({
   maskEmail: maskEmailProp,
   copy: copyProp,
   pageLabelFallbacks,
+  dataSourceLabelFallbacks,
   apiBaseUrl: apiBaseUrlProp,
   fetchProtected: fetchProtectedProp,
   authUser: authUserProp,
   authSession: authSessionProp,
   isGuest: isGuestProp,
   isAdmin: isAdminProp,
+  effectivePermissions: effectivePermissionsProp,
   effectivePolicyRevision = 0,
   directoryUsers = EMPTY_DIRECTORY_USERS,
   onRefreshEffectivePermissions,
@@ -378,6 +393,7 @@ export function AppPermissionsPage({
   evaluateLocalSimulation,
 }: AppPermissionsPageProps) {
   const appShell = useOptionalAppShell();
+  useAppShellHeader(PERMISSIONS_FULL_BLEED_HEADER);
   const locale: Locale = localeProp ?? appShell?.runtime.locale ?? 'zh';
   const privacyMask = privacyMaskProp ?? Boolean(appShell?.runtime.privacyMask);
   const tp = copyProp ?? getDefaultPermissionsPageCopy(locale);
@@ -429,6 +445,37 @@ export function AppPermissionsPage({
       ? !isGuest && isAdminProp
       : !isGuest && Boolean(authUser?.roles.includes('platform_admin'));
 
+  const [fetchedEffectivePerms, setFetchedEffectivePerms] =
+    useState<EffectivePermissionsResponse | null>(null);
+
+  useEffect(() => {
+    if (
+      isConfirmedAdmin ||
+      effectivePermissionsProp !== undefined ||
+      typeof fetchProtected !== 'function' ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void fetchProtected(resolvePermApiUrl('/api/permissions/effective', apiBaseUrl), {
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: EffectivePermissionsResponse | null) => {
+        if (!cancelled && data && Array.isArray(data.allowedPages)) {
+          setFetchedEffectivePerms(data);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBaseUrl, effectivePermissionsProp, fetchProtected, isConfirmedAdmin, authUser?.userId]);
+
+  const resolvedEffectivePerms =
+    effectivePermissionsProp !== undefined ? effectivePermissionsProp : fetchedEffectivePerms;
+
   const swrUserId = authUser?.userId ?? '';
   const swrCacheKey = buildPermissionsSwrKey(
     swrUserId,
@@ -446,7 +493,7 @@ export function AppPermissionsPage({
     [fetchProtected, isConfirmedAdmin, swrCacheKey],
   );
 
-  const [loading, setLoading] = useState<boolean>(() => !initialSwrEntry);
+  const [loading, setLoading] = useState<boolean>(() => isConfirmedAdmin && !initialSwrEntry);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<DomainPermissionsCatalog | null>(
     () => initialSwrEntry?.configData.catalog ?? null,
@@ -1510,6 +1557,155 @@ export function AppPermissionsPage({
       {children}
     </PermissionsI18nProvider>
   );
+
+  if (!isConfirmedAdmin) {
+    const navItems = appShell?.plugin.navigation.items ?? [];
+    const resolvePageName = (pageId: string): string => {
+      if (pageId === '*') {
+        return isZh ? '全部业务页面' : 'All workspace pages';
+      }
+      const navHit = navItems.find((item) => item.id === pageId || item.menuCode === pageId);
+      if (navHit) {
+        return navHit.label[locale];
+      }
+      return pageLabelFallbacks?.[pageId] ?? pageId;
+    };
+
+    const formatRoleDisplay = (roleId: string): string => {
+      if (roleId === PLATFORM_ADMIN_ROLE_ID) return isZh ? '管理员' : 'Administrator';
+      if (roleId === 'platform_user') return isZh ? '普通成员' : 'Member';
+      if (roleId === DEFAULT_FALLBACK_ROLE_ID) return isZh ? '默认成员' : 'Default Member';
+      return roleId;
+    };
+
+    const allowedPagesList = resolvedEffectivePerms?.allowedPages ?? [];
+    const roleLabels = (authUser?.roles ?? [])
+      .filter((r) => r.trim().length > 0)
+      .map(formatRoleDisplay);
+    const departmentDisplay = authUser?.departmentName ?? authUser?.departmentId ?? '';
+    const defaultLanding = resolvedEffectivePerms?.defaultLandingRoute;
+    const allowedDataSourceKeys = Object.entries(resolvedEffectivePerms?.dataSources ?? {})
+      .filter(([, perm]) => perm?.allowed)
+      .map(([key]) => key);
+    const labeledDataSources = allowedDataSourceKeys
+      .map((dsKey) => dataSourceLabelFallbacks?.[dsKey])
+      .filter((label): label is string => Boolean(label));
+
+    return wrapWithI18n(
+      <ScrollArea axis="vertical" className={styles.pageScroll}>
+        <div
+          className={styles.nonAdminWrap}
+          data-testid="permissions-non-admin-notice"
+          role="region"
+          aria-label={isZh ? '权限配置访问说明' : 'Permission Settings Access Notice'}
+        >
+          <div className={styles.nonAdminCard}>
+            <div className={styles.nonAdminHeader}>
+              <span className={styles.nonAdminIcon} aria-hidden="true">
+                <Lock size={18} strokeWidth={1.75} />
+              </span>
+              <div className={styles.nonAdminHeadingGroup}>
+                <h2 className={styles.nonAdminTitle}>
+                  {isZh ? '仅管理员可管理权限配置' : 'Administrator Access Required'}
+                </h2>
+                <p className={styles.nonAdminDesc}>
+                  {isZh
+                    ? '您当前为非管理员账号，仅平台管理员可编辑登录授权、角色及数据权限规则。以下为您当前生效的只读权限摘要。'
+                    : 'Only administrators can edit login access, roles, and permission rules. Below is a read-only summary of your current active access.'}
+                </p>
+              </div>
+            </div>
+
+            <dl className={styles.nonAdminSummaryList} data-testid="permissions-non-admin-summary">
+              {authUser?.displayName ? (
+                <div className={styles.nonAdminSummaryRow}>
+                  <dt className={styles.nonAdminSummaryLabel}>
+                    {isZh ? '当前账号' : 'Account'}
+                  </dt>
+                  <dd className={styles.nonAdminSummaryValue}>
+                    {maskName(authUser.displayName)}
+                  </dd>
+                </div>
+              ) : null}
+
+              {departmentDisplay ? (
+                <div className={styles.nonAdminSummaryRow}>
+                  <dt className={styles.nonAdminSummaryLabel}>
+                    {isZh ? '所属部门' : 'Department'}
+                  </dt>
+                  <dd className={styles.nonAdminSummaryValue}>{departmentDisplay}</dd>
+                </div>
+              ) : null}
+
+              {roleLabels.length > 0 ? (
+                <div className={styles.nonAdminSummaryRow}>
+                  <dt className={styles.nonAdminSummaryLabel}>
+                    {isZh ? '当前角色' : 'Active Roles'}
+                  </dt>
+                  <dd className={styles.nonAdminBadgeRow}>
+                    {roleLabels.map((roleId) => (
+                      <Badge key={roleId} size="sm" tone="neutral">
+                        {roleId}
+                      </Badge>
+                    ))}
+                  </dd>
+                </div>
+              ) : null}
+
+              {allowedPagesList.length > 0 ? (
+                <div className={styles.nonAdminSummaryRow}>
+                  <dt className={styles.nonAdminSummaryLabel}>
+                    {isZh ? '可访问页面' : 'Accessible Pages'}
+                  </dt>
+                  <dd className={styles.nonAdminBadgeRow}>
+                    {allowedPagesList.map((pageId) => (
+                      <Badge key={pageId} size="sm" tone="info">
+                        {resolvePageName(pageId)}
+                      </Badge>
+                    ))}
+                  </dd>
+                </div>
+              ) : null}
+
+              {defaultLanding ? (
+                <div className={styles.nonAdminSummaryRow}>
+                  <dt className={styles.nonAdminSummaryLabel}>
+                    {isZh ? '默认工作台' : 'Default Workbench'}
+                  </dt>
+                  <dd className={styles.nonAdminSummaryValue}>
+                    {resolvePageName(defaultLanding)}
+                  </dd>
+                </div>
+              ) : null}
+
+              {allowedDataSourceKeys.length > 0 ? (
+                <div className={styles.nonAdminSummaryRow}>
+                  <dt className={styles.nonAdminSummaryLabel}>
+                    {isZh ? '数据访问范围' : 'Data Access'}
+                  </dt>
+                  <dd className={styles.nonAdminBadgeRow}>
+                    {labeledDataSources.length > 0 ? (
+                      labeledDataSources.map((dsLabel) => (
+                        <Badge key={dsLabel} size="sm" tone="success">
+                          {dsLabel}
+                        </Badge>
+                      ))
+                    ) : (
+                      <Badge size="sm" tone="success">
+                        {isZh
+                          ? `已授权 ${allowedDataSourceKeys.length} 项业务数据源`
+                          : `${allowedDataSourceKeys.length} authorized data source(s)`}
+                      </Badge>
+                    )}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+        </div>
+      </ScrollArea>,
+    );
+  }
 
   if (loading) {
     return wrapWithI18n(

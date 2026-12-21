@@ -1,4 +1,5 @@
 export type DateRangePresetId =
+  | "all"
   | "today"
   | "last_7_days"
   | "last_30_days"
@@ -24,6 +25,17 @@ export interface CalendarGridCell {
 }
 
 export const DEFAULT_DATE_RANGE_PRESETS: readonly DateRangePresetId[] = [
+  "today",
+  "last_7_days",
+  "last_30_days",
+  "this_month",
+  "last_month",
+  "this_quarter",
+  "ytd",
+] as const;
+
+export const ALL_TIME_DATE_RANGE_PRESETS: readonly DateRangePresetId[] = [
+  "all",
   "today",
   "last_7_days",
   "last_30_days",
@@ -157,6 +169,9 @@ export function computeDateRangePreset(
   minDate?: string,
   maxDate?: string,
 ): DateRangeValue {
+  if (presetId === "all") {
+    return { startDate: "", endDate: "" };
+  }
   const ref = isValidIsoDate(referenceDate) ? referenceDate : toLocalIsoDate(new Date());
   const parts = parseIsoDateParts(ref);
   if (!parts) return normalizeDateRange({ startDate: ref, endDate: ref }, minDate, maxDate);
@@ -204,10 +219,16 @@ export function inferMatchingPreset(
   minDate?: string,
   maxDate?: string,
 ): DateRangePresetId | "custom" {
-  if (!isValidIsoDate(value.startDate) || !isValidIsoDate(value.endDate)) {
+  const hasStart = isValidIsoDate(value.startDate);
+  const hasEnd = isValidIsoDate(value.endDate);
+  if (!hasStart && !hasEnd) {
+    return presets.includes("all") ? "all" : "custom";
+  }
+  if (!hasStart || !hasEnd) {
     return "custom";
   }
   for (const presetId of presets) {
+    if (presetId === "all") continue;
     const candidate = computeDateRangePreset(presetId, referenceDate, minDate, maxDate);
     if (candidate.startDate === value.startDate && candidate.endDate === value.endDate) {
       return presetId;

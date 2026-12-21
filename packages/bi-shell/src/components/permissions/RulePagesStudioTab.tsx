@@ -411,6 +411,7 @@ function VariableConfigBlock({
               ariaLabel={tp.manualEnumLabel}
               searchThreshold={8}
               optionTestIdPrefix={`page-var-manual-opt-${pageId}-${varMeta.key}`}
+              overscroll="auto"
               scrollClassName={styles.manualListScroll}
             />
           )}
@@ -426,6 +427,7 @@ function VariableConfigBlock({
               searchPlaceholder={tp.manualUserSearchPlaceholder}
               emptyText={ts.noUsersMatch}
               optionTestIdPrefix={`page-var-manual-opt-${pageId}-${varMeta.key}`}
+              overscroll="auto"
               scrollClassName={styles.manualListScroll}
             />
           )}

@@ -295,9 +295,27 @@ export const DEFAULT_LABELS_ZH: AgentRoutinesLabels = {
 export function resolveLabels(
   locale: AgentRoutinesLocale = "en",
   overrides?: Partial<AgentRoutinesLabels>,
+  options?: { aiEnabled?: boolean },
 ): AgentRoutinesLabels {
   const base = locale === "zh" ? DEFAULT_LABELS_ZH : DEFAULT_LABELS_EN;
-  return overrides ? { ...base, ...overrides } : base;
+  const noAiPatch: Partial<AgentRoutinesLabels> =
+    options?.aiEnabled === false
+      ? locale === "zh"
+        ? {
+            defaultSteps: (destination) => [
+              "读取授权湖仓快照",
+              "校验行级权限范围",
+              "生成结构化分析摘要",
+              `归档至 ${destination}`,
+            ],
+          }
+        : {
+            subtitleEmpty: "Scheduled report routines",
+            emptyText:
+              "A routine runs on a schedule and archives each structured snapshot and summary.",
+          }
+      : {};
+  return { ...base, ...noAiPatch, ...overrides };
 }
 
 export function accentOf(routine: Pick<Routine, "id" | "accent">): 1 | 2 | 3 | 4 {

@@ -28,7 +28,7 @@
 /* Thread and sources rail */
 .body { display: flex; flex: 1; min-height: 0; }
 .column { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.scroller { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.scroller { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: none; }
 .scroller::-webkit-scrollbar { display: none; }
 .thread { display: grid; width: 100%; max-width: 760px; margin: 0 auto; padding: 28px 28px 24px; }
 .turn { display: grid; grid-template-columns: minmax(0, 1fr); padding: 4px 0 28px; }
@@ -69,7 +69,7 @@
 .rail { display: none; flex: none; flex-direction: column; width: 288px; min-height: 0; border-left: 1px solid var(--border-subtle); }
 .railHead { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 22px 6px; color: var(--foreground); font-size: var(--text-sm); font-weight: 500; }
 .railFor { margin: 0; padding: 0 22px 6px; overflow: hidden; color: var(--text-muted); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.railScroll { flex: 1; min-height: 0; padding: 4px 12px 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.railScroll { flex: 1; min-height: 0; padding: 4px 12px 16px; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: none; }
 .railScroll::-webkit-scrollbar { display: none; }
 .railHead > span:last-child { color: var(--text-muted); font-size: var(--text-xs); font-weight: 400; }
 .railEmpty { margin: 0; padding: 0 10px; color: var(--text-muted); font-size: var(--text-xs); }

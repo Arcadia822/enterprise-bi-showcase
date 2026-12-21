@@ -1114,7 +1114,7 @@ export function PersonDetailPage() {
                       <EmptyState title={t.personDetailPage.noRecordsEmpty} />
                     </div>
                   ) : (
-                    <div className={styles.costBlock}>
+                    <div className={styles.costBlock} data-bi-panel="true">
                       {splitSegments.length > 0 && (
                         <SplitBar
                           segments={splitSegments}
@@ -1208,7 +1208,7 @@ export function PersonDetailPage() {
                       <EmptyState title={t.personDetailPage.noRecordsEmpty} />
                     </div>
                   ) : (
-                    <div className={styles.chartBlock}>
+                    <div className={styles.chartBlock} data-bi-panel="true">
                       <LineChart
                         data={monthlyChart.data}
                         series={monthlyChart.series}

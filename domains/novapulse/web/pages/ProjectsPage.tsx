@@ -2810,7 +2810,7 @@ export function ProjectsPage() {
                         {p.completedNodeCount}/{p.milestones.length}
                       </span>
                     </div>
-                    <ScrollArea axis="vertical" className={styles.milestonePopScroll}>
+                    <ScrollArea axis="vertical" overscroll="contain" className={styles.milestonePopScroll}>
                       <div className={styles.milestonePopList}>
                         {p.milestones.map((m) => (
                           <div
@@ -4114,7 +4114,7 @@ export function ProjectsPage() {
                                       {p.completedNodeCount}/{p.milestones.length}
                                     </span>
                                   </div>
-                                  <ScrollArea axis="vertical" className={styles.milestonePopScroll}>
+                                  <ScrollArea axis="vertical" overscroll="contain" className={styles.milestonePopScroll}>
                                     <div className={styles.milestonePopList}>
                                       {p.milestones.map((m) => (
                                         <div

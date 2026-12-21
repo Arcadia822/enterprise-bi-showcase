@@ -88,7 +88,7 @@
 
 .page { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .pageScroll { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.pageScroll[data-scroll] { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.pageScroll[data-scroll] { display: block; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: none; }
 .pageScroll[data-scroll]::-webkit-scrollbar { display: none; }
 
 .weekdays { display: grid; flex: none; height: 32px; align-items: center; grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); font-size: var(--text-xs); }
@@ -161,7 +161,8 @@
 .pane, .form { display: flex; height: 100%; min-height: 0; flex-direction: column; }
 .paneHead { flex: none; border-bottom: 1px solid var(--border-subtle); padding: 16px 18px 14px; }
 :global(aside[data-sheet]) .paneHead { padding-top: 10px; padding-right: 52px; }
-.paneScroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px 18px 20px; }
+.paneScroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: none; padding: 4px 18px 20px; }
+:global(aside[data-sheet]) .paneScroll { overscroll-behavior: contain; }
 .paneScroll::-webkit-scrollbar { display: none; }
 .paneFoot { flex: none; border-top: 1px solid var(--border-subtle); padding: 12px 18px; }
 .footButton { width: 100%; }
@@ -259,7 +260,7 @@
 
 /* ------------------------------------------------------------------ Lists */
 
-.listPage { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.listPage { height: 100%; overflow-y: auto; overscroll-behavior: auto; scrollbar-width: none; }
 .listPage::-webkit-scrollbar { display: none; }
 .listInner { max-width: 780px; margin: 0 auto; padding: 20px 28px 48px; }
 .listGroup + .listGroup { margin-top: 22px; }

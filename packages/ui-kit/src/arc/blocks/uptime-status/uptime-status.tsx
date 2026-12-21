@@ -259,7 +259,7 @@ export function UptimeStatus({
             : "Awaiting live availability probe";
 
   return (
-    <section className={styles.root} aria-labelledby={titleId} data-testid="uptime-status-root">
+    <section className={styles.root} data-bi-panel="true" aria-labelledby={titleId} data-testid="uptime-status-root">
       <header
         className={styles.status}
         data-state={overallStatus}

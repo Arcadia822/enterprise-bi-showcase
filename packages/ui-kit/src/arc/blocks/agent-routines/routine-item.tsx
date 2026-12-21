@@ -63,6 +63,7 @@ export interface RoutineItemProps {
   sourceCatalog?: readonly RoutineSourceOption[];
   destinationCatalog?: readonly RoutineDestinationOption[];
   modelCatalog?: readonly RoutineModelOption[];
+  aiEnabled?: boolean;
   renderRunActions?: (routine: Routine, run: RoutineRun | null) => ReactNode;
   renderRunDetail?: (routine: Routine, run: RoutineRun) => ReactNode;
   onSelectRun?: (run: RoutineRun | null) => void;
@@ -140,6 +141,7 @@ export const RoutineItem = forwardRef<HTMLButtonElement, RoutineItemProps>(funct
     sourceCatalog,
     destinationCatalog,
     modelCatalog,
+    aiEnabled = true,
     renderRunActions,
     renderRunDetail,
     onSelectRun,
@@ -309,7 +311,8 @@ export const RoutineItem = forwardRef<HTMLButtonElement, RoutineItemProps>(funct
         <div className={styles.line}>
           <div className={styles.meta}>
             <span className={styles.srOnly}>
-              {sourceNames.join(", ") || labels.sourcesLabel} → {destinationLabel} · {model.name}
+              {sourceNames.join(", ") || labels.sourcesLabel} → {destinationLabel}
+              {aiEnabled ? ` · ${model.name}` : ""}
             </span>
             <span className={styles.sources} aria-hidden="true">
               {sources.map((id) => {
@@ -338,13 +341,17 @@ export const RoutineItem = forwardRef<HTMLButtonElement, RoutineItemProps>(funct
                 <span className={styles.destinationText}>{destinationLabel}</span>
               </span>
             </Tooltip>
-            <span className={styles.metaDivider} aria-hidden="true" />
-            <Tooltip content={model.name}>
-              <span className={styles.sourcePill} aria-hidden="true">
-                <ModelMark id={routine.model} size={13} modelOptions={modelCatalog} />
-                <span className={styles.modelLabel}>{model.short}</span>
-              </span>
-            </Tooltip>
+            {aiEnabled ? (
+              <>
+                <span className={styles.metaDivider} aria-hidden="true" />
+                <Tooltip content={model.name}>
+                  <span className={styles.sourcePill} aria-hidden="true">
+                    <ModelMark id={routine.model} size={13} modelOptions={modelCatalog} />
+                    <span className={styles.modelLabel}>{model.short}</span>
+                  </span>
+                </Tooltip>
+              </>
+            ) : null}
           </div>
           <div className={styles.ticksSlot} data-row-control>
             <RunTicks
@@ -400,6 +407,7 @@ export const RoutineItem = forwardRef<HTMLButtonElement, RoutineItemProps>(funct
           sourceCatalog={sourceCatalog}
           destinationCatalog={destinationCatalog}
           modelCatalog={modelCatalog}
+          aiEnabled={aiEnabled}
           renderRunActions={renderRunActions}
           renderRunDetail={renderRunDetail}
           onSelectRun={onSelectRun}

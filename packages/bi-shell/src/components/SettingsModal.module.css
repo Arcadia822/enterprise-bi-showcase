@@ -1,24 +1,45 @@
-.content {
+.content,
+.content[data-flush="true"] {
   width: min(calc(100vw - var(--space-6)), 840px);
   height: min(calc(100dvh - var(--space-8)), 600px);
   display: flex;
+  flex-direction: column;
   overflow: hidden;
   border-radius: calc(var(--radius-panel) - var(--space-1));
   font-family: var(--font-body);
 }
 
-.dialogBody {
+/* Higher specificity than ui-kit dialog.module.css `.content[data-flush="true"] .body` (0,3,0)
+ * so desktop always keeps a full-height horizontal two-column layout regardless of CSS import order. */
+.content[data-flush="true"] > .dialogBody.dialogBody {
   display: flex;
+  flex-direction: row;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+.splitLayout {
+  display: flex;
+  flex-direction: row;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 
 .rail {
   display: flex;
   flex-direction: column;
   width: 232px;
-  flex: none;
+  flex: 0 0 232px;
+  height: 100%;
   min-height: 0;
   gap: var(--space-2);
   padding: var(--space-3);
@@ -193,9 +214,10 @@
 }
 
 .panel {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -674,23 +696,32 @@
 }
 
 @media (max-width: 680px) {
-  .content {
+  .content,
+  .content[data-flush="true"] {
     width: calc(100vw - var(--space-4));
     height: min(calc(100dvh - var(--space-8)), 640px);
     border-radius: var(--radius-control);
   }
 
-  .dialogBody {
+  .content[data-flush="true"] > .dialogBody.dialogBody,
+  .splitLayout {
     flex-direction: column;
   }
 
   .rail {
     width: 100%;
     flex: none;
+    height: auto;
     padding: var(--space-2) var(--space-3);
     gap: var(--space-2);
     border-right: 0;
     border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .panel {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
   }
 
   .accountHeaderBtn {

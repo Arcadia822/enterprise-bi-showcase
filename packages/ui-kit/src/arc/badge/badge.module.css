@@ -44,7 +44,7 @@
   transition: border-color var(--duration-standard) var(--ease-standard), background-color var(--duration-standard) var(--ease-standard), color var(--duration-standard) var(--ease-standard);
 }
 
-:global(:root[data-theme="dark"]) .badge { --badge-tint: 16%; --badge-ink: 96%; --badge-border: color-mix(in oklab, var(--badge-tone) 24%, transparent); }
+:global(:root[data-theme="dark"]) .badge { --badge-tint: 14%; --badge-ink: 72%; --badge-border: color-mix(in oklab, var(--badge-tone) 24%, transparent); }
 .outline { --badge-border: color-mix(in oklab, var(--badge-tone) 14%, var(--border)); }
 :global(:root[data-theme="dark"]) .outline { --badge-border: color-mix(in oklab, var(--badge-tone) 34%, var(--border)); }
 

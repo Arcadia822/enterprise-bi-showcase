@@ -273,7 +273,7 @@ export function BudgetVariance({
   const panelTransition = reduce ? { duration: 0 } : motionTokens.spring.smooth;
   const exitTransition = reduce ? { duration: 0 } : { duration: motionTokens.duration.exit, ease: [...motionTokens.ease.standard] as [number, number, number, number] };
 
-  return <section className={[styles.root, className].filter(Boolean).join(" ")} aria-labelledby={`${id}-title`}>
+  return <section className={[styles.root, className].filter(Boolean).join(" ")} data-bi-panel="true" aria-labelledby={`${id}-title`}>
     <div className={styles.inner}>
       <header className={styles.header}>
         <div className={styles.heading}>

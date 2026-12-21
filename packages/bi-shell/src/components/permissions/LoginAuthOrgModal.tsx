@@ -610,6 +610,7 @@ export function LoginAuthOrgModal({
 
             <ScrollArea
               axis="vertical"
+              overscroll="contain"
               className={styles.listScroll}
               viewportClassName={styles.listScrollViewport}
             >
@@ -860,6 +861,7 @@ export function LoginAuthOrgModal({
 
             <ScrollArea
               axis="vertical"
+              overscroll="contain"
               className={styles.selectedList}
               viewportClassName={styles.selectedListViewport}
             >

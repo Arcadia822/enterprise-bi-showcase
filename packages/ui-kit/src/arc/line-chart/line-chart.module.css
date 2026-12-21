@@ -18,7 +18,7 @@
 .plot { position: relative; grid-area: 1 / 1; min-width: 0; outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .svg { display: block; overflow: hidden; }
 .grid { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
-:global(:root[data-theme="dark"]) .grid { stroke: color-mix(in oklab, var(--foreground) 14%, transparent); }
+:global(:root[data-theme="dark"]:not([data-contrast="high"])) .grid { stroke: color-mix(in oklab, var(--foreground) 14%, transparent); }
 .baseline { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
 .crosshair { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; opacity: 0; transition: opacity var(--duration-instant) var(--ease-standard); }
 .chart[data-scrubbing] .crosshair { opacity: 1; }

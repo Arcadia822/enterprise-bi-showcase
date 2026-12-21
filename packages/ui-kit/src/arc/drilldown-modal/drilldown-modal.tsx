@@ -589,7 +589,7 @@ export function DrilldownModal<T extends Record<string, unknown>>({
                         </div>
                       </div>
                       <div className={styles.popoverDivider} role="separator" />
-                      <ScrollArea axis="vertical" className={styles.popoverScroll}>
+                      <ScrollArea axis="vertical" overscroll="contain" className={styles.popoverScroll}>
                         <div
                           className={styles.optionList}
                           role="menu"
@@ -669,7 +669,7 @@ export function DrilldownModal<T extends Record<string, unknown>>({
                           </button>
                         )}
                       </div>
-                      <ScrollArea axis="vertical" className={styles.popoverScroll}>
+                      <ScrollArea axis="vertical" overscroll="contain" className={styles.popoverScroll}>
                         <ul
                           role="group"
                           aria-label={labels.columnsMenuTitle}
@@ -781,6 +781,7 @@ export function DrilldownModal<T extends Record<string, unknown>>({
                 <>
                   <ScrollArea
                     axis="both"
+                    overscroll="contain"
                     className={styles.tableScrollArea}
                     viewportClassName={styles.tableScroll}
                   >

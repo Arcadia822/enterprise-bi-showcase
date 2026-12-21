@@ -802,6 +802,7 @@ export function TodayOverviewPage() {
           <motion.button
             type="button"
             className={styles.kpiCard}
+            data-bi-panel="true"
             whileTap={cardTap}
             transition={cardTransition}
             onClick={() =>
@@ -848,6 +849,7 @@ export function TodayOverviewPage() {
           <motion.button
             type="button"
             className={styles.kpiCard}
+            data-bi-panel="true"
             whileTap={cardTap}
             transition={cardTransition}
             onClick={() =>
@@ -894,6 +896,7 @@ export function TodayOverviewPage() {
           <motion.button
             type="button"
             className={styles.kpiCard}
+            data-bi-panel="true"
             whileTap={cardTap}
             transition={cardTransition}
             onClick={openFullTodayLedger}
@@ -925,6 +928,7 @@ export function TodayOverviewPage() {
           <motion.button
             type="button"
             className={styles.kpiCard}
+            data-bi-panel="true"
             whileTap={cardTap}
             transition={cardTransition}
             onClick={openFullTodayLedger}

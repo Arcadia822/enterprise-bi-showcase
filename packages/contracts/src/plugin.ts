@@ -24,6 +24,7 @@ import type {
   DataSourceAction,
   DomainPermissionsCatalog,
   EffectiveDataSourcePermission,
+  EffectivePermissionsResponse,
 } from './permissions.ts';
 import type { DomainReportSnapshotProvider } from './reports.ts';
 
@@ -88,11 +89,26 @@ export interface BiShellRuntimeContext {
   readonly storage: BiShellStorage;
 }
 
+export type DomainNavIcon =
+  | ((props: {
+      size?: number | string;
+      strokeWidth?: number | string;
+      className?: string;
+    }) => unknown)
+  | (new (props: {
+      size?: number | string;
+      strokeWidth?: number | string;
+      className?: string;
+    }) => unknown)
+  | { readonly $$typeof: symbol };
+
 export interface DomainNavItem {
   readonly id: string;
   readonly menuCode: string;
   readonly label: { readonly zh: string; readonly en: string };
   readonly order: number;
+  /** Optional custom icon component rendered in AppShell sidebar (defaults to LayoutGrid when omitted). */
+  readonly icon?: DomainNavIcon;
 }
 
 export interface DomainMetricSample {
@@ -102,8 +118,19 @@ export interface DomainMetricSample {
   readonly tone?: 'neutral' | 'positive' | 'warning';
 }
 
+export type LocalizedBrandName = string | { readonly zh: string; readonly en: string };
+
+export function resolveBrandName(name: LocalizedBrandName, locale: Locale): string {
+  if (typeof name === 'string') {
+    return name;
+  }
+  const preferred = locale === 'zh' ? name.zh : name.en;
+  const fallback = locale === 'zh' ? name.en : name.zh;
+  return preferred.trim() || fallback.trim();
+}
+
 export interface DomainBrandConfig {
-  readonly name: string;
+  readonly name: LocalizedBrandName;
   readonly shortName: string;
   readonly defaultLocale: Locale;
   readonly disclaimer?: { readonly zh: string; readonly en: string };
@@ -122,14 +149,80 @@ export interface DomainShellRouteRenderContext {
   readonly navigate: (routeOrPath: string) => void;
 }
 
+export interface DomainShellMobileBottomNavContext extends DomainShellRouteRenderContext {
+  /** Allowed page IDs enforced by effective permissions (`null` when unrestricted). */
+  readonly allowedPages: readonly string[] | null;
+  /** Ordered navigation items already filtered by `allowedPages`. */
+  readonly navItems: readonly DomainNavItem[];
+  readonly effectivePermissions: EffectivePermissionsResponse | null;
+  readonly isAdmin: boolean;
+}
+
+export type DomainShellRouteLayout = 'default' | 'inbox' | 'table' | 'detail';
+
 export interface DomainShellRouteDescriptor {
   readonly id: string;
   readonly path?: string;
   readonly fullBleed?: boolean;
+  /** Optional page layout archetype hint for shell chrome (e.g. 'inbox' shows header divider and full-bleed split pane). */
+  readonly layout?: DomainShellRouteLayout;
+  /** Explicit override for the AppShell main header bottom divider (defaults to true only for 'inbox' layout). */
+  readonly headerDivider?: boolean;
   readonly render: (ctx: DomainShellRouteRenderContext) => unknown;
 }
 
+export type ShellNotificationTone = 'info' | 'warning' | 'danger' | 'success';
+
+export interface ShellNotificationItem {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly timestamp?: string;
+  readonly read?: boolean;
+  readonly tone?: ShellNotificationTone;
+  readonly category?: string;
+  readonly href?: string;
+  readonly route?: string;
+}
+
+export interface DomainShellNotificationsConfig {
+  readonly items: readonly ShellNotificationItem[];
+  readonly unreadCount?: number;
+  readonly loading?: boolean;
+  readonly emptyLabel?: { readonly zh: string; readonly en: string };
+  readonly onSelectNotification?: (item: ShellNotificationItem) => void;
+  readonly onMarkAllRead?: () => void | Promise<void>;
+  readonly onViewAll?: () => void;
+  readonly viewAllLabel?: { readonly zh: string; readonly en: string };
+}
+
+export interface DomainShellRoleLandingContext {
+  readonly runtime: BiShellRuntimeContext;
+  readonly permissions: EffectivePermissionsResponse | null;
+  readonly allowedPages: readonly string[] | null;
+}
+
+export interface DomainShellFeatures {
+  /** Opt-in top-right privacy mask ("打码") toggle and ⌘⇧M shortcut. Default false (only BI domains opt in). */
+  readonly privacyMask?: boolean;
+  /** Built-in standard /permissions route and sidebar footer entry. Default true. */
+  readonly permissions?: boolean;
+  /**
+   * Enable built-in AI & Agent/MCP access surfaces (sidebar Agent banner, AgentAccessDialog,
+   * AI assistant session group in SettingsModal, and AI synthesis badges).
+   * Default true for backward compatibility; set false for zero-residue no-AI applications.
+   */
+  readonly aiEnabled?: boolean;
+}
+
 export interface DomainShellConfig {
+  /** Optional feature flags controlling built-in AppShell capabilities. */
+  readonly features?: DomainShellFeatures;
+  /**
+   * Shorthand alias for `features.aiEnabled` (takes effect when `features.aiEnabled` is omitted).
+   * Default true; set false for zero-residue no-AI applications.
+   */
+  readonly aiEnabled?: boolean;
   /** Optional custom brand mark rendered in sidebar, Login, Device, and Status pages. */
   readonly renderBrandLogo?: (props: { readonly size?: number }) => unknown;
   /** Optional domain-level providers wrapping the shell & routes. */
@@ -152,6 +245,25 @@ export interface DomainShellConfig {
   readonly renderStatusPage?: (props: { readonly runtime: BiShellRuntimeContext }) => unknown;
   /** Optional global overlays mounted alongside the authenticated workspace (e.g. drilldown modal). */
   readonly renderOverlays?: (props: { readonly runtime: BiShellRuntimeContext }) => unknown;
+  /** Optional mobile (<640px) bottom navigation slot rendered inside ScreenShell (gated on permissions). */
+  readonly renderMobileBottomNav?: (ctx: DomainShellMobileBottomNavContext) => unknown;
+  /**
+   * Optional role-aware landing route resolver SPI invoked when landing on `/` or redirecting
+   * from an unauthorized route. Falls back to `effectivePermissions.defaultLandingRoute`.
+   */
+  readonly resolveRoleLandingRoute?: (ctx: DomainShellRoleLandingContext) => string | null | undefined;
+  /**
+   * Optional lightweight in-app Notification / Todo Inbox Bell SPI rendered in AppShell header.
+   * Renders nothing when omitted or null.
+   */
+  readonly notifications?: DomainShellNotificationsConfig | null;
+  /**
+   * Optional hook-friendly resolver called inside AppShell frame to derive live inbox notifications.
+   * Renders nothing when returning null/undefined.
+   */
+  readonly useNotifications?: (
+    runtime: BiShellRuntimeContext,
+  ) => DomainShellNotificationsConfig | null | undefined;
   /** Optional external documentation link shown in the default sidebar footer menu. */
   readonly docsUrl?: string;
   /** Optional standalone external StatusPage URL (http:// or https://); when unset, falls back to in-app /status view. */

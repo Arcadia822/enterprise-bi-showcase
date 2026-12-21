@@ -496,7 +496,7 @@ function ChartAiDrawerInner({
           </div>
         </header>
 
-        <ScrollArea axis="vertical" className={styles.modalScroll}>
+        <ScrollArea axis="vertical" overscroll="contain" className={styles.modalScroll}>
           {open && renderChart ? (
             <div className={styles.chartPreview}>{renderChart()}</div>
           ) : null}

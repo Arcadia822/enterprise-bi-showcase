@@ -58,6 +58,8 @@ export type SortableDataTableProps<T extends Record<string, unknown>> = {
   onRowClick?: (row: T, event?: ReactMouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>) => void;
   /** Optional hook executed before any declarative column entityRelation navigates (e.g. closing a modal). */
   onBeforeEntityNavigate?: () => void;
+  /** Forward privacy-mask redaction flag to declarative EntityRelationValue cells. */
+  privacyMask?: boolean;
   /** Optional `data-testid` applied to the underlying `<table>` element. */
   tableTestId?: string;
   /** Optional `data-testid` generator applied to each rendered body `<tr>`. */
@@ -180,7 +182,7 @@ function SelectBox({ checked, mixed = false, label, nav, reduced, onToggle, inpu
   </label>;
 }
 
-export function SortableDataTable<T extends Record<string, unknown>>({ rows, columns, rowKey, caption = "Data table", emptyMessage = "No rows to show", sort: sortProp, defaultSort, externalSort = false, onSortChange, selectable = false, selectedKeys, defaultSelectedKeys, onSelectionChange, itemName = { one: "row", other: "rows" }, onRowClick, onBeforeEntityNavigate, tableTestId, getRowTestId }: SortableDataTableProps<T>) {
+export function SortableDataTable<T extends Record<string, unknown>>({ rows, columns, rowKey, caption = "Data table", emptyMessage = "No rows to show", sort: sortProp, defaultSort, externalSort = false, onSortChange, selectable = false, selectedKeys, defaultSelectedKeys, onSelectionChange, itemName = { one: "row", other: "rows" }, onRowClick, onBeforeEntityNavigate, privacyMask = false, tableTestId, getRowTestId }: SortableDataTableProps<T>) {
   const reduced = useReducedMotion() ?? false;
   const tableRef = useRef<HTMLTableElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -327,7 +329,7 @@ export function SortableDataTable<T extends Record<string, unknown>>({ rows, col
     next.focus();
   }
 
-  return <div className={styles.wrapper} onKeyDown={onKeyDown}>
+  return <div className={styles.wrapper} data-bi-panel="auto-nested" onKeyDown={onKeyDown}>
     <div className={styles.scrollerWrap}>
       <div ref={scrollerRef} className={styles.scroller}>
         {band ? <span className={styles.band} style={{ left: band.left, width: band.width }} aria-hidden="true" /> : null}
@@ -375,6 +377,7 @@ export function SortableDataTable<T extends Record<string, unknown>>({ rows, col
                       row={row}
                       label={displayText}
                       fallback="–"
+                      masked={privacyMask}
                       sourceContext={column.entitySourceContext}
                       onBeforeNavigate={onBeforeEntityNavigate}
                     />

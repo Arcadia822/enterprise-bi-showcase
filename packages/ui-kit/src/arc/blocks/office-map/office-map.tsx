@@ -268,6 +268,7 @@ export function OfficeMap({
     <section
       className={[styles.root, className].filter(Boolean).join(" ")}
       aria-label={title}
+      data-bi-panel="true"
       data-testid={testId}
     >
       <div className={styles.header}>
