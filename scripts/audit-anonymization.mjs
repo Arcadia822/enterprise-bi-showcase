@@ -163,10 +163,18 @@ function scanTextContent(relPath, content, patterns) {
   const hits = [];
   const lower = content.toLowerCase();
   for (const pat of patterns) {
+    // Short ASCII ID-prefix tokens (2-3 letters + "_") require a non-alphanumeric left
+    // boundary so real prefixed IDs still fail while random Vite CSS module hashes
+    // ending in those characters before "_<line>" do not false-positive.
+    const requireLeftBoundary = /^[a-z]{2,3}_$/.test(pat.lower);
     let searchFrom = 0;
     while (true) {
       const idx = lower.indexOf(pat.lower, searchFrom);
       if (idx === -1) break;
+      if (requireLeftBoundary && idx > 0 && /[a-z0-9]/.test(lower[idx - 1])) {
+        searchFrom = idx + 1;
+        continue;
+      }
       const lineNumber = content.slice(0, idx).split('\n').length;
       const snippetStart = Math.max(0, idx - 24);
       const snippetEnd = Math.min(content.length, idx + pat.lower.length + 24);

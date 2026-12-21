@@ -612,6 +612,20 @@ describe('BASE-PANEL-HOVER-SCROLL: Scroll chaining, unified Base panel hover & S
 
     const todayTsx = readRel(DOMAIN_WEB_SRC, 'pages/TodayOverviewPage.tsx');
     expect((todayTsx.match(/data-bi-panel="true"/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    const todayCss = readRel(DOMAIN_WEB_SRC, 'pages/TodayOverviewPage.module.css');
+    expect(todayCss).not.toMatch(/\.kpiCard:hover\s*\{[^}]*border-color:/);
+
+    const projectDetailTsx = readRel(DOMAIN_WEB_SRC, 'pages/ProjectDetailPage.tsx');
+    expect(projectDetailTsx).toContain('<div className={styles.costBlock} data-bi-panel="true">');
+    expect(projectDetailTsx).toContain('<div className={styles.ledgerFrame} data-bi-panel="true">');
+
+    const deptDetailTsx = readRel(DOMAIN_WEB_SRC, 'pages/DepartmentDetailPage.tsx');
+    expect(deptDetailTsx).toContain('<div className={styles.chartBlock} data-bi-panel="true">');
+    expect(deptDetailTsx).toContain('<div className={styles.costBlock} data-bi-panel="true">');
+
+    const personDetailTsx = readRel(DOMAIN_WEB_SRC, 'pages/PersonDetailPage.tsx');
+    expect(personDetailTsx).toContain('<div className={styles.costBlock} data-bi-panel="true">');
+    expect(personDetailTsx).toContain('<div className={styles.chartBlock} data-bi-panel="true">');
 
     const funnelTsx = readRel(DOMAIN_WEB_SRC, 'pages/FunnelPage.tsx');
     expect(funnelTsx).toContain('data-bi-panel="true" data-testid="funnel-stages-card"');

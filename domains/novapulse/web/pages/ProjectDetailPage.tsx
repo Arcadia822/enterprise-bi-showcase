@@ -1716,7 +1716,7 @@ export function ProjectDetailPage() {
                         />
                       </div>
                     ) : (
-                      <div className={styles.ledgerFrame}>
+                      <div className={styles.ledgerFrame} data-bi-panel="true">
                         <ScrollArea
                           axis="both"
                           className={styles.ledgerScrollWrap}
